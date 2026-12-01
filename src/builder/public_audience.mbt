@@ -129,14 +129,15 @@ fn public_audit_sources(
   guard output.public_projection is Some(projection) else { return collections }
   let result = collections.copy()
   if !projection.selected_404.is_empty() {
-    result.push({ definition: { name: "_404", schema: standalone_default_schema(), content_dir: "", template: None, page_size: None, sort_order: @collections.DateDesc, description: None }, sources: projection.selected_404 })
+    result.push({ definition: { name: "_404", schema: standalone_default_schema(), content_dir: "", template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc, description: None }, sources: projection.selected_404 })
   }
   result
 }
 
 ///|
 /// Run before considering final ownership: superseded public prose can still be
-/// present in search. Denials deliberately win over public/static/alias collisions.
+/// present in search. A selected authored wiki target wins over excluded names;
+/// direct local routes still enforce the separate static/redirect boundary.
 fn check_public_boundary(
   collections : Array[CollectionSources],
   page_index : Map[String, String],
@@ -145,6 +146,12 @@ fn check_public_boundary(
   diagnostics : Array[@diagnostic.Diagnostic],
 ) -> Unit {
   guard output.public_projection is Some(projection) else { return }
+  let selected_urls : Map[String, Bool] = Map([])
+  for collection in collections {
+    for source in collection.sources {
+      selected_urls.set(authored_source_url(collection.definition.name, source.slug), true)
+    }
+  }
   let base = local_link_base_path(config.site.base_url)
   for collection in collections {
     for source in collection.sources {
@@ -159,7 +166,8 @@ fn check_public_boundary(
               Some(route) => public_route_denied(projection, route)
               None => false
             }
-            if projection.denied_names.contains(key) || denied_route {
+            if (projection.denied_names.contains(key) || denied_route) &&
+              !selected_urls.contains(page_index.get(key).unwrap_or("")) {
               diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: frontmatter_field_line(source.content, field.name), column: None, kind: @lint.PublicationVisibilityError, message: field.name + ": reference '" + target + "' crosses the public audience boundary" }))
             }
           }
@@ -171,7 +179,8 @@ fn check_public_boundary(
           Some(route) => public_route_denied(projection, route)
           None => false
         }
-        if projection.denied_names.contains(key) || denied_route {
+        if (projection.denied_names.contains(key) || denied_route) &&
+              !selected_urls.contains(page_index.get(key).unwrap_or("")) {
           diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: None, column: None, kind: @lint.PublicationVisibilityError, message: "[[" + link.target + "]]: reference crosses the public audience boundary" }))
         }
       }

@@ -73,7 +73,9 @@ private memory and does not change public selection.
 - Parsed wikilinks, ordinary local Markdown links/image destinations and typed
   schema references are checked without needing the optional strict-link flags. A reference to an excluded note cannot be made
   valid by placing an unrelated generated page, redirect or static file at the
-  same destination. Ambiguous cross-boundary names or routes can block planning.
+  same destination. Wiki names and typed references resolve against selected
+  sources only: an excluded basename or alias cannot veto a selected authored
+  target. Direct local URL denials remain separate from name resolution.
 
 Source-derived content and metadata come only from selected sources: page bodies,
 search/content entries, aliases, redirects, graph data, feeds, tags, archives and

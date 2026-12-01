@@ -391,3 +391,8 @@ Built for the [2026 MoonBit Software Synthesis Challenge](https://www.moonbitlan
 ## License
 
 Apache-2.0
+
+For nested Markdown vaults, opt in to [recursive collections](docs/recursive-collections.md)
+with `recursive = true`. Folder-qualified wikilinks retain directory identity;
+ambiguous bare links are errors. Check and inventory report unscanned source
+folders with stable coverage warning codes.

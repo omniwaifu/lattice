@@ -10,6 +10,7 @@ fn alias_test_sources(
         content_dir: "notes",
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },

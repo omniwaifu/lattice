@@ -171,3 +171,17 @@ fn slugify(s : String, path_segment~ : Bool) -> String {
   }
   buf.to_string()
 }
+
+
+///|
+/// Normalize each path segment independently; only the filename loses .md.
+pub fn path_to_slug(path : String) -> String {
+  let parts = path.split("/").map(s => s.to_owned()).collect()
+  for i = 0; i < parts.length(); i = i + 1 {
+    parts[i] = if i == parts.length() - 1 { filename_to_slug(parts[i]) }
+      else if parts[i] == "." { "-" }
+      else if parts[i] == ".." { "--" }
+      else { slugify(parts[i], path_segment=true) }
+  }
+  parts.iter().join("/")
+}

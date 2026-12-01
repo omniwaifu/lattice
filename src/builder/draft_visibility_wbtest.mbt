@@ -28,6 +28,7 @@ test "backlinks require a published URL for both source and target" {
         content_dir: "posts",
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },

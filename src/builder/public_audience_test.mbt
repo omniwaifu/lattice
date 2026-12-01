@@ -148,15 +148,22 @@ test "public 404 broken links block but excluded 404 embeds never enter planning
 }
 
 ///|
-test "public audience denies excluded alias and redirect identities despite public collisions" {
+test "public audience resolves selected wiki aliases while denying excluded local redirects" {
   for index, reference in ["[[Secret Name]]", "[secret](/old-secret/)"] {
     let base = public_audience_fixture("denied_collision_" + index.to_string())
     let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path) + "static_allowlist = []\nwikilink_aliases = true\n").unwrap(), }
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", "---\ntitle: Public\ndate: 2026-01-02\nvisibility: public\naliases: [Secret Name]\nredirect_from: [/old-secret/]\n---\n" + reference + "\n")
     @fs.write_string_to_file(config.content_dir + "/posts/beta.md", "---\ntitle: Private\ndate: 2026-01-02\nvisibility: private\naliases: [Secret Name]\nredirect_from: [/old-secret/]\n---\nPRIVATE_BODY\n")
+    if index == 0 {
+      assert_true(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
+      assert_eq(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length(), 0)
+      assert_eq(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Audience::Public)).errors, 0)
+      assert_true(@fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("href=\"/posts/alpha/\""))
+    } else {
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
     assert_true(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Audience::Public)).errors > 0)
     assert_false(@fs.path_exists(config.output_dir))
+    }
   }
 }
 
@@ -261,7 +268,7 @@ test "public audience denies excluded source paths even when copied assets match
 }
 
 ///|
-test "public audience denies typed references masked by public canonical collisions" {
+test "public audience resolves typed references only against selected canonical sources" {
   for index, field_type in ["Array[Ref]", "Optional[Array[Ref]]"] {
     let config = public_audience_fixture("typed_reference_collision_" + index.to_string())
     let collections_path = config.collections_path.unwrap()
@@ -273,11 +280,11 @@ test "public audience denies typed references masked by public canonical collisi
       "---\ntitle: Private beta\ndate: 2026-01-02\nvisibility: private\naliases: [friendly]\n---\nPRIVATE_TYPED_REFERENCE_SENTINEL\n")
     @fs.write_string_to_file(config.content_dir + "/beta.md", public_audience_source("public", "Public root beta masks the excluded collection slug."))
     let inventory = @builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public))
-    assert_false(inventory.ready)
-    assert_true(inventory.diagnostics.any(diagnostic => diagnostic.message.contains("public audience boundary")))
-    assert_true(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length() > 0)
-    assert_true(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Audience::Public)).errors > 0)
-    assert_false(@fs.path_exists(config.output_dir))
+    assert_true(inventory.ready)
+    assert_false(inventory.diagnostics.any(diagnostic => diagnostic.message.contains("public audience boundary")))
+    assert_true(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length() == 0)
+    assert_true(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Audience::Public)).errors == 0)
+    assert_false(@fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("PRIVATE_TYPED_REFERENCE_SENTINEL"))
   }
 }
 

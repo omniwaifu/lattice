@@ -1104,3 +1104,14 @@ test "collections preserves maximum positive page_size" {
     Err(_) => assert_true(false)
   }
 }
+
+///|
+test "recursive collections are opt in and reset across sections" {
+  let config = @collections.parse(
+    "[nested]\nschema = title:String\ndir = content\nrecursive = true\n" +
+    "[flat]\nschema = title:String\ndir = other\n",
+  ).unwrap()
+  assert_true(config.definitions[0].recursive)
+  assert_false(config.definitions[1].recursive)
+  assert_true(@collections.parse("[bad]\nschema = title:String\ndir = content\nrecursive = yes\n") is Err(_))
+}

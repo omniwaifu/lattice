@@ -40,7 +40,7 @@ pub fn lookup_key(target : String) -> String {
   }
   // Keep qualified spelling distinct from an unrelated flat slug.
   if page.contains("/") {
-    @slug.label_to_slug(page)
+    @slug.path_to_slug(page)
   } else {
     @slug.filename_to_slug(page)
   }
@@ -93,6 +93,11 @@ pub fn resolve(
   let mut i = 0
   while i < links.length() {
     let link = links[i]
+    if index.contains("\u{0}ambiguous:" + lookup_key(link.target)) {
+      errors.push({ link, message: "ambiguous target '" + link.target + "'; use a collection-qualified or folder-qualified path" })
+      i = i + 1
+      continue
+    }
     // Same-note fragments need no page lookup; heading existence is not checked.
     let destination = if link.target.has_prefix("#") {
       if link.target[1:].trim().is_empty() { None } else { Some("") }

@@ -727,6 +727,7 @@ fn load_inline_collections(
       name: entry.name,
       schema,
       content_dir: entry.dir,
+      recursive: entry.recursive,
       template: entry.template,
       page_size: entry.page_size,
       sort_order: match entry.sort_order {

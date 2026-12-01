@@ -24,6 +24,10 @@ fn source_coverage_warnings(
   let ordered_roots = roots.keys().collect()
   ordered_roots.sort()
   for root in ordered_roots {
+    if collections.any(c => c.recursive && (
+      root == public_source_path_key(c.content_dir) ||
+      root.has_prefix(public_source_path_key(c.content_dir) + "/")
+    )) { continue }
     if !@fs.path_exists(root) { continue }
     let children = @fs.read_dir(root) catch {
       @fs.IOError(_) => {
@@ -58,8 +62,8 @@ fn source_coverage_warnings(
 fn source_coverage_warning(path : String, reason : String, private_export~ : Bool) -> @diagnostic.Diagnostic {
   { severity: @diagnostic.Warning, code: Some(if private_export { "private_source_coverage" } else { "source_coverage" }),
     path: Some(path), line: None, column: None,
-    message: (if private_export { "private " } else { "" }) + "source coverage is incomplete: " + reason + "; nested Markdown may be omitted. Source discovery is one directory level, not recursive.",
-    note: Some("No child traversal or content read was performed by this coverage check. Configure intended source directories explicitly; this is not a complete vault inventory.") }
+    message: (if private_export { "private " } else { "" }) + "source coverage is incomplete: " + reason + "; nested Markdown may be omitted. This directory is outside recursive collection discovery.",
+    note: Some("No child traversal or content read was performed by this coverage check. Configure intended source directories explicitly or enable recursive = true; this is not a complete vault inventory.") }
 }
 
 

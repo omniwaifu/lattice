@@ -88,7 +88,11 @@ notes. Do not relabel private information to satisfy a public build.
 
 ## Coverage is not recursive vault ingestion
 
-Source discovery reads one directory level per configured collection, standalone
+Opt in to [recursive collections](recursive-collections.md) per collection to
+scan nested Markdown; the coverage warnings below describe remaining flat or
+unconfigured boundaries.
+
+By default, source discovery reads one directory level per configured collection, standalone
 root and content root. Private mode reports `private_source_coverage` warnings for
 uninspected child directories; it does not recursively read or import them. An
 explicitly configured child root is checked separately, including its own children.

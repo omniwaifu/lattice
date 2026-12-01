@@ -63,6 +63,7 @@ test "collection index lookup alias uses numeric prefix directory basename" {
     content_dir: "/vault/10 - Projects",
     template: None,
     page_size: None,
+    recursive: false,
     sort_order: @collections.DateDesc,
     description: None,
   }
@@ -80,6 +81,7 @@ test "collection index lookup alias skips matching directory names" {
     content_dir: "/vault/posts",
     template: None,
     page_size: None,
+    recursive: false,
     sort_order: @collections.DateDesc,
     description: None,
   }
@@ -97,6 +99,7 @@ test "collection index lookup alias skips basename that normalizes to collection
     content_dir: "/vault/Posts",
     template: None,
     page_size: None,
+    recursive: false,
     sort_order: @collections.DateDesc,
     description: None,
   }

@@ -3343,6 +3343,7 @@ fn load_project_layout(config : BuildConfig) -> Result[ProjectLayout, String] {
         content_dir: entry.dir,
         template: entry.template,
         page_size: entry.page_size,
+        recursive: entry.recursive,
         sort_order: @collections.DateDesc,
         description: entry.description,
       })
@@ -3624,6 +3625,15 @@ fn process_document(
     while i < link_errors.length() {
       let marker = "[[" + link_errors[i].link.target + "]]"
       let (line, col) = line_col_of_first(source, marker)
+      if link_errors[i].message.has_prefix("ambiguous target") {
+        diagnostics.push(@diagnostic.of_lint_violation({
+          path: source_path, line, column: col, kind: @lint.BrokenWikilink,
+          message: marker + ": " + link_errors[i].message,
+        }))
+        has_schema_errors = true
+        i = i + 1
+        continue
+      }
       diagnostics.push(
         build_warning(
           Some(source_path),
@@ -4586,28 +4596,35 @@ fn process_document_for_lint(
 pub fn collect_sources(
   content_dir : String,
   allow_missing_frontmatter? : Bool = false,
+  recursive? : Bool = false,
 ) -> Array[SourceFile] raise @fs.IOError {
-  let entries = @fs.read_dir(content_dir)
   let sources : Array[SourceFile] = []
-  let mut i = 0
-  while i < entries.length() {
-    let filename = entries[i]
-    if filename.to_lower().has_suffix(".md") {
-      let path = content_dir + "/" + filename
-      let content = @fs.read_file_to_string(path)
-      let file_slug = @slug.filename_to_slug(filename)
-      sources.push({
-        path,
-        filename,
-        slug: file_slug,
-        content,
-        fingerprint: @cache.fingerprint_for_source(path, content),
-        stamp: @watch.file_stamp(path),
-        link_targets: extract_link_targets(content, file_slug, allow_missing_frontmatter~),
-      })
+  fn walk(relative : String, depth : Int) -> Unit raise @fs.IOError {
+    // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
+    if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
+    let entries = @fs.read_dir(content_dir + "/" + relative).to_owned()
+    entries.sort()
+    for filename in entries {
+      let name = relative + filename
+      let path = content_dir + "/" + name
+      if @fs.is_dir(path) {
+        if recursive { walk(name + "/", depth + 1) }
+        else if filename.to_lower().has_suffix(".md") {
+          raise @fs.IOError("Markdown source is a directory: " + path)
+        }
+      } else if filename.to_lower().has_suffix(".md") {
+        let content = @fs.read_file_to_string(path)
+        let file_slug = @slug.path_to_slug(name)
+        sources.push({
+          path, filename, slug: file_slug, content,
+          fingerprint: @cache.fingerprint_for_source(path, content),
+          stamp: @watch.file_stamp(path),
+          link_targets: extract_link_targets(content, file_slug, allow_missing_frontmatter~),
+        })
+      }
     }
-    i = i + 1
   }
+  walk("", 0)
   sources
 }
 
@@ -5118,7 +5135,7 @@ fn prepare_output(
   let mut i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
           build_error(
@@ -5318,6 +5335,7 @@ fn prepare_output(
         content_dir: standalone_dir,
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },
@@ -5332,6 +5350,7 @@ fn prepare_output(
         content_dir: config.content_dir,
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },
@@ -5357,6 +5376,7 @@ fn prepare_output(
       messages,
     }
   }
+  register_recursive_names(all_sources_for_backlinks, page_index)
   register_image_assets(config, page_index, all_sources_for_backlinks, selected_404=output.selected_404())
   let alias_violations = if config.site.wikilink_aliases == Some(true) {
     register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
@@ -7272,7 +7292,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
   i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
       @fs.IOError(msg) => {
         violations.push({
           path: collection_def.content_dir,
@@ -7432,6 +7452,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         content_dir: standalone_dir,
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },
@@ -7446,6 +7467,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         content_dir: config.content_dir,
         template: None,
         page_size: None,
+        recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
       },
@@ -7461,6 +7483,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
     }
     return { violations, messages, warnings }
   }
+  register_recursive_names(all_sources_for_backlinks, page_index)
   register_image_assets(config, page_index, all_sources_for_backlinks)
   if config.site.wikilink_aliases == Some(true) {
     for violation in register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
@@ -8074,7 +8097,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_error(

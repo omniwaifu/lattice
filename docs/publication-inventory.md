@@ -134,5 +134,9 @@ Private inventory includes `private_source_coverage` warning diagnostics for
 uninspected child directories under configured source roots. This does not list
 missing Markdown or recursively ingest a vault; it reports uncertainty at the
 one-level discovery boundary. Warnings remain advisory (`ready` can be true),
-and their private paths do not enter output files or public/default inventory.
+and their paths do not enter output files. Public/default inventories expose
+the same discovery boundaries under the `source_coverage` code. Check JSON
+exposes these as structured `warnings`; readiness does not imply full-vault
+coverage. Opt in to [recursive collections](recursive-collections.md) to scan
+nested notes.
 See [private source coverage](private-audience.md#coverage-is-not-recursive-vault-ingestion).

@@ -8,6 +8,7 @@
 /// - `[[collections]]` array-of-tables for inline collection declarations.
 /// - `[[data]]` array-of-tables for data-file schema declarations.
 pub(all) struct CollectionEntry {
+  recursive : Bool
   name : String
   dir : String
   schema : String?
@@ -186,6 +187,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut current_collection_template : String? = None
   let mut current_collection_page_size : Int? = None
   let mut current_collection_description : String? = None
+  let mut current_collection_recursive = false
   let mut current_collection_sort : String? = None
   let mut current_data_name : String? = None
   let mut current_data_required : String = ""
@@ -220,6 +222,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           page_size: current_collection_page_size,
           description: current_collection_description,
           sort_order: current_collection_sort,
+          recursive: current_collection_recursive,
         })
       }
       // Finalize previous data block if exists
@@ -239,6 +242,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       current_collection_template = None
       current_collection_page_size = None
       current_collection_description = None
+      current_collection_recursive = false
       current_collection_sort = None
       current_data_name = None
       current_data_required = ""
@@ -266,6 +270,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           page_size: current_collection_page_size,
           description: current_collection_description,
           sort_order: current_collection_sort,
+          recursive: current_collection_recursive,
         })
       }
       // Finalize previous data block if exists
@@ -285,6 +290,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       current_collection_template = None
       current_collection_page_size = None
       current_collection_description = None
+      current_collection_recursive = false
       current_collection_sort = None
       current_data_name = None
       current_data_required = ""
@@ -349,6 +355,12 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
                     "collections.page_size", "must be a positive integer",
                   ),
                 )
+            }
+          } else if key == "recursive" {
+            match string_value {
+              "true" => current_collection_recursive = true
+              "false" => current_collection_recursive = false
+              _ => return Err(InvalidValue("collections.recursive", "must be true or false"))
             }
           } else if key == "description" {
             current_collection_description = Some(string_value)
@@ -554,6 +566,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       page_size: current_collection_page_size,
       description: current_collection_description,
       sort_order: current_collection_sort,
+          recursive: current_collection_recursive,
     })
   }
   // Finalize last data block if we were in one

@@ -672,3 +672,15 @@ test "undecodable double quoted config keys fail visibly" {
     assert_true(@config.parse(base + "static_allowlist = []\n" + key + " = []\n") is Err(_))
   }
 }
+
+///|
+test "inline recursive collection is explicit and validates its boolean" {
+  let config = @config.parse(
+    "title = Test\nbase_url = https://example.test\n" +
+    "[[collections]]\nname = nested\ndir = content\nrecursive = true\n" +
+    "[[collections]]\nname = flat\ndir = other\n",
+  ).unwrap()
+  assert_true(config.collections[0].recursive)
+  assert_false(config.collections[1].recursive)
+  assert_true(@config.parse("title = Test\nbase_url = https://example.test\n[[collections]]\nname = bad\ndir = content\nrecursive = yes\n") is Err(_))
+}

@@ -39,7 +39,7 @@ fn private_audit_sources(collections : Array[CollectionSources], output : Output
   let result = collections.copy()
   if !output.private_404.is_empty() {
     result.push({ definition: { name: "_404", schema: standalone_default_schema(),
-      content_dir: "", template: None, page_size: None, sort_order: @collections.DateDesc,
+      content_dir: "", template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc,
       description: None }, sources: output.private_404 })
   }
   result

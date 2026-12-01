@@ -18,3 +18,8 @@ is a local plaintext memory export, not a privacy or encryption layer.
 
 See the [main README](https://github.com/0x4m4d3u5/lattice#readme) for setup,
 the full CLI reference and publication guarantees.
+
+For nested Markdown vaults, opt in to [recursive collections](docs/recursive-collections.md)
+with `recursive = true`. Folder-qualified wikilinks retain directory identity;
+ambiguous bare links are errors. Check and inventory report unscanned source
+folders with stable coverage warning codes.

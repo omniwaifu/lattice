@@ -25,6 +25,7 @@ pub(all) struct CollectionDef {
   name : String
   schema : @schema.Schema
   content_dir : String
+  recursive : Bool
   template : String?
   page_size : Int?
   sort_order : SortOrder
@@ -808,6 +809,7 @@ fn finalize_collection(
   page_size : Int?,
   sort_order : SortOrder,
   description : String?,
+  recursive : Bool,
 ) -> Result[Unit, CollectionsError] {
   if seen.get(name) != None {
     return Err(DuplicateCollection(name))
@@ -829,6 +831,7 @@ fn finalize_collection(
     name,
     schema,
     content_dir: dir_value,
+    recursive,
     template: template_text,
     page_size,
     sort_order,
@@ -878,6 +881,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
   let mut current_page_size : Int? = None
   let mut current_sort_order : SortOrder = DateDesc
   let mut current_description : String? = None
+  let mut current_recursive = false
   let mut current_required : String? = None
 
   let mut i = 0
@@ -895,7 +899,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
           match
             finalize_collection(
               defs, seen_collections, name, current_schema, current_dir, current_template,
-              current_page_size, current_sort_order, current_description,
+              current_page_size, current_sort_order, current_description, current_recursive,
             ) {
             Err(e) => return Err(e)
             Ok(_) => ()
@@ -916,6 +920,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
       current_page_size = None
       current_sort_order = DateDesc
       current_description = None
+      current_recursive = false
       current_required = None
       match parse_section_header(raw, line_no) {
         Ok(section) => current_section = Some(section)
@@ -954,6 +959,12 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
       CollectionSection(name) =>
         if key == "schema" {
           current_schema = Some(value)
+        } else if key == "recursive" {
+          match value {
+            "true" => current_recursive = true
+            "false" => current_recursive = false
+            _ => return Err(InvalidLine(line_no, "recursive must be true or false"))
+          }
         } else if key == "dir" {
           current_dir = Some(value)
         } else if key == "template" {
@@ -1010,7 +1021,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
       match
         finalize_collection(
           defs, seen_collections, name, current_schema, current_dir, current_template,
-          current_page_size, current_sort_order, current_description,
+          current_page_size, current_sort_order, current_description, current_recursive,
         ) {
         Err(e) => return Err(e)
         Ok(_) => ()
@@ -1086,6 +1097,7 @@ pub fn default_posts_collection(content_dir : String) -> CollectionDef {
       ],
     },
     content_dir,
+    recursive: false,
     template: None,
     page_size: None,
     sort_order: DateDesc,

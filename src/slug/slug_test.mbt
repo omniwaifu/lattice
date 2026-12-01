@@ -150,3 +150,10 @@ test "slug keeps URL delimiters out of the output segment" {
   assert_eq(@slug.filename_to_slug("...md"), "--")
   assert_eq(@slug.filename_to_slug("v1.0.md"), "v1.0")
 }
+
+///|
+test "path slugs normalize segments without flattening or stripping folder extensions" {
+  assert_eq(@slug.path_to_slug("Area.md/My Note.MD"), "area.md/my-note")
+  assert_eq(@slug.path_to_slug("Deep Folder/🧠 100%.md"), "deep-folder/🧠-100-")
+  assert_eq(@slug.path_to_slug("../a.md"), "--/a")
+}

@@ -247,7 +247,8 @@ put(privateSource, note('Private canonical collision', 'private', 'EXCLUDED_BODY
 put(publicSource, note('Source', 'public', 'Public typed-reference control.'));
 next(); preview([]); // The selected canonical target exists without the reference.
 put(publicSource, note('Source', 'public', 'Public typed-reference collision.', 'related: [target]\n'));
-reject('typed related canonical target shadows excluded alias', [], /public audience boundary/);
+preview([]); // Excluded aliases cannot veto a selected public canonical target.
+ok('check');
 put(privateSource, secretNote(0));
 put(publicSource, publicOriginal);
 
