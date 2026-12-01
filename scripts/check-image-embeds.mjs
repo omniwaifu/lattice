@@ -71,3 +71,23 @@ ok('check'); ok('build');
 unlinkSync(join(content, 'attachments/diagram.png'));
 assert.notEqual(run('check').status, 0, 'stale published files cannot satisfy an embed');
 console.log('Image embeds: static-only resolution, bytes, canonical paths, cached builds, draft policy, ambiguity, unsupported syntax and read-only diagnostics passed');
+
+// An unrelated schema error must not hide intrinsically unsupported embeds.
+// These diagnostics need parsed source, not a complete static output plan.
+writeFileSync(join(content, 'attachments/diagram.png'), png);
+writeFileSync(join(content, 'notes/other.md'), '---\ntitle: 42\n---\nInvalid title.\n');
+writeFileSync(source, '---\ntitle: Guide\n---\n`![[Code.base]]`\n\n![[Books.base#Favorites]]\n');
+const partialBefore = snapshot(output);
+for (const command of ['check', 'inventory']) {
+  const r = run(command, ['--format', 'json']);
+  assert.equal(r.status, 1);
+  const report = JSON.parse(r.stdout);
+  const issues = command === 'check' ? report.violations : report.diagnostics;
+  const unsupported = issues.filter(v => v.message.includes('image embed'));
+  assert.equal(unsupported.length, 1, r.stdout);
+  assert.match(unsupported[0].message, /Books.base#Favorites.*unsupported/);
+  assert.equal(unsupported[0].line, 6);
+}
+assert.equal(run('build').status, 1);
+assert.deepEqual(snapshot(output), partialBefore);
+console.log('Unsupported embed syntax remains visible beside unrelated schema errors');

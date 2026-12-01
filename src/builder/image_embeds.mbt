@@ -120,6 +120,7 @@ fn check_image_embeds(
   index : Map[String, String],
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
+  unsupported_only? : Bool = false,
 ) -> Unit {
   let final_assets : Map[String, Bool] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
@@ -139,6 +140,7 @@ fn check_image_embeds(
     }
     guard @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
     for target in @markdown.extract_image_embeds(fm.body) {
+      if unsupported_only && image_embed_target_supported(target) { continue }
       let key = @markdown.image_embed_key(target)
       let message = if !image_embed_target_supported(target) {
         Some(

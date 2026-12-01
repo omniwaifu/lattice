@@ -6915,6 +6915,16 @@ fn prepare_output(
     )
   }
 
+  // Unsupported embed syntax is knowable from source even when unrelated
+  // validation errors prevent a complete publication/asset plan.
+  if @diagnostic.count_errors(diagnostics) > 0 {
+    let embed_errors : Array[@lint.LintViolation] = []
+    check_image_embeds(all_sources_for_backlinks, config, page_index, output,
+      embed_errors, unsupported_only=true)
+    for violation in embed_errors {
+      diagnostics.push(@diagnostic.of_lint_violation(violation))
+    }
+  }
   error_count = @diagnostic.count_errors(diagnostics)
   if error_count == 0 {
     let dropped_slots : Map[Int, Bool] = Map([])
