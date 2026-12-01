@@ -5059,10 +5059,8 @@ fn prepare_output(
     }
   }
 
-  if private_mode {
-    for warning in private_coverage_warnings(config, collections) {
-      diagnostics.push(warning)
-    }
+  for warning in source_coverage_warnings(config, collections, private_export=private_mode) {
+    diagnostics.push(warning)
   }
 
   messages.push(
@@ -7216,11 +7214,12 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         prepared.messages.push("[lattice] warning: " + diagnostic.path.unwrap_or("") + ": " + diagnostic.message)
       }
     }
-    return { violations, messages: prepared.messages }
+    return { violations, messages: prepared.messages, warnings: lint_coverage_warnings(prepared.diagnostics) }
   }
   let messages : Array[String] = []
   messages.push("[lattice] checking " + config.content_dir)
   let violations : Array[@lint.LintViolation] = []
+  let warnings : Array[@lint.CoverageWarning] = []
 
   let layout = match load_project_layout(config) {
     Ok(parsed) => parsed
@@ -7235,10 +7234,11 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         kind: @lint.CollectionsError,
         message: msg,
       })
-      return { violations, messages }
+      return { violations, messages, warnings }
     }
   }
   let collections = layout.collections
+  for warning in lint_coverage_warnings(source_coverage_warnings(config, collections)) { warnings.push(warning) }
   messages.push(
     "[lattice] using " + collections.length().to_string() + " collections",
   )
@@ -7459,7 +7459,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
     for violation in visibility_violations {
       violations.push(violation)
     }
-    return { violations, messages }
+    return { violations, messages, warnings }
   }
   register_image_assets(config, page_index, all_sources_for_backlinks)
   if config.site.wikilink_aliases == Some(true) {
@@ -7998,7 +7998,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
       }
     }
   }
-  { violations, messages }
+  { violations, messages, warnings }
 }
 
 ///|

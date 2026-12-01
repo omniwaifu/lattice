@@ -68,6 +68,7 @@ fn print_setup_diagnostic(
   } else if options.check_json {
     println(
       @lint.format_violations_json({
+        warnings: [],
         violations: [
           { path, line: d.line, column: d.column, kind, message: d.message, },
         ],
@@ -927,6 +928,9 @@ fn run_once(
     if check_json {
       println(@lint.format_violations_json(lint_result, include_messages=audience == Some(@builder.Private)))
       return if @lint.has_violations(lint_result) { 1 } else { 0 }
+    }
+    for warning in lint_result.warnings {
+      println("[lattice] warning[" + warning.code + "]: " + warning.path + ": " + warning.message)
     }
     // Print accumulated progress messages
     let mut mi = 0

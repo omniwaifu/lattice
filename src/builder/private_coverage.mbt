@@ -2,9 +2,10 @@
 /// Report discovery boundaries, not a recursively enumerated vault inventory.
 /// x/fs can classify a child but cannot lstat/realpath it portably. Never read
 /// an unconfigured child's directory entries or Markdown bodies here.
-fn private_coverage_warnings(
+fn source_coverage_warnings(
   config : BuildConfig,
   collections : Array[@collections.CollectionDef],
+  private_export? : Bool = false,
 ) -> Array[@diagnostic.Diagnostic] {
   let roots : Map[String, Bool] = Map([])
   roots.set(public_source_path_key(config.content_dir), true)
@@ -26,7 +27,7 @@ fn private_coverage_warnings(
     if !@fs.path_exists(root) { continue }
     let children = @fs.read_dir(root) catch {
       @fs.IOError(_) => {
-        diagnostics.push(private_coverage_warning(root, "cannot inspect configured source directory"))
+        diagnostics.push(source_coverage_warning(root, "cannot inspect configured source directory", private_export~))
         continue
       }
     }
@@ -41,12 +42,12 @@ fn private_coverage_warnings(
       seen.set(child, true)
       let directory = @fs.is_dir(child) catch {
         @fs.IOError(_) => {
-          diagnostics.push(private_coverage_warning(child, "cannot classify child entry"))
+          diagnostics.push(source_coverage_warning(child, "cannot classify child entry", private_export~))
           continue
         }
       }
       if directory {
-        diagnostics.push(private_coverage_warning(child, "uninspected child directory"))
+        diagnostics.push(source_coverage_warning(child, "uninspected child directory", private_export~))
       }
     }
   }
@@ -54,9 +55,17 @@ fn private_coverage_warnings(
 }
 
 ///|
-fn private_coverage_warning(path : String, reason : String) -> @diagnostic.Diagnostic {
-  { severity: @diagnostic.Warning, code: Some("private_source_coverage"),
+fn source_coverage_warning(path : String, reason : String, private_export~ : Bool) -> @diagnostic.Diagnostic {
+  { severity: @diagnostic.Warning, code: Some(if private_export { "private_source_coverage" } else { "source_coverage" }),
     path: Some(path), line: None, column: None,
-    message: "private source coverage is incomplete: " + reason + "; nested Markdown may be omitted. Source discovery is one directory level, not recursive.",
+    message: (if private_export { "private " } else { "" }) + "source coverage is incomplete: " + reason + "; nested Markdown may be omitted. Source discovery is one directory level, not recursive.",
     note: Some("No child traversal or content read was performed by this coverage check. Configure intended source directories explicitly; this is not a complete vault inventory.") }
+}
+
+
+///|
+fn lint_coverage_warnings(diagnostics : Array[@diagnostic.Diagnostic]) -> Array[@lint.CoverageWarning] {
+  diagnostics.filter(d => d.code == Some("source_coverage") || d.code == Some("private_source_coverage")).map(d => {
+    code: d.code.unwrap(), path: d.path.unwrap_or(""), message: d.message,
+  })
 }

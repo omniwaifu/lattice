@@ -32,7 +32,7 @@ test "lint summarize groups by violation type" {
       message: "broken link",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   assert_eq(summary.total, 3)
   // SchemaError should be first (count 2) then BrokenWikilink (count 1)
@@ -68,7 +68,7 @@ test "lint summarize groups by file" {
       message: "err3",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   assert_eq(summary.total, 3)
   assert_eq(summary.by_file.length(), 2)
@@ -107,7 +107,7 @@ test "lint format_summary with violations" {
       message: "link",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   let text = @lint.format_summary(summary)
   assert_true(text.contains("Summary: 2 violation(s)"))
@@ -140,7 +140,7 @@ test "lint format_violations_json with line and column" {
       message: "unknown slug 'bar'",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let json = @lint.format_violations_json(result)
   assert_true(json.contains("\"path\": \"content/posts/foo.md\""))
   assert_true(json.contains("\"line\": 12"))
@@ -161,7 +161,7 @@ test "lint format_violations_json null line and column" {
       message: "field error",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let json = @lint.format_violations_json(result)
   assert_true(json.contains("\"line\": null"))
   assert_true(json.contains("\"column\": null"))
@@ -179,7 +179,7 @@ test "lint format_violations_json escapes special chars in message" {
       message: "field \"x\" contains \\backslash",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let json = @lint.format_violations_json(result)
   // backslash and quote must be escaped in JSON
   assert_true(json.contains("\\\"x\\\""))
@@ -197,7 +197,7 @@ test "lint summarize single violation" {
       message: "dup",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   assert_eq(summary.total, 1)
   assert_eq(summary.by_type.length(), 1)
@@ -225,7 +225,7 @@ test "lint has_violations returns true when violations present" {
       message: "bad",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   assert_true(@lint.has_violations(result))
 }
 
@@ -332,7 +332,7 @@ test "lint summarize sorts by_type by count descending with three types" {
       message: "dup2",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   assert_eq(summary.total, 6)
   assert_eq(summary.by_type.length(), 3)
@@ -391,7 +391,7 @@ test "lint summarize sorts by_file by count descending with three files" {
       message: "de1",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   assert_eq(summary.by_file.length(), 3)
   // alpha.md=3, beta.md=2, gamma.md=1 — sorted descending
@@ -414,7 +414,7 @@ test "lint format_summary non-empty includes lattice explain hint" {
       message: "err",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let summary = @lint.summarize(result)
   let text = @lint.format_summary(summary)
   assert_true(text.contains("Summary: 1 violation(s)"))
@@ -467,7 +467,7 @@ test "lint format_violations_json with one violation contains all fields" {
       message: "unknown shortcode",
     },
   ]
-  let result : @lint.LintResult = { violations, messages: [], }
+  let result : @lint.LintResult = { warnings: [], violations, messages: [], }
   let json = @lint.format_violations_json(result)
   assert_true(json.contains("\"path\": \"posts/test.md\""))
   assert_true(json.contains("\"line\": 10"))
@@ -492,7 +492,7 @@ test "lint violation_type_name for all remaining variants not yet individually t
 
 ///|
 test "JSON messages are opt in and do not become violations" {
-  let result : @lint.LintResult = { violations: [], messages: ["warning: uninspected \"nested\" directory"] }
+  let result : @lint.LintResult = { warnings: [], violations: [], messages: ["warning: uninspected \"nested\" directory"] }
   let standard = @lint.format_violations_json(result)
   assert_false(standard.contains("messages"))
   let detailed = @lint.format_violations_json(result, include_messages=true)

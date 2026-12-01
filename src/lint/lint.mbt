@@ -50,14 +50,22 @@ pub(all) struct LintViolation {
 }
 
 ///|
+pub(all) struct CoverageWarning {
+  code : String
+  path : String
+  message : String
+}
+
+///|
 pub(all) struct LintResult {
+  warnings : Array[CoverageWarning]
   violations : Array[LintViolation]
   messages : Array[String]
 }
 
 ///|
 pub fn empty_result() -> LintResult {
-  { violations: [], messages: [] }
+  { violations: [], messages: [], warnings: [] }
 }
 
 ///|
@@ -270,6 +278,15 @@ pub fn format_violations_json(result : LintResult, include_messages? : Bool = fa
     for index, message in result.messages {
       if index > 0 { buf.write_string(", ") }
       @strutil.write_json_string(buf, message)
+    }
+    buf.write_string("]")
+  }
+  if !result.warnings.is_empty() {
+    buf.write_string(",\n  \"warnings\": [")
+    for index, warning in result.warnings {
+      if index > 0 { buf.write_string(", ") }
+      let json : Json = { "code": warning.code, "path": warning.path, "message": warning.message, "severity": "warning" }
+      buf.write_string(json.stringify())
     }
     buf.write_string("]")
   }
