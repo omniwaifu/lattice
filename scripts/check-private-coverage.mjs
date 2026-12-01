@@ -71,9 +71,12 @@ for (const audience of ['public', null]) {
   const checked = JSON.parse(run('check', audience, output).stdout);
   assert.equal('messages' in checked, false);
   const result = run('build', audience, output);
-  assert.ok(!(result.stdout + result.stderr).includes('PATH_CANARY'));
+  // Source coverage is now visible in every local audit, never emitted pages.
+  assert.ok(preview.diagnostics.some(d => d.code === 'source_coverage' && d.path.includes('PATH_CANARY')));
+  assert.ok(checked.warnings.some(d => d.code === 'source_coverage' && d.path.includes('PATH_CANARY')));
+  assert.match(result.stdout + result.stderr, /source_coverage/);
   const walk = p => { for (const n of readdirSync(p)) { const f = join(p, n); if (lstatSync(f).isDirectory()) walk(f); else assert.doesNotMatch(readFileSync(f, 'utf8'), /PATH_CANARY|NESTED_BODY_CANARY/); } };
   walk(output);
 }
 assert.deepEqual(sourcePaths.map(snapshot), sourceBefore, 'build changed configured inputs');
-console.log('Private source coverage: nonrecursive advisory boundaries, overlapping roots, external sources, symlink/cycle non-traversal, JSON messages and public/default isolation passed');
+console.log('Private source coverage: nonrecursive advisory boundaries, overlapping roots, external sources, symlink/cycle non-traversal, JSON warnings and emitted-output isolation passed');

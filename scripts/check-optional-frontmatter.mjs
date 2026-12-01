@@ -166,6 +166,8 @@ for (const owner of ['static', 'redirect']) {
 }
 put(join(content, 'notes/target.md'), note('PUBLIC_TARGET', 'title: Target\nvisibility: public\naliases: [body]\n'));
 put(publicSource, note('[[body]]'));
-check('publication_visibility', ['--audience', 'public']);
-invoke('build', publicFlags, 1);
+// An excluded name cannot veto a selected public alias.
+invoke('check', ['--format', 'json', '--audience', 'public']);
+invoke('build', publicFlags);
+assert.match(readFileSync(join(output, 'notes/public/index.html'), 'utf8'), /href="\/notes\/target\/"/);
 console.log('Optional frontmatter: strict defaults, typed config/cache transitions, schema parity, parser boundaries, line positions, validation and public exclusion/collision isolation passed');

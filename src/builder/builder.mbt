@@ -4603,7 +4603,8 @@ pub fn collect_sources(
     // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
     if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
     let entries = @fs.read_dir(content_dir + "/" + relative).to_owned()
-    entries.sort()
+    // Flat mode preserves its existing enumeration/tie order.
+    if recursive { entries.sort() }
     for filename in entries {
       let name = relative + filename
       let path = content_dir + "/" + name
