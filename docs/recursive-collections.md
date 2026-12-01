@@ -65,7 +65,7 @@ source paths; they must not be deployed as site content.
 
 ## Filesystem and publication limits
 
-Discovery is sorted and bounded to 64 directory levels. Read failures or deeper
+Recursive discovery is sorted and bounded to 64 directory levels. Read failures or deeper
 trees reject preparation. The portable filesystem API follows directory links
 and does not provide lstat/realpath containment checks; use a trusted, stable
 source tree without links outside its intended boundary. All Markdown filenames,

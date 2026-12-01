@@ -1,0 +1,3066 @@
+{
+  "date": "2026-11-30",
+  "schema": "title:Optional[String],author:Optional[String],tags:Optional[Array[String]]",
+  "allow_missing_frontmatter": true,
+  "notice": "Read-only public-corpus evaluation. Planned counts follow inventory; checkRejected follows strict check and may overlap planned in flat mode. Blocked notes are not certified independently buildable.",
+  "corpora": [
+    {
+      "name": "Jim Briggs",
+      "repository": "https://github.com/jimbrig/obsidian_published",
+      "revision": "0865fce060307cb6aadd041d88e29c864a62e8ef",
+      "total": 110,
+      "sourceDigest": "cdc05d0db147d0e7beefcf24d5fe9ad49ecc3b261d160b31e85d5383c612ca91",
+      "modes": {
+        "flat": {
+          "discovered": 4,
+          "planned": 4,
+          "checkRejected": 1,
+          "blockedWithoutCheckErrors": 0,
+          "unscanned": 106,
+          "ready": true,
+          "diagnostics": {
+            "broken_wikilink": 7
+          },
+          "warnings": 24,
+          "notes": [
+            {
+              "path": "Changelog.md",
+              "status": "planned",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 7
+              }
+            },
+            {
+              "path": "Cloud/Google Cloud Setup Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Cloud/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/Database GUIs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/Databases.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/PostgreSQL Tools.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/PostgreSQL.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/Views vs. Materialized Views.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/Web Browsers/Firefox Developer Edition.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/Web Browsers/Web Browsers.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/Web Browsers/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Docker/Docker Compose Reference Docs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Docker/Docker.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Docker/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Documentation/MkDocs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Documentation/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Google Cloud APIs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Google Cloud Setup Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Install gcloud SDK on Ubuntu.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Install gcloud SDK on Windows.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Setup Cloud SQL for PostgreSQL in Production.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Git/Git Tools.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Git/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Github/Github Actions for R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Github/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Lists/Recurring Shopping List.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Lists/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Mermaid Diagrams.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Obsidian Git Plugin Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Obsidian.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Publishing Workflow.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Templater Plugin Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "PKM/PKM.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "PKM/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Powwater/Database Documentation.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Powwater/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/Notes on Finishing Projects.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/Productivity.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/Time Management.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Ludicrously Complex Projects in Software Development.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Project Management Pipeline.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Project Management.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Taming a Chaotic Project.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Python/Python.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Python/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Base Package Hidden Gems in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Data Validation Packages in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Databases with R Resources.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Databases with R/Using Pool.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Databases with R/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/EDA Packages in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Plumber Logging.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Plumber REST APIs in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Plumber Resources.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Books.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Development.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Miscellaneous Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Shiny Packages.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/RStudio Configuration Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Shiny Apps as Packages in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Tools Package Hidden Gems in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Useful Packages in R List.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Utils Package Hidden Gems in R.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "README.md",
+              "status": "planned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "System Design/System Design Primer.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "System Design/System Design.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "System Design/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/Web Browsers/Firefox Developer Edition.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/Web Browsers/Web Browsers.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/Web Browsers/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/WSL Commands and Installs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/WSL Ubuntu on Windows Community Preview.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/WSL.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/WSLg.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/APIs.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/Backend Web Architecture.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/HTTP Requests Notes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/Javascript.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/WebDev Resource List.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/How to Cleanup Windows from Command Line.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/SFC and DISM Commands.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/Using diskusage Command in Windows.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/WinGet CLI Setup and Settings.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/Windows Command Line Commands Overview.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2020-04-20.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-21.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-22.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-23.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-24.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-25.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-28.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-04-29.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-05-01.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-05-02.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-05-03.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2021-05-04.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/index.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "index.md",
+              "status": "planned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "setup.md",
+              "status": "planned",
+              "checkRejected": false,
+              "diagnostics": {}
+            }
+          ]
+        },
+        "recursive": {
+          "discovered": 110,
+          "planned": 0,
+          "checkRejected": 64,
+          "blockedWithoutCheckErrors": 46,
+          "unscanned": 0,
+          "ready": false,
+          "diagnostics": {
+            "schema": 144,
+            "dangling_tag": 81,
+            "broken_wikilink": 22
+          },
+          "warnings": 0,
+          "notes": [
+            {
+              "path": "Changelog.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 4
+              }
+            },
+            {
+              "path": "Cloud/Google Cloud Setup Notes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Cloud/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Databases/Database GUIs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Databases/Databases.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Databases/PostgreSQL Tools.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Databases/PostgreSQL.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Databases/Views vs. Materialized Views.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Databases/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/Web Browsers/Firefox Developer Edition.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Developer Tools/Web Browsers/Web Browsers.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Developer Tools/Web Browsers/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Developer Tools/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Docker/Docker Compose Reference Docs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Docker/Docker.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Docker/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Documentation/MkDocs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Documentation/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "GCP/Google Cloud APIs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "GCP/Google Cloud Setup Notes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "GCP/Install gcloud SDK on Ubuntu.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "GCP/Install gcloud SDK on Windows.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "GCP/Setup Cloud SQL for PostgreSQL in Production.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "GCP/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Git/Git Tools.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Git/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Github/Github Actions for R.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Github/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Lists/Recurring Shopping List.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Lists/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Obsidian/Mermaid Diagrams.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Obsidian/Obsidian Git Plugin Notes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Obsidian/Obsidian.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Obsidian/Publishing Workflow.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Obsidian/Templater Plugin Notes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Obsidian/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "PKM/PKM.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "PKM/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Powwater/Database Documentation.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Powwater/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/Notes on Finishing Projects.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Productivity/Productivity.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Productivity/Time Management.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1,
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "Productivity/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Ludicrously Complex Projects in Software Development.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Project Management/Project Management Pipeline.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Project Management/Project Management.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Project Management/Taming a Chaotic Project.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Project Management/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Python/Python.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Python/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Base Package Hidden Gems in R.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "R/Data Validation Packages in R.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "R/Databases with R Resources.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "R/Databases with R/Using Pool.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "R/Databases with R/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/EDA Packages in R.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "R/Plumber Logging.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "R/Plumber REST APIs in R.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Plumber Resources.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "R/R Books.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Development.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/R Miscellaneous Notes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "R/R Shiny Packages.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "R/RStudio Configuration Notes.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Shiny Apps as Packages in R.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "R/Tools Package Hidden Gems in R.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Useful Packages in R List.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/Utils Package Hidden Gems in R.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "R/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "README.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "System Design/System Design Primer.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "System Design/System Design.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "System Design/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/Web Browsers/Firefox Developer Edition.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Tools/Web Browsers/Web Browsers.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Tools/Web Browsers/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Tools/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "WSL/WSL Commands and Installs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "WSL/WSL Ubuntu on Windows Community Preview.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "WSL/WSL.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "WSL/WSLg.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "WSL/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/APIs.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Web Development/Backend Web Architecture.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/HTTP Requests Notes.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Web Development/Javascript.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Web Development/WebDev Resource List.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Web Development/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/How to Cleanup Windows from Command Line.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/SFC and DISM Commands.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/Using diskusage Command in Windows.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/WinGet CLI Setup and Settings.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/Windows Command Line Commands Overview.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Windows/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "_daily/2020-04-20.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/2021-04-21.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/2021-04-22.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "_daily/2021-04-23.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "_daily/2021-04-24.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "_daily/2021-04-25.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 5
+              }
+            },
+            {
+              "path": "_daily/2021-04-28.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/2021-04-29.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/2021-05-01.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/2021-05-02.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "_daily/2021-05-03.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "_daily/2021-05-04.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "_daily/index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "index.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "setup.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Kepano",
+      "repository": "https://github.com/kepano/kepano-obsidian",
+      "revision": "473697347a0eaac790a6596229c741b3915f3b77",
+      "total": 103,
+      "sourceDigest": "dadb0366c123fbcc9eaa1bce4bdaa14d05dd935e356f20a0c120de5fc48c550e",
+      "modes": {
+        "flat": {
+          "discovered": 1,
+          "planned": 1,
+          "checkRejected": 0,
+          "blockedWithoutCheckErrors": 0,
+          "unscanned": 102,
+          "ready": true,
+          "diagnostics": {},
+          "warnings": 9,
+          "notes": [
+            {
+              "path": "Categories/Albums.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Board games.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Books.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Clippings.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Companies.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Events.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Evergreen.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Games.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Journal.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Meetings.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Movies.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/People.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Places.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Podcast episodes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Podcasts.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Posts.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Products.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Projects.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Recipes.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Shows.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Categories/Trips.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Clippings/68 Bits of Unsolicited Advice.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Clippings/Buy wisely.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Clippings/In good hands.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Daily/2023-09-12.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Daily/2023-09-30.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Notes/2023 Japan Trip.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Notes/2023-09-12 Meeting with Steph.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Notes/Evergreen notes turn ideas into objects that you can manipulate.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Notes/Minimal Theme.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Notes/Product usage analysis.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Readme.md",
+              "status": "planned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Bass on Top.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Blade Runner.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Brown butter nectarine tart.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Catan.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Fushimi Inari.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Futurama.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Jazz.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Kevin Kelly.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Kyoto.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Obsidian.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Out of Control.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Parks.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Paul Chambers.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Sci-fi.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Steph Ango.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/The Legend of Zelda Breath of the Wild.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/The Machine Stops.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Well Made 145 Kevin Kelly.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Well Made.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Actor Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Album Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/App Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Author Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Board Game Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Book Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/City Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Clipping Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Coffee Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Company Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Conference Session Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Conference Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Contact Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Daily Note Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Director Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Email Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Event Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Evergreen Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Food Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Game Studio Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Genre Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Hosting Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Job Interview Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Journal Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Meditation Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Meeting Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Meeting Type Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Meetings List Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Monthly Note Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Movie Genre Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Movie Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Music Genre Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Musician Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/People Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Place Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Place Type Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Podcast Episode Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Podcast Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Post Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Product Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Product Type Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Project Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Quote Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Real Estate Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Recipe Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Restaurant Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Show Episode Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Show Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Stock Trade Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Trip Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Video Game Genre Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "Templates/Video Game Template.md",
+              "status": "unscanned",
+              "checkRejected": false,
+              "diagnostics": {}
+            }
+          ]
+        },
+        "recursive": {
+          "discovered": 103,
+          "planned": 0,
+          "checkRejected": 102,
+          "blockedWithoutCheckErrors": 1,
+          "unscanned": 0,
+          "ready": false,
+          "diagnostics": {
+            "schema": 393,
+            "broken_wikilink": 72,
+            "dangling_tag": 21
+          },
+          "warnings": 0,
+          "notes": [
+            {
+              "path": "Categories/Albums.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Board games.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Books.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Clippings.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Companies.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Events.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Evergreen.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "Categories/Games.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Journal.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Meetings.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Movies.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "Categories/People.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Places.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "Categories/Podcast episodes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Podcasts.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 1,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Posts.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Products.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Projects.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Recipes.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Shows.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Categories/Trips.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Clippings/68 Bits of Unsolicited Advice.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Clippings/Buy wisely.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Clippings/In good hands.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Daily/2023-09-12.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Daily/2023-09-30.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Notes/2023 Japan Trip.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Notes/2023-09-12 Meeting with Steph.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Notes/Evergreen notes turn ideas into objects that you can manipulate.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7,
+                "dangling_tag": 1,
+                "broken_wikilink": 9
+              }
+            },
+            {
+              "path": "Notes/Minimal Theme.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Notes/Product usage analysis.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Readme.md",
+              "status": "blocked-by-vault-errors",
+              "checkRejected": false,
+              "diagnostics": {}
+            },
+            {
+              "path": "References/Bass on Top.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "References/Blade Runner.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 9
+              }
+            },
+            {
+              "path": "References/Brown butter nectarine tart.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 11
+              }
+            },
+            {
+              "path": "References/Catan.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 5
+              }
+            },
+            {
+              "path": "References/Fushimi Inari.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "References/Futurama.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 5
+              }
+            },
+            {
+              "path": "References/Jazz.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "References/Kevin Kelly.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 3
+              }
+            },
+            {
+              "path": "References/Kyoto.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6,
+                "broken_wikilink": 3
+              }
+            },
+            {
+              "path": "References/Obsidian.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "References/Out of Control.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 12
+              }
+            },
+            {
+              "path": "References/Parks.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "References/Paul Chambers.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "References/Sci-fi.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "References/Steph Ango.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6,
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "References/The Legend of Zelda Breath of the Wild.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 8
+              }
+            },
+            {
+              "path": "References/The Machine Stops.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 9,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "References/Well Made 145 Kevin Kelly.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 8
+              }
+            },
+            {
+              "path": "References/Well Made.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Actor Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Album Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/App Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3
+              }
+            },
+            {
+              "path": "Templates/Author Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Board Game Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Book Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 13,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Templates/City Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7,
+                "broken_wikilink": 3
+              }
+            },
+            {
+              "path": "Templates/Clipping Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Templates/Coffee Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 8
+              }
+            },
+            {
+              "path": "Templates/Company Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Templates/Conference Session Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Templates/Conference Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Templates/Contact Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Templates/Daily Note Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Director Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Email Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Event Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 5,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Templates/Evergreen Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 1,
+                "dangling_tag": 1
+              }
+            },
+            {
+              "path": "Templates/Food Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Game Studio Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 2,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Genre Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Hosting Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 5
+              }
+            },
+            {
+              "path": "Templates/Job Interview Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Templates/Journal Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 1,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Templates/Meditation Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4,
+                "dangling_tag": 3
+              }
+            },
+            {
+              "path": "Templates/Meeting Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Templates/Meeting Type Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Meetings List Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Monthly Note Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "dangling_tag": 1,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Movie Genre Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Movie Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 11
+              }
+            },
+            {
+              "path": "Templates/Music Genre Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Musician Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/People Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Place Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Place Type Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 2
+              }
+            },
+            {
+              "path": "Templates/Podcast Episode Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 9,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Templates/Podcast Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 3,
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Post Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Templates/Product Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 8
+              }
+            },
+            {
+              "path": "Templates/Product Type Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Project Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Templates/Quote Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Real Estate Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 12
+              }
+            },
+            {
+              "path": "Templates/Recipe Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 9
+              }
+            },
+            {
+              "path": "Templates/Restaurant Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Show Episode Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 6
+              }
+            },
+            {
+              "path": "Templates/Show Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 7
+              }
+            },
+            {
+              "path": "Templates/Stock Trade Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4,
+                "dangling_tag": 2
+              }
+            },
+            {
+              "path": "Templates/Trip Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 4
+              }
+            },
+            {
+              "path": "Templates/Video Game Genre Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "broken_wikilink": 1
+              }
+            },
+            {
+              "path": "Templates/Video Game Template.md",
+              "status": "rejected-by-check",
+              "checkRejected": true,
+              "diagnostics": {
+                "schema": 8
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -109,10 +109,12 @@ coverage. Existing explicitly configured source reading remains unchanged.
 
 Build and inventory expose advisory diagnostics (`severity: warning`,
 `code: private_source_coverage`). Private `check` exposes the same coverage wording
-in `messages`; its JSON adds a `messages` array, while ordinary/public check JSON
-retains its existing shape. Warnings alone do not make `ready` false or produce a
-validation failure. No warning names enter generated artifacts or public/default
-reports. Diagnostics can still contain private paths and should stay private.
+in `messages` for compatibility. All check JSON now exposes coverage in an
+additive `warnings` array when warnings exist; ordinary/public audits use the
+`source_coverage` code. Warnings alone do not make `ready` false or produce a
+validation failure. No warning names enter generated artifacts. Local audit
+reports, including ordinary/public reports, can contain private paths and should
+stay private.
 
 Configure intended source directories explicitly after reviewing these warnings.
 No warnings is not proof of complete vault coverage: roots outside configuration,

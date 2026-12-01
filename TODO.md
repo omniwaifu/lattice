@@ -79,20 +79,24 @@ original; nothing leaves the machine). Turn every failure into a small synthetic
 fixture. The deliverable is a support table: supported / rejected with a clear
 error / **silently wrong**. Only the last category is urgent.
 
-- [ ] Known from code: non-recursive discovery. `vault.toml` lists PARA top-level
-      folders only, so `10 - Projects/<project>/*.md` disappears (see step 0).
-- [ ] Known from code: one flat slug namespace across collections. Two
-      `README.md` / `index.md` files in different folders are a hard
-      duplicate-slug error. Obsidian resolves these by shortest unique path.
-- [ ] To verify: `[[folder/note]]` path links, `![[note]]` transclusions,
+- [x] Expose unscanned source boundaries in check and inventory JSON; add opt-in
+      `recursive = true` collection discovery. Flat defaults remain unchanged.
+- [x] Preserve nested paths in one recursive collection, including duplicate
+      `index.md` basenames; support qualified wiki links and reject ambiguous
+      bare names. Cross-collection canonical slug conflicts remain errors.
+- [x] Verify `[[folder/note]]` path links and public-only basename resolution
+      through the CLI. See [recursive collections](docs/recursive-collections.md).
+- [ ] Remaining compatibility: `![[note]]` transclusions,
       `![[image.png|300]]` sizing, block refs `[[note#^id]]`, heading links with
       punctuation, links that rely on Obsidian's case-insensitive matching,
       unquoted YAML dates and remaining filename/heading edge cases. See the
       [public vault compatibility pass](docs/public-vault-compatibility.md) for observed
       scalar tags, qualified links and the tested filename-slug behavior.
 - [x] Run read-only check and inventory on a copied, unchanged public corpus.
-- [ ] Record what fraction of a real vault builds cleanly with the minimal
-      `Optional[...]` schema in `vault.collections.cfg`.
+- [x] Account for unchanged public corpora under the same minimal Optional
+      schema: 110/110 and 103/103 discovered, zero final planned pages because
+      validation blocks each vault. Per-note rejection/blocking details are in
+      [the compatibility report](docs/public-vault-compatibility.md).
 
 ### 2. Retrieval benchmark before any retrieval feature
 

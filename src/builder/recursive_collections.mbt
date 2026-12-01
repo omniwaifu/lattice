@@ -19,7 +19,7 @@ fn register_recursive_names(
       let url = authored_source_url(collection.definition.name, source.slug)
       // Offer a collection-qualified spelling for top-level basename collisions.
       // If that spelling itself conflicts with a real path, reject it too.
-      add(collection.definition.name + "/" + source.slug, url)
+      add(@wikilink.lookup_key(collection.definition.name + "/" + source.slug + ".md"), url)
       add(@slug.filename_to_slug(source.filename), url)
     }
   }

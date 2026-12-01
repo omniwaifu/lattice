@@ -109,3 +109,15 @@ assert.ok(!JSON.stringify(check).includes('Nearby valid targets'));
 put(collections, `[notes]\ndir = ${content}/notes\nrecursive = maybe\nschema = title:Optional[String]\n`);
 assert.match(run('check', [], 1), /recursive must be true or false/);
 console.log('recursive collection routes, ambiguity and public projection passed');
+
+// Inline declarations use the same route policy, including mixed-case names.
+put(config, readFileSync(config, 'utf8').replace(/^collections_file = .*\n/m, '') +
+  `\n[[collections]]\nname = Notes\ndir = ${content}/notes\nrecursive = true\nschema = title:Optional[String]\n`);
+put(join(content, 'notes/top.md'), publicNote('[[Notes/a/unique]] [[Notes/index]]'));
+const inlineFlags = ['--audience', 'public', '-o', join(root, 'inline-release')];
+run('check', inlineFlags);
+run('build', ['--fresh-output', ...inlineFlags]);
+html = readFileSync(join(root, 'inline-release/Notes/top/index.html'), 'utf8');
+assert.ok(html.includes('href="/Notes/a/unique/"'));
+assert.ok(html.includes('href="/Notes/index/"'));
+console.log('Inline recursive collections preserve mixed-case routes with normalized wiki lookup');
