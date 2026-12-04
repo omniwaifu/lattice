@@ -8,7 +8,8 @@ The current note and at most 30 neighbors are shown, selected deterministically
 by slug. Arrows run from the referring note to the destination. Repeated links
 collapse into one edge; self-links do not add neighbors. Related-note suggestions
 are not authored citations and do not enter this graph. This is a local navigation
-view, not a global knowledge map, relevance score or authority ranking.
+view, not a relevance score or authority ranking. For the whole publication,
+open the separate [physics map](physics-map.md).
 
 Use Zoom in/out, directional pan buttons and Reset view without gestures. Pointer
 dragging moves a node or pans the background. Focus a node to select it; Enter

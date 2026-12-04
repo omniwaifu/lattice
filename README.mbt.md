@@ -23,3 +23,7 @@ For nested Markdown vaults, opt in to [recursive collections](docs/recursive-col
 with `recursive = true`. Folder-qualified wikilinks retain directory identity;
 ambiguous bare links are errors. Check and inventory report unscanned source
 folders with stable coverage warning codes.
+
+The wiki reader bundles a [physics map](docs/physics-map.md) of published notes,
+with MoonBit simulation, dragging, pinning, zoom/pan and title/path search. It uses
+the existing public graph export and preserves nested note routes.

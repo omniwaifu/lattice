@@ -31,6 +31,9 @@ Visit `http://localhost:8000/` for the welcome note, or
 `http://localhost:8000/static/search/` for the library and search. Stop the local
 server with Ctrl+C. Generation does not start a server or deploy anything.
 
+The **Map** link opens `/static/search/map.html`, a [MoonBit physics map](physics-map.md)
+of the published notes. Drag and pin nodes, zoom/pan, or find a note by title/path.
+
 For automatic rebuild and browser reload while editing, replace the Python
 server command with `node "$LATTICE_CLI" serve` and visit
 `http://127.0.0.1:4321/` (or `/static/search/`). The Node preview is loopback-only

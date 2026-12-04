@@ -50,7 +50,7 @@ button, summary { cursor: pointer; }
 .mark { display: grid; place-items: center; width: 32px; height: 32px; color: var(--surface-raised); background: var(--action-fill); font: 24px var(--font-reading); border-radius: 7px; }
 .edition, .eyebrow { font-size: var(--type-metadata); text-transform: uppercase; letter-spacing: .14em; color: var(--text-metadata); }
 .search-column { padding: var(--space-xl) 1.25rem var(--space-page); background: var(--surface-navigation); border-right: 1px solid var(--border-subtle); width: 300px; position: fixed; top: 74px; bottom: 0; overflow-y: auto; }
-.overview-link { display: flex; justify-content: space-between; color: var(--text-navigation); font-weight: 600; text-decoration: none; margin-bottom: var(--space-xl); }
+.overview-link, .map-link { display: flex; justify-content: space-between; color: var(--text-navigation); font-weight: 600; text-decoration: none; margin-bottom: var(--space-xl); }
 .overview-link[aria-current], #lattice-page-navigation a[aria-current] { background: var(--selection-fill); color: var(--selection-text); box-shadow: inset 3px 0 var(--selection-marker); }
 @media (forced-colors: active) {
   /* Forced colors removes the shadow; keep a marker separate from focus. */

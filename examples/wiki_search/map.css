@@ -1,0 +1,30 @@
+.map-layout { margin-left: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); height: calc(100dvh - 74px); }
+.map-sidebar { padding: 1.5rem; overflow: auto; background: var(--surface-navigation); border-right: 1px solid var(--border-subtle); }
+.map-sidebar h1 { font: 1.8rem/1.15 var(--font-reading); margin: .6rem 0 1rem; }
+.map-sidebar input { margin-top: .5rem; }
+.map-muted, #map-help, #map-status { font-size: .8rem; color: var(--text-metadata); }
+#map-selection { padding: .85rem 0; border-block: 1px solid var(--border-subtle); margin: 1rem 0; }
+#map-selection strong, #map-selection small { display: block; overflow-wrap: anywhere; }
+#map-selection small { color: var(--text-metadata); margin: .3rem 0 .7rem; }
+.map-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; font-size: .8rem; }
+#map-notes { list-style: none; padding: 0; }
+#map-notes li { display: flex; gap: .6rem; align-items: center; border-bottom: 1px solid var(--border-subtle); }
+#map-notes button { flex: 1; min-width: 0; padding: .7rem .4rem; text-align: left; border: 0; background: transparent; color: var(--text-navigation); overflow-wrap: anywhere; }
+#map-notes button[aria-pressed=true] { background: var(--selection-fill); box-shadow: inset 3px 0 var(--selection-marker); }
+#map-notes button:hover { background: var(--hover-fill); }
+#map-notes small { display: block; color: var(--text-metadata); }
+#map-notes a { font-size: .8rem; padding: .5rem; }
+.map-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.map-toolbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding: .75rem 1rem; background: var(--surface-raised); border-bottom: 1px solid var(--border-subtle); }
+.map-toolbar button { padding: .35rem .7rem; }
+#map-canvas { display: block; width: 100%; min-height: 240px; flex: 1; touch-action: none; cursor: grab; }
+#map-canvas:active { cursor: grabbing; }
+#map-canvas:focus-visible { outline-offset: -4px; }
+#map-help { margin: 0; padding: .65rem 1rem; border-top: 1px solid var(--border-subtle); background: var(--surface-raised); }
+@media (max-width: 700px) {
+  .masthead { padding-inline: 1rem; gap: 1rem; font-size: .85rem; }
+  .map-layout { display: flex; flex-direction: column; height: auto; }
+  .map-stage { order: -1; height: 62dvh; min-height: 380px; }
+  .map-sidebar { overflow: visible; border-right: 0; border-top: 1px solid var(--border-subtle); }
+  .map-sidebar h1 { font-size: 1.5rem; }
+}

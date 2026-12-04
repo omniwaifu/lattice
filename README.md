@@ -203,7 +203,9 @@ includes public/private/unlabelled sources, with drafts still separate. It requi
 a fresh explicitly chosen destination, static allowlist and content index. It does
 not provide access control, start a server or authorize deployment.
 
-The bundled reader includes a [bounded local authored-link graph](docs/local-graph.md), with a static linked-list fallback.
+The bundled reader includes a [bounded local authored-link graph](docs/local-graph.md), with a static linked-list fallback,
+and a [whole-publication physics map](docs/physics-map.md) with MoonBit simulation,
+dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
 
 ## Architecture
 

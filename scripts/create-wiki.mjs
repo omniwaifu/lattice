@@ -99,6 +99,8 @@ python3 -m http.server 8000 --directory dist
 
 Visit http://localhost:8000/ for the welcome note and
 http://localhost:8000/static/search/ for the library and section search.
+The Map link opens http://localhost:8000/static/search/map.html for a physics
+map of published notes, with dragging, pinning and title/path search.
 Serving is optional and separate from generation; this starter does not deploy.
 For automatic rebuild and browser reload on Node, use
 \`node "$LATTICE_CLI" serve\` instead of Python and visit http://127.0.0.1:4321/.

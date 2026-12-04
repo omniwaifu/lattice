@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map · Lattice Wiki</title>
+  <link rel="stylesheet" href="./shell.css">
+  <link rel="stylesheet" href="./map.css">
+  <script type="module" src="./map.js"></script>
+</head>
+<body>
+  <a class="skip" href="#map-notes">Skip to note list</a>
+  <header class="masthead">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">L</span><span><strong>Lattice</strong> / Map</span></a>
+    <a href="./">Back to overview</a>
+  </header>
+  <main class="map-layout">
+    <section class="map-sidebar" aria-labelledby="map-heading">
+      <p class="eyebrow">Follow the connections</p>
+      <h1 id="map-heading">Map of published notes</h1>
+      <p id="map-status" role="status" aria-live="polite">The interactive map needs JavaScript.</p>
+      <button id="map-retry" hidden>Retry loading map</button>
+      <noscript><p>Enable JavaScript to explore the map. The <a href="./">overview</a> and published pages remain available.</p></noscript>
+      <label for="map-query">Find a note</label>
+      <input id="map-query" type="search" autocomplete="off" placeholder="Title or path…" disabled>
+      <p id="map-count" class="map-muted"></p>
+      <section id="map-selection" hidden aria-label="Selected note">
+        <strong id="map-selected-title"></strong>
+        <small id="map-selected-path"></small>
+        <div class="map-actions"><a id="map-open">Open note →</a><button id="map-pin" aria-pressed="false">Pin note</button></div>
+      </section>
+      <ol id="map-notes" aria-label="Published notes" tabindex="-1"></ol>
+      <button id="map-more" hidden>Show more notes</button>
+    </section>
+    <section class="map-stage" aria-label="Interactive note map">
+      <div class="map-toolbar" role="group" aria-label="Map controls">
+        <button id="map-in" aria-label="Zoom in" disabled>+</button>
+        <button id="map-out" aria-label="Zoom out" disabled>−</button>
+        <button id="map-fit" disabled>Fit map</button>
+        <button id="map-motion" disabled>Pause</button>
+        <span id="map-motion-status" class="map-muted"></span>
+      </div>
+      <canvas id="map-canvas" tabindex="0" role="img" aria-label="Connected notes. Use the note list to find, select, pin, or open a note." aria-describedby="map-help"></canvas>
+      <p id="map-help">Drag notes to move their neighbors. Drag the background to pan; scroll to zoom. Click a note to open it. Keyboard: arrows pan, +/− zoom, 0 fits the map. The note list offers the same notes and links.</p>
+    </section>
+  </main>
+</body>
+</html>

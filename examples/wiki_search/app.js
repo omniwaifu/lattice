@@ -25,7 +25,7 @@ const toggle = document.querySelector('#lattice-navigation-toggle');
 const catalogueStatus = () => document.querySelector('#lattice-catalogue-status');
 const overview = document.querySelector('.overview-link');
 // Keep shell-relative URLs stable when the reading pane changes location.
-for (const link of document.querySelectorAll('.masthead a[href], .overview-link')) link.href = link.href;
+for (const link of document.querySelectorAll('.masthead a[href], .overview-link, .map-link')) link.href = link.href;
 form.dataset.index = new URL(form.dataset.index, document.baseURI).href;
 const stateKey = `lattice-reader:${new URL(form.dataset.index, document.baseURI).href}`;
 let saved = {};
