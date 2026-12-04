@@ -18,5 +18,6 @@ for target in js wasm-gc; do
   moon build examples/local_graph --target "$target" --deny-warn
 done
 node scripts/check-local-graph.mjs
+node scripts/check-physics-map.mjs
 
 node scripts/check-prepared-search.mjs
