@@ -39,7 +39,16 @@ fn backlink_context(
   for i = 0; i < doc.wikilink_blocks.length(); i = i + 1 {
     if !doc.published_wikilink_blocks.contains(i) { continue }
     let (target, start, end) = doc.wikilink_blocks[i]
-    if page_index.get(@wikilink.lookup_key(target)) != Some(target_url) { continue }
+    // A rewritten Markdown link is recorded by its map key; its page is the
+    // URL this document resolved and rendered, never a name lookup.
+    let block_url = if target.has_prefix("](") {
+      doc.resolved_links
+      .search_by(link => link.markdown_link && @markdown.markdown_link_key(link.raw.target) == target)
+      .map(index => resolved_link_page(doc.resolved_links[index]))
+    } else {
+      page_index.get(@wikilink.lookup_key(target))
+    }
+    if block_url != Some(target_url) { continue }
     let block = doc.content_html[start:end].to_owned()
     let occurrences = doc.html.split(block).collect()
     if block == "" || occurrences.length() != 2 { continue }

@@ -73,6 +73,12 @@ and `[Tips](Linux%20Tips.md)` names `Guides/Linux Tips.md`.
   destinations outside the publication plan. Under `--audience public`, a link
   to a private note is therefore an error rather than a published link.
 - Rewritten links use the same root-relative page URLs as wikilinks.
+- A rewritten link is a link between notes, like the equivalent wikilink. It
+  appears in the target's backlinks (quoting the block that holds it), in
+  `graph.json`, the map and the local graph, and in the content index's `links`.
+  A note that links another as both `[[Setup Guide]]` and `[Setup](Setup%20Guide.md)`
+  has one edge and one backlink to it. Links that stay as written, such as links
+  to drafts, excluded or private notes, add none of these.
 
 Before this, such links were published unchanged and never reached a page,
 because Markdown sources are not published files.

@@ -45,7 +45,8 @@ The local payload contains only displayed nodes/edges, not full note bodies. The
 site-wide `graph.json` remains a separate authored graph export. URLs stay canonical;
 root aliases do not create duplicate graph nodes. The view cannot reveal private
 notes that were never published, and missing graph edges do not prove two concepts
-are unrelated. Ordinary Markdown links are not included in the wikilink graph.
+are unrelated. Markdown links to published note sources count as links, like the
+equivalent wikilink; other Markdown links are not included.
 
 ## Implementation boundary
 

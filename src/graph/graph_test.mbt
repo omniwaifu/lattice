@@ -4,6 +4,7 @@ fn raw_link(target : String) -> @wikilink.ResolvedWikilink {
     raw: { target, display: None, source_file: "test.md" },
     url: "/" + target,
     title: target,
+    markdown_link: false,
   }
 }
 
@@ -435,4 +436,24 @@ test "graph aliases and heading links retain canonical node identity" {
   ]
   let graph = @graph.render_graph_json(pages)
   assert_true(graph.contains("\"edges\": [\n    {\"source\": \"hub\", \"target\": \"research\"}\n  ]"))
+}
+
+///|
+test "a Markdown source link whose page is not a node adds no edge by name" {
+  // `Docker.md` names a replaced page; a node named `docker` elsewhere is not it.
+  let markdown : @wikilink.ResolvedWikilink = {
+    raw: { target: "Docker.md", display: Some("Docker"), source_file: "hub.md" },
+    url: "/notes/replaced/docker/",
+    title: "Docker",
+    markdown_link: true,
+  }
+  let node = fn(slug : String, url : String, outgoing : Array[@wikilink.ResolvedWikilink]) -> @graph.GraphPage {
+    { slug, title: slug, url, description: None, date: None, weight: None, content_html: "", outgoing }
+  }
+  let pages = [node("hub", "/notes/hub/", [markdown]), node("docker", "/notes/docker/", [])]
+  assert_true(@graph.render_graph_json(pages).contains("  \"edges\": [\n  ]"))
+  assert_eq(@graph.local_views(pages).get("/notes/hub/").map(view => view.contains("\"docker\"")), Some(false))
+  // The same link to a node URL is an ordinary edge.
+  let linked = [node("hub", "/notes/hub/", [{ ..markdown, url: "/notes/docker/#setup" }]), node("docker", "/notes/docker/", [])]
+  assert_true(@graph.render_graph_json(linked).contains("{\"source\": \"hub\", \"target\": \"docker\"}"))
 }

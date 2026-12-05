@@ -35,11 +35,13 @@ Nested routes keep their canonical folder identity. Deployment prefixes such as
 note links must stay within the deployed site. Graph metadata should come from
 the same build as the HTML. The map cannot repair an old or mismatched deployment.
 
-Connections represent authored wikilinks. For physical layout, repeated and
-reciprocal links share one spring, and self-links have no spring. They are drawn
-without arrowheads; the original directed `graph.json` is unchanged. Ordinary
-Markdown links, generated collection/tag pages, related-note suggestions, search
-scores and embeddings do not add connections. Distance is a layout result, not
+Connections represent authored wikilinks and Markdown links to published note
+sources, such as `[Setup](Setup%20Guide.md)`; a note that links another both ways
+has one connection to it. For physical layout, repeated and reciprocal links
+share one spring, and self-links have no spring. They are drawn without
+arrowheads; the original directed `graph.json` is unchanged. Other Markdown
+links, generated collection/tag pages, related-note suggestions, search scores
+and embeddings do not add connections. Distance is a layout result, not
 a claim about the meaning or authority of notes.
 
 ## Implementation and limits

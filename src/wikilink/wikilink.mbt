@@ -16,10 +16,17 @@ pub(all) struct RawWikilink {
 
 ///|
 /// A resolved wikilink with a validated target URL.
+///
+/// The builder also records an ordinary Markdown link to a published note
+/// source, such as `[Setup](Setup%20Guide.md)`, so links, backlinks and the
+/// graph share one list. Then `raw.target` is the authored destination,
+/// `raw.display` the link text, and `markdown_link` is true: the URL is the
+/// only identity, never a name lookup of the destination.
 pub(all) struct ResolvedWikilink {
   raw : RawWikilink
   url : String
   title : String
+  markdown_link : Bool
 }
 
 ///|
@@ -114,6 +121,7 @@ pub fn resolve(
           raw: link,
           url: with_heading_fragment(url, link.target),
           title,
+          markdown_link: false,
         })
       }
       None =>

@@ -2670,6 +2670,19 @@ pub fn extract_link_destinations(
 }
 
 ///|
+/// Parsed ordinary links as (destination, plain link text), excluding images,
+/// code, math and raw HTML.
+pub fn extract_links(body : String) -> Array[(String, String)] {
+  let links : Array[(String, String)] = []
+  visit_body_inlines(body, fn(inline) {
+    if inline is Link(inlines, target) {
+      links.push((target, plain_text_inlines(inlines)))
+    }
+  })
+  links
+}
+
+///|
 /// Reserved map key for explicit asset destinations; cannot alias a page target.
 pub fn image_embed_key(target : String) -> String { "![[" + target + "]]" }
 
@@ -2770,7 +2783,8 @@ pub(all) struct TextSection {
 /// Optional section_ranges receives aligned complete half-open UTF-16 HTML
 /// ranges, including preambles and generated footnotes, before template edits.
 /// Optional wikilink_blocks collects (authored target, start, end) for referring
-/// top-level rendered blocks. Nested references share their enclosing block;
+/// top-level rendered blocks. An ordinary link the map rewrites is recorded by
+/// its `markdown_link_key`. Nested references share their enclosing block;
 /// appended footnotes are not included. Offsets alone do not prove publication.
 pub fn render_with_text_sections(
   body : String,
@@ -2821,7 +2835,12 @@ fn render_document(
     Some(_) => Some(fn(block : Block, html : String) {
       let end = html_offset + html.length()
       visit_blocks([block], fn(inline) {
-        if inline is WikiRef(target, _) { wikilink_blocks.push((target, html_offset, end)) }
+        match inline {
+          WikiRef(target, _) => wikilink_blocks.push((target, html_offset, end))
+          Link(_, url) if wikilinks.contains(markdown_link_key(url)) =>
+            wikilink_blocks.push((markdown_link_key(url), html_offset, end))
+          _ => ()
+        }
       })
       if block is Heading(_, _) { heading_ranges.push((html_offset, end)) }
       html_offset = end

@@ -83,3 +83,40 @@ fn markdown_source_link(
     None => Some(url)
   }
 }
+
+///|
+/// Every Markdown link in `body` that names a published source, resolved once
+/// by `markdown_source_link`. The page's rendered hrefs, its outgoing graph
+/// edges and its backlinks on other pages all read this list, so they agree.
+/// One entry per occurrence, in document order; the link text is the title.
+fn resolve_markdown_source_links(
+  body : String,
+  source_path : String,
+  published_sources : Map[String, String],
+) -> Array[@wikilink.ResolvedWikilink] {
+  if published_sources.is_empty() {
+    return []
+  }
+  let links : Array[@wikilink.ResolvedWikilink] = []
+  for link in @markdown.extract_links(body) {
+    let (target, text) = link
+    if markdown_source_link(target, source_path, published_sources) is Some(url) {
+      links.push({
+        raw: { target, display: Some(text), source_file: source_path },
+        url,
+        title: text,
+        markdown_link: true,
+      })
+    }
+  }
+  links
+}
+
+///|
+/// The page URL a resolved link names, without its fragment.
+fn resolved_link_page(link : @wikilink.ResolvedWikilink) -> String {
+  match link.url.split_once("#") {
+    Some((page, _)) => page.to_owned()
+    None => link.url
+  }
+}

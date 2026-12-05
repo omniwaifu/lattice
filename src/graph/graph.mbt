@@ -73,7 +73,12 @@ pub fn render_graph_json(pages : Array[GraphPage]) -> String {
         Some((url, _)) => url.to_owned()
         None => edge.url
       }
-      let target = slug_by_url.get(destination).unwrap_or(@wikilink.lookup_key(edge.raw.target))
+      // A Markdown source link names a page by URL alone. If that page is not a
+      // node, its destination must not be read as the name of another note.
+      let target = match slug_by_url.get(destination) {
+        Some(slug) => slug
+        None => if edge.markdown_link { "" } else { @wikilink.lookup_key(edge.raw.target) }
+      }
       // Skip edges whose target is not a node in the graph (e.g. drafts)
       if slug_set.contains(target) {
         let edge_key = (page.slug, target)

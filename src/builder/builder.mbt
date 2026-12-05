@@ -455,25 +455,16 @@ fn build_wikilink_map(
   resolved : Array[@wikilink.ResolvedWikilink],
   body? : String = "",
   page_index? : Map[String, String] = Map([]),
-  source_path? : String = "",
-  markdown_sources? : Map[String, String] = Map([]),
 ) -> Map[String, String] {
   let m : Map[String, String] = Map([])
-  let mut i = 0
-  while i < resolved.length() {
-    m.set(resolved[i].raw.target, resolved[i].url)
-    i = i + 1
+  for link in resolved {
+    // Markdown source links use their own key; they cannot alias a wiki target.
+    let key = if link.markdown_link { @markdown.markdown_link_key(link.raw.target) } else { link.raw.target }
+    m.set(key, link.url)
   }
   for target in @markdown.extract_image_embeds(body) {
     let key = @markdown.image_embed_key(target)
     if page_index.get(key) is Some(url) && url != "" { m.set(key, url) }
-  }
-  if markdown_sources.length() > 0 {
-    for target in @markdown.extract_link_destinations(body) {
-      if markdown_source_link(target, source_path, markdown_sources) is Some(url) {
-        m.set(@markdown.markdown_link_key(target), url)
-      }
-    }
   }
   m
 }
@@ -520,6 +511,7 @@ fn build_backlink_index(
   page_index : Map[String, String],
   allow_missing_frontmatter? : Bool = false,
   title_fallback? : @config.TitleFallback? = None,
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> Map[String, Array[BacklinkRef]] {
   let index : Map[String, Array[BacklinkRef]] = Map([])
   let canonical_by_url : Map[String, String] = Map([])
@@ -543,14 +535,22 @@ fn build_backlink_index(
         Err(_) => (src.slug, src.content)
       }
       let raw_links = @wikilink.extract(body, src.slug)
+      // A Markdown link to a source names its page by URL alone, as the page
+      // renders it; a wikilink and a Markdown link to one note count once.
+      let markdown_targets = resolve_markdown_source_links(body, src.path, markdown_sources)
+        .map(link => canonical_by_url.get(resolved_link_page(link)).unwrap_or(""))
       // Backlinks identify referring notes, not individual link occurrences.
       let seen_targets : Map[String, Bool] = Map([])
       let mut k = 0
-      while k < raw_links.length() {
-        let key = @wikilink.lookup_key(raw_links[k].target)
-        let target = match page_index.get(key) {
-          Some(url) => canonical_by_url.get(url).unwrap_or(key)
-          None => key
+      while k < raw_links.length() + markdown_targets.length() {
+        let target = if k < raw_links.length() {
+          let key = @wikilink.lookup_key(raw_links[k].target)
+          match page_index.get(key) {
+            Some(url) => canonical_by_url.get(url).unwrap_or(key)
+            None => key
+          }
+        } else {
+          markdown_targets[k - raw_links.length()]
         }
         if target != "" && source_url != "" &&
           page_index.contains(target) &&
@@ -3051,11 +3051,9 @@ fn render_404_page(
           @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index).0
         } else { [] }
         let wl_map = build_wikilink_map(
-          resolved,
+          resolved + resolve_markdown_source_links(fm.body, page_path, markdown_sources),
           body=fm.body,
           page_index=image_index,
-          source_path=page_path,
-          markdown_sources~,
         )
         let (markdown_result, leading_h1_end) =
           @markdown.render_with_leading_h1_boundary(fm.body, wl_map)
@@ -3175,10 +3173,12 @@ fn render_collection_index(
 ) -> Result[String, String] {
   let pages = pagination.documents
   let title_by_slug : Map[String, String] = Map([])
+  let title_by_url : Map[String, String] = Map([])
   let mut i = 0
   while i < pages.length() {
     let p = pages[i]
     title_by_slug.set(p.slug, p.title)
+    title_by_url.set(p.url, p.title)
     i = i + 1
   }
 
@@ -3228,7 +3228,8 @@ fn render_collection_index(
       let mut j = 0
       while j < p.outgoing.length() {
         let edge = p.outgoing[j]
-        let target_title = match title_by_slug.get(@wikilink.lookup_key(edge.raw.target)) {
+        let target_title = match
+          (if edge.markdown_link { title_by_url.get(resolved_link_page(edge)) } else { title_by_slug.get(@wikilink.lookup_key(edge.raw.target)) }) {
           Some(t) => t
           None => edge.title
         }
@@ -3747,9 +3748,12 @@ fn process_document(
     }
     i = i + 1
   }
-  // Step 3: extract wikilinks; resolve against page index
+  // Step 3: extract wikilinks; resolve against page index. Markdown links to
+  // published sources join the same list, so rendering, graph edges and
+  // backlinks all use one resolved target.
   let raw_links = @wikilink.extract(fm.body, slug)
-  let (resolved, link_errors) = @wikilink.resolve(raw_links, page_index)
+  let (wikilinks, link_errors) = @wikilink.resolve(raw_links, page_index)
+  let resolved = wikilinks + resolve_markdown_source_links(fm.body, source_path, markdown_sources)
   if link_errors.length() > 0 {
     let mut i = 0
     while i < link_errors.length() {
@@ -3795,9 +3799,7 @@ fn process_document(
     // Body artifacts are needed even when page HTML is not requested.
     let (cache_markdown, _, cache_sections) = @markdown.render_with_text_sections(
       fm.body,
-      build_wikilink_map(
-        resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
-      ),
+      build_wikilink_map(resolved, body=fm.body, page_index~),
     )
     let cache_body_text = @strutil.strip_html_tags(cache_markdown.html)
     return {
@@ -3826,9 +3828,7 @@ fn process_document(
       diagnostics,
     }
   }
-  let wl_map = build_wikilink_map(
-    resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
-  )
+  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
   // Step 5: render markdown body to HTML fragment
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
@@ -4471,7 +4471,8 @@ fn process_document_for_lint(
   }
 
   let raw_links = @wikilink.extract(fm.body, slug)
-  let (resolved, link_errors) = @wikilink.resolve(raw_links, page_index)
+  let (wikilinks, link_errors) = @wikilink.resolve(raw_links, page_index)
+  let resolved = wikilinks + resolve_markdown_source_links(fm.body, source_path, markdown_sources)
   i = 0
   while i < link_errors.length() {
     let (line, col) = fragment_link_location(source, link_errors[i].link)
@@ -4492,9 +4493,7 @@ fn process_document_for_lint(
     return { document: None, violations }
   }
 
-  let wl_map = build_wikilink_map(
-    resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
-  )
+  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
   let passage_ranges : Array[(Int, Int, Int)] = []
@@ -5593,6 +5592,7 @@ fn prepare_output(
     all_sources_for_backlinks, published_page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
     title_fallback=config.site.title_fallback,
+    markdown_sources~,
   )
   let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
   let incremental = build_incremental_state(
@@ -7691,12 +7691,13 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
   }
   let tag_catalog = collect_tag_catalog(all_sources_for_backlinks, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
   let known_tags = tag_catalog.name_by_slug
+  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
     title_fallback=config.site.title_fallback,
+    markdown_sources~,
   )
-  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
 
   let source_urls : Map[String, String] = Map([])
   let graph_pages : Array[@graph.GraphPage] = []
