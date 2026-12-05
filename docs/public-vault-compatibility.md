@@ -121,3 +121,109 @@ private-coverage expectations were updated to the new explicit contracts and
 rerun successfully; local diagnostics may show unscanned paths, but emitted
 artifacts still exclude them. These targeted reruns complete the interrupted
 baseline/browser runs rather than concealing their initial failures.
+
+## Declared schemas and a first full build — 2026-12-05
+
+The same two revisions were rerun. The per-note
+[accounting](evaluations/nested-public-vaults.json) remains the 2026-11-30
+baseline; the counts below come from local reports outside the repository.
+
+### Two defects and one schema gap
+
+- **Echoed diagnostics.** The tag catalog admits only notes that pass their own
+  schema, so every schema-rejected note also reported its own valid tags as
+  dangling. A scalar `tags` value was reported twice. With the unchanged minimal
+  schema, dangling-tag diagnostics fall from 81 to 0 (Jim Briggs) and 21 to 0
+  (Kepano); Jim Briggs's schema diagnostics fall from 144 to 141. Rejected-note
+  counts are unchanged (64 and 102) because every echoed note had a real error.
+- **Silently wrong tag routes.** Tag slugs kept `#`, `?` and `%`. Fifty-one Jim
+  Briggs notes write tags such as `"#note"`, which link to `/tags/#note/`: the
+  browser requests `/tags/` and treats the rest as a fragment. In a synthetic
+  reproduction, `check` passed and `build` succeeded. A leading `#` is now
+  dropped, as in Obsidian, and URL delimiters become hyphens per segment
+  ([tag URLs](tags.md#tag-urls)).
+- **Undeclarable keys.** Schema field names could not contain spaces, so 102
+  `creation date`/`modification date` diagnostics could not be resolved in
+  configuration. Field names may now contain spaces ([schema syntax](schema-syntax.md)).
+
+### Jim Briggs with a declared schema
+
+The schema an author of this vault would write declares its own keys:
+`title`, `author`, `tags`, `creation date`, `modification date`, `Date`, `Tags`
+and `Author`, all optional. Check-rejected notes fall from 64 to 17: three
+scalar `tags: "#note"` values and fourteen notes with only wikilink diagnostics.
+Ordinary build reports missing targets as warnings, but ambiguous links and
+unsupported embeds remain errors. Five notes therefore block inventory: the three
+scalar tags, `Changelog.md` (`[[index]]` and a basename present in two folders)
+and one PDF embed.
+
+On a second disposable copy, the minimal author edits for those five notes
+change seven lines: bracket three tag values, qualify three links and turn the PDF
+embed into a link. That completes the plan and exposes a second wave: final asset
+validation reports nine image embeds in five more notes as missing,
+because attachments resolve only inside `static_dir`. An absolute `static_dir`
+was accepted without complaint and still reported every attachment missing; the
+setting is relative to the content directory. With `static_dir = _assets`,
+inventory is ready and build plans
+and emits all **110 notes**, 6 attachments and 35 generated pages, with 19
+broken-wikilink warnings. The 107 rendered tag links all resolve. The output was
+built and audited locally and is not published or kept in the repository.
+
+### What a clean build still gets wrong
+
+An audit of the 1,542 internal `href`/`src` references in that output found 125
+that do not resolve. Ordinary `check` and `build` report none of them.
+
+| Cause | References | Diagnosed by |
+| --- | ---: | --- |
+| Links to Markdown source paths, such as `[note](note.md)` | 110 | `check --local-links` (documented: not rewritten) |
+| GitHub-style heading fragments, such as `#vuejs` for `Vue.js` (Lattice: `vue-js`) | 5 | `check --local-links` |
+| A fragment naming a heading that was since renamed | 1 | `check --local-links` |
+| A URL with an ambiguous colon in its first segment | 1 | `check --local-links` |
+| Relative Markdown images present in the vault but outside `static_dir` | 2 | nothing in default mode |
+| Relative Markdown images whose files are missing from the vault | 5 | nothing in default mode |
+| A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | nothing (explicit schemes are outside the audit) |
+
+Image destinations are audited only with an explicit `--audience`. Whether
+default `--local-links` should audit them, and whether source-path links should
+be rewritten, are open decisions.
+
+Every one of the 110 pages is titled `Untitled`: in `<title>`, page lists, tag
+pages, feeds, the search index and `graph.json`, so the published map labels
+every node the same way. None of these notes declares `title`; Obsidian displays
+the filename instead. Lattice documents that it never infers a title from a
+filename or heading ([optional frontmatter](optional-frontmatter.md)). An
+opt-in filename title would change that contract and is an open decision.
+
+### Kepano with a declared schema
+
+A generated schema declares the 53 observed properties plus `title`, all
+optional. Most of the vault fits one type per property: `author` is a list in
+every note, and most apparent mixtures are an empty property beside one real
+type. Of the 123 remaining schema diagnostics, 113 come from `Templates/`, which
+holds Obsidian template files with `{{date}}` placeholders rather than notes. The
+61 unsupported `![[*.base]]` embeds (Obsidian Bases) block the vault
+independently. Two parser edges also appear: an unquoted `2023-09-12` must be
+declared `Date` (a `String` field rejects it), and a 13-digit ISBN fails `Int`
+and `Float` but passes as `String`.
+
+### Support table
+
+| Behavior | Status |
+| --- | --- |
+| Recursive folders, duplicate `index.md`, qualified links | Supported |
+| Obsidian property names with spaces | Supported in schema declarations |
+| `#`-prefixed frontmatter tags; `?`, `%`, `#` in tags | Supported; normalized routes |
+| Scalar `tags`, mixed scalar/list properties | Rejected with a clear error |
+| Ambiguous bare links, `.base`/PDF embeds | Rejected with a clear error |
+| Template folders inside a collection root | Rejected through their placeholders; no exclusion option |
+| Links to `.md` source paths, mismatched fragments | Silently wrong unless `--local-links` is used |
+| Relative Markdown images outside `static_dir` | Silently wrong in default mode |
+| Notes without a `title` property | Displayed as `Untitled` (documented) |
+
+Reproduce a declared-schema run with the evaluator's optional schema argument:
+
+```sh
+node scripts/evaluate-nested-vault.mjs /absolute/public-copy/docs /tmp/report \
+  --schema 'title:Optional[String],creation date:Optional[String],Date:Optional[Date]'
+```

@@ -1115,3 +1115,26 @@ test "recursive collections are opt in and reset across sections" {
   assert_false(config.definitions[1].recursive)
   assert_true(@collections.parse("[bad]\nschema = title:String\ndir = content\nrecursive = yes\n") is Err(_))
 }
+
+///|
+test "collections schema accepts field names with internal spaces" {
+  let src = "[notes]\nschema = title:String, creation date : Optional[String],Date:Optional[Date]\ndir = content/notes\n"
+  let cfg = @collections.parse(src).unwrap()
+  assert_eq(cfg.definitions[0].schema.fields.map(field => field.name), ["title", "creation date", "Date"])
+  for bad in ["creation\tdate:String", "title:String, 9 lives:Int", "title String"] {
+    match @collections.parse("[notes]\nschema = " + bad + "\ndir = content/notes\n") {
+      Err(@collections.InvalidSchema(_, _)) => ()
+      _ => fail("accepted invalid declaration: " + bad)
+    }
+  }
+}
+
+///|
+test "collection and data section names still reject spaces" {
+  for header in ["[my posts]", "[data.my authors]"] {
+    match @collections.parse(header + "\nschema = title:String\ndir = content/notes\n") {
+      Err(@collections.InvalidLine(1, _)) => ()
+      _ => fail("accepted section name with a space: " + header)
+    }
+  }
+}

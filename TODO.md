@@ -97,6 +97,20 @@ error / **silently wrong**. Only the last category is urgent.
       schema: 110/110 and 103/103 discovered, zero final planned pages because
       validation blocks each vault. Per-note rejection/blocking details are in
       [the compatibility report](docs/public-vault-compatibility.md).
+- [x] Remove echoed diagnostics: a schema-rejected note no longer reports its
+      own tags as dangling, and a mistyped tags field is reported once.
+- [x] Fix silently wrong tag routes (`"#note"`, `C#`, `what?`, `100%`) and allow
+      spaces in schema field names (`creation date`). With a declared schema and
+      a seven-line author patch, a disposable copy of the 110-note public vault
+      builds completely. See the 2026-12-05 section of the compatibility report.
+- [ ] Decide the silently wrong cases that a clean build still emits: links to
+      `.md` source paths (110 in that build) and mismatched authored fragments are
+      caught only by opt-in `--local-links`; relative Markdown images outside
+      `static_dir` are not audited in default mode at all.
+- [ ] Open contract questions raised by the declared-schema runs: an opt-in
+      filename title (all 110 built pages are `Untitled`, including on the map),
+      excluding a template folder inside a recursive collection, scalar-to-list
+      tags, Obsidian Bases/PDF embeds, and large integers (13-digit ISBNs fail `Int`).
 
 ### 2. Retrieval benchmark before any retrieval feature
 

@@ -7,10 +7,15 @@ import { createHash } from 'node:crypto';
 
 // Read-only evaluation of an explicitly supplied disposable public corpus.
 // Reports/configuration live outside the corpus. This never invokes build.
-if (process.argv.length !== 4) {
-  throw Error('Usage: node scripts/evaluate-nested-vault.mjs <public-corpus-path> <report-path>');
+// The default schema is the minimal one used by the published baselines. Pass
+// `--schema` to evaluate the schema an author of that vault would declare.
+const defaultSchema = 'title:Optional[String],author:Optional[String],tags:Optional[Array[String]]';
+const [corpusArg, reportArg, flag, schemaArg] = process.argv.slice(2);
+if (!(process.argv.length === 4 || (process.argv.length === 6 && flag === '--schema' && schemaArg))) {
+  throw Error('Usage: node scripts/evaluate-nested-vault.mjs <public-corpus-path> <report-path> [--schema <schema>]');
 }
-const corpus = resolve(process.argv[2]), reportDir = resolve(process.argv[3]);
+const schema = schemaArg ?? defaultSchema;
+const corpus = resolve(corpusArg), reportDir = resolve(reportArg);
 const reportRelative = relative(corpus, reportDir);
 if (!reportRelative.startsWith('../')) throw Error('The report directory must be outside the corpus');
 const scan = () => readdirSync(corpus, { recursive: true, withFileTypes: true })
@@ -46,12 +51,12 @@ const countKinds = violations => {
   for (const v of violations) counts[v.kind] = (counts[v.kind] ?? 0) + 1;
   return counts;
 };
-const all = { total: files.length, sourceDigest: before, modes: {} };
+const all = { total: files.length, sourceDigest: before, schema, modes: {} };
 for (const recursive of [false, true]) {
   writeFileSync(collections, `[notes]
 dir = ${corpus}
 recursive = ${recursive}
-schema = title:Optional[String],author:Optional[String],tags:Optional[Array[String]]
+schema = ${schema}
 `);
   const inv = run('inventory', ['--format', 'json']);
   const chk = run('check', ['--format', 'json']), human = run('check');

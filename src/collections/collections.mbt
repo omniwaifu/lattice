@@ -72,11 +72,10 @@ fn is_field_name_char(c : Char) -> Bool {
 }
 
 ///|
-fn is_valid_field_name(name : String) -> Bool {
-  if name.length() == 0 {
-    return false
-  }
-  if !is_field_name_start(@strutil.char_at(name, 0)) {
+/// Collection and data section names become routes and config keys, so they
+/// stay identifiers: a letter or `_`, then letters, digits, `_` or `-`.
+fn is_valid_section_name(name : String) -> Bool {
+  if name.length() == 0 || !is_field_name_start(@strutil.char_at(name, 0)) {
     return false
   }
   let mut i = 1
@@ -87,6 +86,16 @@ fn is_valid_field_name(name : String) -> Bool {
     i = i + 1
   }
   true
+}
+
+///|
+/// Schema field names match frontmatter keys exactly. Obsidian properties often
+/// contain spaces (`creation date`), so a field name may also contain spaces
+/// after its first character. Declarations are trimmed, and `,`, `:` and
+/// brackets remain delimiters.
+fn is_valid_field_name(name : String) -> Bool {
+  !name.has_prefix(" ") &&
+  is_valid_section_name(name.replace_all(old=" ", new="_"))
 }
 
 ///|
@@ -105,12 +114,12 @@ fn parse_section_header(
   }
   if @strutil.starts_with(section, "data.") {
     let name = @strutil.trim(@strutil.substr(section, 5, section.length()))
-    if !is_valid_field_name(name) {
+    if !is_valid_section_name(name) {
       return Err(InvalidLine(line_no, "invalid data schema name"))
     }
     return Ok(DataSection(name))
   }
-  if !is_valid_field_name(section) {
+  if !is_valid_section_name(section) {
     return Err(InvalidLine(line_no, "invalid collection name"))
   }
   Ok(CollectionSection(section))

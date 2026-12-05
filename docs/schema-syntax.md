@@ -32,6 +32,18 @@ dir = example/content/posts
 
 Each `name:Type` pair becomes one field in the collection schema.
 
+A field name starts with a letter or `_` and continues with letters, digits,
+`_`, `-` or spaces. It must match the frontmatter key exactly, including case
+and spacing, so Obsidian properties such as `creation date` can be declared:
+
+```cfg
+schema = title:String, creation date:Optional[String], Date:Optional[Date]
+```
+
+`creation date`, `creation_date` and `Creation date` are three different fields.
+Collection and data section names (`[posts]`, `[data.authors]`) do not accept
+spaces.
+
 ## Supported field types
 
 The current implementation supports:
