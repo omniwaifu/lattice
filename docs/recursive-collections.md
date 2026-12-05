@@ -41,6 +41,12 @@ reason `excluded by the collection's exclude setting`, so nothing leaves the pla
 without a trace. A configured exclusion is deliberate, so it does not produce a
 source coverage warning.
 
+For a collection rooted at the content directory, an excluded top-level file is
+not picked up as a root page either. Exclusion applies to the collection only:
+a folder that is also the configured `standalone_dir` still publishes its pages
+as standalone pages, and excluding it there stops them from also appearing as
+collection notes.
+
 ## Routes and links
 
 A collection named `notes` preserves its top-level URL:

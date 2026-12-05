@@ -119,3 +119,27 @@ test "a flat collection may exclude a file and an uninspected folder" {
   // Flat collections never read below their directory, so only the file is listed.
   assert_eq(excluded.map(entry => entry.path), ["posts/scratch/index.html"])
 }
+
+///|
+test "a file excluded by a collection rooted at the content directory is not a root page" {
+  let config = publication_fixture("exclude_root")
+  let content = config.content_dir
+  @fs.write_string_to_file(
+    config.collections_path.unwrap(),
+    "[notes]\nschema = title:String,date:Optional[Date]\nrecursive = true\nexclude = posts, standalone, Scratch.md\ndir = " +
+    content +
+    "\n",
+  )
+  // Root discovery publishes unclaimed top-level Markdown as root pages.
+  @fs.write_string_to_file(content + "/Scratch.md", "---\ntitle: {{title}}\ndate: {{date}}\n---\nSCRATCH_CANARY\n")
+  assert_eq(@builder.check(config).violations.map(v => v.path + ": " + v.message), [])
+  let rows = @builder.inventory(config, fresh_output=true).entries.filter(entry => {
+    entry.source.unwrap_or("").has_suffix("/Scratch.md")
+  })
+  assert_eq(rows.map(entry => (entry.status, entry.path)), [("excluded", "notes/scratch/index.html")])
+  assert_eq(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true).errors, 0)
+  assert_false(@fs.path_exists(config.output_dir + "/scratch"))
+  assert_false(@fs.path_exists(config.output_dir + "/notes/scratch"))
+  // The configured standalone directory still publishes its pages.
+  assert_true(@fs.path_exists(config.output_dir + "/about/index.html"))
+}

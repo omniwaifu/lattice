@@ -2310,6 +2310,18 @@ pub fn is_non_content_file(filename : String) -> Bool {
 }
 
 ///|
+/// Source path keys of every collection's `exclude` entries.
+fn collection_excluded_paths(collections : Array[@collections.CollectionDef]) -> Array[String] {
+  let paths : Array[String] = []
+  for collection in collections {
+    for path in collection.exclude {
+      paths.push(public_source_path_key(collection.content_dir + "/" + path))
+    }
+  }
+  paths
+}
+
+///|
 /// Collect root-level .md files from the content directory.
 ///
 /// These are files like `content/index.md` or `content/about.md` that sit
@@ -2321,6 +2333,7 @@ fn collect_root_sources(
   slug_owner : Map[String, String],
   collected_paths? : Map[String, Bool]? = None,
   allow_missing_frontmatter? : Bool = false,
+  excluded_paths? : Array[String] = [],
 ) -> Array[SourceFile] raise @fs.IOError {
   let entries = @fs.read_dir(content_dir)
   let sources : Array[SourceFile] = []
@@ -2328,6 +2341,13 @@ fn collect_root_sources(
   while i < entries.length() {
     let filename = entries[i]
     if filename.to_lower().has_suffix(".md") && !is_non_content_file(filename) {
+      // A collection rooted here may exclude this file. Excluded files are
+      // never read, so root discovery must not pick them back up.
+      let key = public_source_path_key(content_dir + "/" + filename)
+      if excluded_paths.any(path => key == path || key.has_prefix(path + "/")) {
+        i = i + 1
+        continue
+      }
       // Public discovery must not confuse an already collected file with a
       // distinct root source that happens to share its slug.
       if collected_paths is Some(paths) &&
@@ -5428,6 +5448,7 @@ fn prepare_output(
     if explicit_audience { Map([]) } else { slug_owner },
     collected_paths=if explicit_audience { Some(collected_source_paths) } else { None },
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    excluded_paths=collection_excluded_paths(collections),
   ) catch {
     @fs.IOError(msg) => {
       diagnostics.push(
@@ -7574,6 +7595,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
     config.content_dir,
     slug_owner,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    excluded_paths=collection_excluded_paths(collections),
   ) catch {
     @fs.IOError(msg) => {
       violations.push({
@@ -8387,6 +8409,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     config.content_dir,
     slug_owner,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    excluded_paths=collection_excluded_paths(collections),
   ) catch {
     @fs.IOError(msg) => {
       errors.push(
