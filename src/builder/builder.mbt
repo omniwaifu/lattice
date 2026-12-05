@@ -1991,6 +1991,9 @@ fn build_template_slots(
   let slots : Map[@template.TemplateSlot, String] = Map([])
   slots.set(@template.ReaderMetadata, "")
   slots.set(@template.RelatedNotes, "")
+  // Generated views share page templates (404 falls back to page.html) but have
+  // no backlinks; authored pages replace this.
+  slots.set(@template.Backlinks, "")
   slots.set(@template.Title, title)
   slots.set(@template.PageTitle, @html.escape_html_body(page_title.unwrap_or(title)))
   slots.set(@template.Content, content)
