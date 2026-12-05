@@ -75,8 +75,8 @@ for (const [fence, separator] of [['---', ':'], ['+++', '=']]) {
   for (const [field, value, detail] of [
     ['topics', '["guide", "guid", "journl"]', 'topics: expected Array[Enum["guide","journal"]] but got incompatible value; item 2: expected one of Enum["guide","journal"], got "guid"'],
     ['scores', '[1, 9, 0]', 'scores: expected Array[Int(min=1, max=5)] but got incompatible value; item 2: expected Int in range [1, 5], got: 9'],
-    ['grid', '[[true], [false, "no"]]', 'grid: expected Array[Array[Bool]] but got incompatible value; item 2: expected Array[Bool] but got incompatible value; item 2: expected Bool but got incompatible value'],
-    ['scores', '"wrong container"', 'scores: expected Array[Int(min=1, max=5)] but got incompatible value'],
+    ['grid', '[[true], [false, "no"]]', 'grid: expected Array[Array[Bool]] but got incompatible value; item 2: expected Array[Bool] but got incompatible value; item 2: expected Bool but got incompatible value: found the text "no"'],
+    ['scores', '"wrong container"', 'scores: expected Array[Int(min=1, max=5)] but got incompatible value: found the text "wrong container"'],
   ]) {
     write('content/posts/note.md', `${fence}\ntitle ${separator} "Note"\n${field} ${separator} ${value}\n${fence}\nBody.\n`);
     const report = json([], 1, 'schema', 'content/posts/note.md', 3);

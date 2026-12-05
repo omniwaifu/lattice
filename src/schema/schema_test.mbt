@@ -39,7 +39,10 @@ test "Date schema rejects nonexistent leap days with typed diagnostic" {
       let errors = @schema.validate(fm, schema)
       assert_eq(errors.length(), 1)
       assert_eq(errors[0].field, "date")
-      assert_eq(errors[0].message, "expected Date but got incompatible value")
+      assert_eq(
+        errors[0].message,
+        "expected Date but got incompatible value: found the text \"" + raw + "\"",
+      )
     }
   }
   for raw in ["2024-02-29", "2000-02-29", "2400-02-29", "2025-02-28"] {

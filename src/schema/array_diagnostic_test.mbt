@@ -53,7 +53,11 @@ test "array diagnostics reuse scalar constraint messages" {
       TDate(Some("2026-01-01"), None),
       "expected Date after 2026-01-01, got: 2025-01-01",
     ),
-    ("[true, 2]", TBool, "expected Bool but got incompatible value"),
+    (
+      "[true, 2]",
+      TBool,
+      "expected Bool but got incompatible value: found the number 2",
+    ),
   ]
   for (raw, field_type, detail) in cases {
     let errors = array_diagnostic_errors(
@@ -94,7 +98,11 @@ test "array diagnostics distinguish wrong containers from invalid elements" {
     TArray(TInt(None, None)),
   )
   assert_eq(errors.length(), 1)
-  assert_eq(errors[0].message, "expected Array[Int] but got incompatible value")
+  // A one-item list would not validate either, so no list is suggested.
+  assert_eq(
+    errors[0].message,
+    "expected Array[Int] but got incompatible value: found the text \"nope\"",
+  )
   let nested = array_diagnostic_errors(
     "---\nitems: [[1], nope]\n---\n",
     TArray(TArray(TInt(None, None))),
@@ -102,7 +110,7 @@ test "array diagnostics distinguish wrong containers from invalid elements" {
   assert_eq(nested.length(), 1)
   assert_eq(
     nested[0].message,
-    "expected Array[Array[Int]] but got incompatible value; item 2: expected Array[Int] but got incompatible value",
+    "expected Array[Array[Int]] but got incompatible value; item 2: expected Array[Int] but got incompatible value: found the text \"nope\"",
   )
 }
 
@@ -135,6 +143,6 @@ test "repeated optional item wrappers expose constraints without changing scalar
   assert_eq(scalar.length(), 1)
   assert_eq(
     scalar[0].message,
-    "expected Optional[Int(min=1)] but got incompatible value",
+    "expected Optional[Int(min=1)] but got incompatible value: found the number 0",
   )
 }

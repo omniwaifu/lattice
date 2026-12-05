@@ -574,9 +574,18 @@ Schema validation happens during the build pipeline, after frontmatter parsing a
 In practice, that means you get build-time diagnostics tied to the content file instead of a broken HTML page later. Typical failures include:
 
 - required field missing
-- expected `Date` but got incompatible value
-- expected `String` but got incompatible value
-- expected `Array[String]` but got incompatible value
+- expected `Date` but got incompatible value: found the text "Saturday 1st May"
+- expected `String` but got incompatible value: found the date 2023-09-12; quote
+  it as "2023-09-12" to keep it as text, or declare Date
+- expected `Array[String]` but got incompatible value: found the text "#note";
+  write a list: ["#note"]
+
+A type mismatch names the value found, truncated to 30 characters. For common
+vault mistakes it also says how to write the declared type: a single value
+where a list is declared (suggested only when the one-item list would
+validate), an empty property where a list is declared, an unquoted date,
+number or boolean in a text field, and a whole number too large for `Int`,
+such as a 13-digit ISBN, which is read as text.
 
 Frontmatter parse failures also include line information, and the builder threads that into diagnostics. That keeps schema mistakes close to the authoring surface: the content file and the field that violated the contract.
 

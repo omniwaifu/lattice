@@ -479,8 +479,75 @@ fn type_mismatch_message(
       }
       "expected Float in range " + range + ", got: " + n.to_string()
     }
-    _ => "expected " + field_type_name(expected) + " but got incompatible value"
+    _ =>
+      "expected " +
+      field_type_name(expected) +
+      " but got incompatible value" +
+      found_detail(val, expected)
   }
+}
+
+///|
+/// Text shown for an authored value: at most 30 Unicode scalar values.
+fn shown_text(s : String) -> String {
+  if s.iter().count() <= 30 {
+    return s
+  }
+  let buf = StringBuilder()
+  for c in s.iter().take(30) {
+    buf.write_char(c)
+  }
+  buf.write_string("...")
+  buf.to_string()
+}
+
+///|
+fn quoted_text(s : String) -> String {
+  let buf = StringBuilder()
+  buf.write_char('"')
+  @strutil.write_json_escaped(buf, shown_text(s))
+  buf.write_char('"')
+  buf.to_string()
+}
+
+///|
+/// Name what was written and, for the common vault mistakes, how to write the
+/// declared type instead: a single value where a list is declared (Obsidian
+/// accepts `tags: "#note"`), or an unquoted date or number in a text field.
+fn found_detail(
+  val : @frontmatter.FrontmatterValue,
+  expected : FieldType,
+) -> String {
+  let found = match val {
+    @frontmatter.FStr("") => "an empty value"
+    @frontmatter.FStr(s) => "the text " + quoted_text(s)
+    @frontmatter.FDate(d) => "the date " + d
+    @frontmatter.FInt(n) => "the number " + n.to_string()
+    @frontmatter.FFloat(x) => "the number " + x.to_string()
+    @frontmatter.FBool(b) => "the boolean " + b.to_string()
+    @frontmatter.FArray(_) => "a list"
+    @frontmatter.FMap(_) => "a map"
+  }
+  // Suggest a one-item list only when that list would validate.
+  let as_list = type_matches(@frontmatter.FArray([val]), expected)
+  let hint = match (expected, val) {
+    (TArray(_), @frontmatter.FStr("")) => "; write [] or remove the field"
+    (TArray(_), @frontmatter.FStr(s)) if as_list =>
+      "; write a list: [" + quoted_text(s) + "]"
+    (TArray(_), @frontmatter.FDate(d)) if as_list => "; write a list: [" + d + "]"
+    (TArray(_), @frontmatter.FInt(n)) if as_list =>
+      "; write a list: [" + n.to_string() + "]"
+    (TString(_, _), @frontmatter.FDate(d)) =>
+      "; quote it as \"" + d + "\" to keep it as text, or declare Date"
+    (TString(_, _), @frontmatter.FInt(_) | @frontmatter.FFloat(_) | @frontmatter.FBool(_)) =>
+      "; quote it to keep it as text"
+    // Whole numbers beyond Int range, such as 13-digit ISBNs, parse as text.
+    (TInt(_, _) | TFloat(_, _), @frontmatter.FStr(s)) if s.length() > 9 &&
+      s.iter().all(c => c.is_ascii_digit()) =>
+      "; numbers this large are read as text, so declare String"
+    _ => ""
+  }
+  ": found " + found + hint
 }
 
 // ── public API ────────────────────────────────────────────────────────────────
