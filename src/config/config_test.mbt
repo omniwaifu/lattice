@@ -684,3 +684,27 @@ test "inline recursive collection is explicit and validates its boolean" {
   assert_false(config.collections[1].recursive)
   assert_true(@config.parse("title = Test\nbase_url = https://example.test\n[[collections]]\nname = bad\ndir = content\nrecursive = yes\n") is Err(_))
 }
+
+///|
+test "title_fallback accepts untitled or filename and rejects other values" {
+  let omitted = match @config.parse("title=Site\nbase_url=/\n") {
+    Ok(site) => site
+    _ => abort("invalid fixture")
+  }
+  assert_eq(omitted.title_fallback, None)
+  for (text, expected) in [
+    ("untitled", @config.UntitledTitle), ("filename", @config.FilenameTitle),
+    (" Filename ", @config.FilenameTitle),
+  ] {
+    match @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
+      Ok(site) => assert_eq(site.title_fallback, Some(expected))
+      _ => abort("valid title fallback rejected: " + text)
+    }
+  }
+  for text in ["heading", "true", ""] {
+    match @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
+      Err(@config.InvalidValue(key, _)) => assert_eq(key, "title_fallback")
+      _ => abort("invalid title fallback accepted: " + text)
+    }
+  }
+}

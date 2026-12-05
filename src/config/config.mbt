@@ -26,6 +26,16 @@ pub(all) struct DataEntry {
 }
 
 ///|
+/// What a collection page displays when its frontmatter has no usable `title`.
+#derive(Eq, Debug)
+pub(all) enum TitleFallback {
+  /// The historical `Untitled` placeholder.
+  UntitledTitle
+  /// The note's filename, as Obsidian displays it.
+  FilenameTitle
+}
+
+///|
 pub struct SiteConfig {
   title : String
   base_url : String
@@ -52,6 +62,7 @@ pub struct SiteConfig {
   wikilink_aliases : Bool?
   allow_missing_frontmatter : Bool?
   require_image_alt : Bool?
+  title_fallback : TitleFallback?
 }
 
 ///|
@@ -144,6 +155,7 @@ fn parse_bool_config(value : String) -> Bool? {
 /// - `site_feed_enabled`
 /// - `allow_missing_frontmatter` (opt-in body-only Markdown ingestion)
 /// - `require_image_alt` (opt-in Markdown image policy)
+/// - `title_fallback` (`untitled` or `filename`)
 ///
 /// Inline collections via `[[collections]]` array-of-tables:
 /// - `name`: required, collection name
@@ -176,6 +188,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut wikilink_aliases : Bool? = None
   let mut allow_missing_frontmatter : Bool? = None
   let mut require_image_alt : Bool? = None
+  let mut title_fallback : TitleFallback? = None
 
   let collections : Array[CollectionEntry] = []
   let data_entries : Array[DataEntry] = []
@@ -539,6 +552,15 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
                 ),
               )
           }
+        } else if key == "title_fallback" {
+          match @strutil.trim(value).to_lower() {
+            "untitled" => title_fallback = Some(UntitledTitle)
+            "filename" => title_fallback = Some(FilenameTitle)
+            _ =>
+              return Err(
+                InvalidValue("title_fallback", "must be untitled or filename"),
+              )
+          }
         } else {
           // Unknown keys are ignored.
           ()
@@ -612,6 +634,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
     wikilink_aliases,
     allow_missing_frontmatter,
     require_image_alt,
+    title_fallback,
   })
 }
 

@@ -131,6 +131,37 @@ If `page_size` forces pagination, lattice adds:
 
 If you do not pass a collections file, lattice falls back to a default `posts` collection rooted at the content directory. That is useful for experiments, but real sites should define collections explicitly so the schema is obvious and versioned.
 
+### Missing titles
+
+A collection page without a string `title` displays as `Untitled`: in its page,
+collection lists, tag pages, feeds, backlinks, the search index and the graph.
+Vault notes rarely declare a title, because Obsidian displays the filename. Opt
+in to the same display in `site.cfg`:
+
+```ini
+title_fallback = filename
+```
+
+- `R-Books.md` displays as `R-Books` and `2021-05-04.md` as `2021-05-04`: the
+  filename as written, without `.md`. Headings are not used; a daily note's
+  `# Tuesday, May 2021` would repeat across notes.
+- A nested `index.md` or `README.md`, in any letter case, takes its folder's
+  name, so `Cloud/index.md` displays as `Cloud`. At the collection root it keeps
+  its stem, `index`, because the directory holding the collection is a local
+  checkout name rather than part of the vault.
+- A non-blank string `title` always wins. A blank or non-string `title` uses the
+  filename.
+- The fallback is display only. Schemas validate what is written, so a schema
+  that requires `title` still reports it missing. Routes, wikilinks, `check` and
+  `inventory` output do not change. `sort = title:asc` orders by the displayed
+  title.
+- Standalone and root pages keep their required `title`. A custom `404.md` keeps
+  its `Untitled` fallback.
+
+`title_fallback = untitled` is the default. Any other value is a configuration
+error. Changing the option rewrites the affected pages on the next build,
+incremental or not.
+
 ## Example workflow
 
 To build the checked-in example collections:

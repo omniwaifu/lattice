@@ -191,9 +191,19 @@ be rewritten, are open decisions.
 Every one of the 110 pages is titled `Untitled`: in `<title>`, page lists, tag
 pages, feeds, the search index and `graph.json`, so the published map labels
 every node the same way. None of these notes declares `title`; Obsidian displays
-the filename instead. Lattice documents that it never infers a title from a
-filename or heading ([optional frontmatter](optional-frontmatter.md)). An
-opt-in filename title would change that contract and is an open decision.
+the filename instead.
+
+With the opt-in `title_fallback = filename` ([missing titles](collections.md#missing-titles)),
+the same build has no `Untitled` text in any output file and 96 distinct titles
+for 110 pages. `check`, `check --local-links` and `inventory` print byte-identical
+JSON with and without the option, and the link audit above is unchanged. Twelve
+titles repeat. In 11 folders, a generated `index.md` whose own heading is the
+folder name sits beside a note named after the folder: `Docker/index.md` and
+`Docker/Docker.md` both display `Docker`, where Obsidian shows `index` and
+`Docker`. The rest are copies: `Web Browsers/` exists under both `Tools/` and
+`Developer Tools/`, and `Google Cloud Setup Notes.md` under both `GCP/` and
+`Cloud/`. The built-in layout shows each note's own heading on the page, so the
+filename appears only in `<title>`, lists, feeds, search and the map.
 
 ### Kepano with a declared schema
 
@@ -219,7 +229,7 @@ and `Float` but passes as `String`.
 | Template folders inside a collection root | Rejected through their placeholders; no exclusion option |
 | Links to `.md` source paths, mismatched fragments | Silently wrong unless `--local-links` is used |
 | Relative Markdown images outside `static_dir` | Silently wrong in default mode |
-| Notes without a `title` property | Displayed as `Untitled` (documented) |
+| Notes without a `title` property | `Untitled`, or the filename with `title_fallback = filename` |
 
 Reproduce a declared-schema run with the evaluator's optional schema argument:
 

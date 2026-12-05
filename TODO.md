@@ -107,10 +107,11 @@ error / **silently wrong**. Only the last category is urgent.
       `.md` source paths (110 in that build) and mismatched authored fragments are
       caught only by opt-in `--local-links`; relative Markdown images outside
       `static_dir` are not audited in default mode at all.
-- [ ] Open contract questions raised by the declared-schema runs: an opt-in
-      filename title (all 110 built pages are `Untitled`, including on the map),
-      excluding a template folder inside a recursive collection, scalar-to-list
-      tags, Obsidian Bases/PDF embeds, and large integers (13-digit ISBNs fail `Int`).
+- [x] Opt-in filename titles: `title_fallback = filename` replaces `Untitled`
+      (all 110 pages of that build) without changing check or inventory output.
+- [ ] Open contract questions raised by the declared-schema runs: excluding a
+      template folder inside a recursive collection, scalar-to-list tags, Obsidian
+      Bases/PDF embeds, and large integers (13-digit ISBNs fail `Int`).
 
 ### 2. Retrieval benchmark before any retrieval feature
 

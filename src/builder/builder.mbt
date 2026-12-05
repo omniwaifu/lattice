@@ -104,10 +104,54 @@ priv struct BacklinkRef {
 // ── pipeline helpers ──────────────────────────────────────────────────────────
 
 ///|
-fn extract_title(fm : @frontmatter.Frontmatter) -> String {
-  match fm.fields.get("title") {
-    Some(@frontmatter.FStr(t)) => t
-    _ => "Untitled"
+/// Display title for a page. A string `title` wins. Without a `fallback`, a
+/// missing or non-string title displays as `Untitled`. With one (from
+/// `title_fallback = filename`), a blank title uses the fallback too.
+fn extract_title(
+  fm : @frontmatter.Frontmatter,
+  fallback? : String? = None,
+) -> String {
+  match (fm.fields.get("title"), fallback) {
+    (Some(@frontmatter.FStr(t)), None) => t
+    (Some(@frontmatter.FStr(t)), Some(name)) =>
+      if @strutil.trim(t).length() == 0 { name } else { t }
+    (_, Some(name)) => name
+    (_, None) => "Untitled"
+  }
+}
+
+///|
+/// The name Obsidian shows for a note: its filename without `.md`. A nested
+/// `index.md` or `README.md` (any case) takes its folder's name, because a vault
+/// often has one per folder. At the collection root the stem is kept, so a title
+/// never names a directory outside the collection.
+fn filename_title(source : SourceFile) -> String {
+  let name = source.filename
+  let stem = if name.to_lower().has_suffix(".md") {
+    @strutil.substr(name, 0, name.length() - 3)
+  } else {
+    name
+  }
+  let lower = stem.to_lower()
+  // Nested sources have a slug segment per directory below the collection.
+  if (lower == "index" || lower == "readme") && source.slug.contains("/") {
+    let parts = source.path.split("/").map(s => s.to_owned()).collect()
+    if parts.length() >= 2 {
+      return parts[parts.length() - 2]
+    }
+  }
+  stem
+}
+
+///|
+/// The display fallback `extract_title` uses for a collection source.
+fn title_fallback_for(
+  policy : @config.TitleFallback?,
+  source : SourceFile,
+) -> String? {
+  match policy {
+    Some(@config.FilenameTitle) => Some(filename_title(source))
+    _ => None
   }
 }
 
@@ -448,6 +492,7 @@ fn build_backlink_index(
   collection_sources : Array[CollectionSources],
   page_index : Map[String, String],
   allow_missing_frontmatter? : Bool = false,
+  title_fallback? : @config.TitleFallback? = None,
 ) -> Map[String, Array[BacklinkRef]] {
   let index : Map[String, Array[BacklinkRef]] = Map([])
   let canonical_by_url : Map[String, String] = Map([])
@@ -466,7 +511,8 @@ fn build_backlink_index(
         authored_source_url(coll.definition.name, src.slug)
       } else { "" }
       let (source_title, body) = match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
-        Ok(fm) => (extract_title(fm), fm.body)
+        Ok(fm) =>
+          (extract_title(fm, fallback=title_fallback_for(title_fallback, src)), fm.body)
         Err(_) => (src.slug, src.content)
       }
       let raw_links = @wikilink.extract(body, src.slug)
@@ -3467,6 +3513,7 @@ fn process_document(
   next_post_url : String,
   next_post_title : String,
   backlink_count? : Int = 0,
+  fallback_title? : String? = None,
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
@@ -3665,7 +3712,7 @@ fn process_document(
   }
   // Step 4: build wikilink map for the renderer
   let excerpt = extract_excerpt_builder(fm.body)
-  let title = extract_title(fm)
+  let title = extract_title(fm, fallback=fallback_title)
   let description_value = extract_description(fm)
   let date_value = extract_date(fm)
   let updated_value = authored_updated(fm)
@@ -4032,6 +4079,7 @@ fn build_sorted_collection_pages(
   collection_name : String,
   sort_order : @collections.SortOrder,
   allow_missing_frontmatter? : Bool = false,
+  title_fallback? : @config.TitleFallback? = None,
 ) -> SortedCollectionPages {
   // Parse each source to get title, date, and weight for sorting
   let pages : Array[(String, String, String?, Int?)] = [] // (slug, title, date, weight)
@@ -4041,7 +4089,12 @@ fn build_sorted_collection_pages(
   while i < sources.length() {
     let src = sources[i]
     let (title, date_opt, weight_opt) = match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
-      Ok(fm) => (extract_title(fm), extract_date(fm), extract_weight(fm))
+      Ok(fm) =>
+        (
+          extract_title(fm, fallback=title_fallback_for(title_fallback, src)),
+          extract_date(fm),
+          extract_weight(fm),
+        )
       Err(_) => (src.slug, None, None)
     }
     slug_to_title.set(src.slug, title)
@@ -4201,6 +4254,7 @@ fn process_document_for_lint(
   next_post_url : String,
   next_post_title : String,
   backlink_count? : Int = 0,
+  fallback_title? : String? = None,
 ) -> LintDocOutcome {
   let violations : Array[@lint.LintViolation] = []
   let fm = match @frontmatter.parse_with_policy(source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
@@ -4417,7 +4471,7 @@ fn process_document_for_lint(
     ""
   }
   let excerpt = extract_excerpt_builder(fm.body)
-  let title = extract_title(fm)
+  let title = extract_title(fm, fallback=fallback_title)
   let full_title = page_title_builder(title, site.title)
   let description_value = extract_description(fm)
   let date_value = extract_date(fm)
@@ -5432,6 +5486,7 @@ fn prepare_output(
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, published_page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    title_fallback=config.site.title_fallback,
   )
   let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
   let incremental = build_incremental_state(
@@ -5602,6 +5657,7 @@ fn prepare_output(
       coll.definition.name,
       coll.definition.sort_order,
       allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+      title_fallback=config.site.title_fallback,
     )
 
     let mut j = 0
@@ -5644,6 +5700,7 @@ fn prepare_output(
         next_post_url,
         next_post_title,
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        fallback_title=title_fallback_for(config.site.title_fallback, src),
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -7524,6 +7581,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    title_fallback=config.site.title_fallback,
   )
 
   let source_urls : Map[String, String] = Map([])
@@ -7589,6 +7647,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
       coll.definition.name,
       coll.definition.sort_order,
       allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+      title_fallback=config.site.title_fallback,
     )
     let mut j = 0
     while j < coll.sources.length() {
@@ -7626,6 +7685,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         next_post_url,
         next_post_title,
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        fallback_title=title_fallback_for(config.site.title_fallback, src),
       )
       let mut k = 0
       while k < lint_outcome.violations.length() {

@@ -19,7 +19,9 @@ A collection named `notes` preserves its top-level URL:
 `top.md` still produces `/notes/top/index.html`. Nested sources keep normalized
 directory segments: `a/index.md` and `b/index.md` produce
 `/notes/a/index/index.html` and `/notes/b/index/index.html`. An authored
-`index.md` remains a note, not an implicit folder landing page.
+`index.md` remains a note, not an implicit folder landing page. With
+`title_fallback = filename`, a nested `index.md` without a title displays its
+folder's name; see [missing titles](collections.md#missing-titles).
 
 Use `[[a/index]]` or `[[a/index.md#Heading]]` relative to the collection root.
 Each path segment uses the existing filename normalization; folder extensions

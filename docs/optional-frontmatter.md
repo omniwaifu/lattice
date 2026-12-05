@@ -24,8 +24,10 @@ The option applies consistently to filesystem `check`, `build`, `inventory`,
 statistics and their scanners. A source without a recognized leading header
 becomes an empty metadata map plus its original body. The existing leading BOM
 normalization applies; whitespace, CRLF and line positions are otherwise retained.
-Nothing is written back to sources and no title, visibility, type or draft value
-is inferred from filenames, headings or body text.
+Nothing is written back to sources and no visibility, type or draft value is
+inferred from filenames, headings or body text. No title is inferred either,
+unless `title_fallback = filename` opts in to displaying the filename; see
+[missing titles](collections.md#missing-titles). Schemas never see that title.
 
 A leading `---` or `+++` prefix still goes through the existing strict parser.
 Malformed metadata, duplicate visibility, or a missing closing delimiter remain
@@ -37,8 +39,8 @@ that is the intended body text. Opening-prefix recognition itself is unchanged.
 All schemas still apply. Optional fields can be absent; required fields report
 `missing_required_field` in JSON without an invented field location. Unknown-field,
 type and duplicate policies are unchanged. Empty documents are subject to the
-same schema checks. Collections retain the existing `Untitled` display fallback;
-standalone and root pages retain their required-title schemas. Custom `404.md`
+same schema checks. Collections display `Untitled`, or the filename with
+`title_fallback = filename`; standalone and root pages retain their required-title schemas. Custom `404.md`
 keeps its existing special renderer: accepted empty metadata uses `Untitled` and
 `Page not found` description, without adding a required-title schema. An absent,
 excluded or draft-hidden custom 404 keeps the generated `Page Not Found` fallback.
