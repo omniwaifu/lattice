@@ -17,12 +17,13 @@ try {
   const out = join(root, 'dist');
   const cfg = join(root, 'site.cfg');
   const collections = join(root, 'collections.cfg');
-  for (const dir of ['Cloud', 'Daily']) mkdirSync(join(notes, dir), { recursive: true });
+  for (const dir of ['Cloud', 'Daily', 'Café']) mkdirSync(join(notes, dir), { recursive: true });
   mkdirSync(join(content, 'data'));
   writeFileSync(cfg, `title = Vault\nbase_url = https://example.test\ncollections_file = ${collections}\nallow_missing_frontmatter = true\n`);
   writeFileSync(collections, `[notes]\ndir = ${notes}\nrecursive = true\nsort = title:asc\nschema = title:Optional[String],tags:Optional[Array[String]]\n`);
   writeFileSync(join(notes, 'R & D notes.md'), '---\ntags: [lab]\n---\nSee [[Cloud/index]] and [[2021-05-04]].\n');
   writeFileSync(join(notes, 'Cloud', 'index.md'), 'Cloud folder note.\n');
+  writeFileSync(join(notes, 'Café', 'README.md'), 'Café folder note.\n');
   writeFileSync(join(notes, 'Daily', '2021-05-04.md'), '# Tuesday, May 2021\n\nDaily note.\n');
   writeFileSync(join(notes, 'alpha.md'), '---\ntitle: Alpha\n---\nAuthored title.\n');
 
@@ -53,7 +54,7 @@ try {
   const titles = json => new Set(JSON.parse(json).nodes?.map(node => node.title) ??
     JSON.parse(json).pages?.map(page => page.title));
   const graph = titles(readFileSync(join(out, 'graph.json'), 'utf8'));
-  for (const title of ['R & D notes', 'Cloud', '2021-05-04', 'Alpha']) assert.ok(graph.has(title), `graph lacks ${title}`);
+  for (const title of ['R & D notes', 'Cloud', 'Café', '2021-05-04', 'Alpha']) assert.ok(graph.has(title), `graph lacks ${title}`);
   const search = readFileSync(join(out, 'search-index.json'), 'utf8');
   for (const title of ['"R & D notes"', '"Cloud"', '"2021-05-04"']) assert.ok(search.includes(title), `search index lacks ${title}`);
   // Backlinks, the collection listing and the tag page read the same titles.
