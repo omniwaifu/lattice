@@ -195,7 +195,20 @@ Builds now publish a link to a Markdown source as that page's URL
 `check --local-links` falls from 117 diagnostics to 8: the six fragments, the
 ambiguous colon, and one link to `010-PROGRAMMING.md`, a note that is not in
 the vault. The audit of emitted output finds 3 unresolved `href` values instead
-of 112, each an authoring mistake, plus the 7 image references above.
+of 112, each an authoring mistake, plus the 7 image references above:
+`[R-Universe]([https://github.com/r-universe)` has a stray `[` in its
+destination, `[pointblank](https:/github.com/rich-iannone/pointblank)` lacks a
+slash, and the `010-PROGRAMMING.md` link names a note outside the vault. `check`
+reports the first and last. The second opens GitHub from Obsidian, whose pages
+are not served over `https:`, but on the published site it resolves to
+`/github.com/rich-iannone/pointblank` on the site's own origin, and `check`
+does not audit explicit schemes.
+
+Those Markdown links also count in backlinks and `graph.json`, like the
+equivalent wikilinks. Most come from generated folder `index.md` notes that list
+their folder's notes. The same build has 171 graph edges instead of 62 and no
+isolated notes instead of 67; 71 pages gain a backlinks section. Inventory plans
+the same files with the same status, and `check` output is unchanged.
 
 Every one of the 110 pages is titled `Untitled`: in `<title>`, page lists, tag
 pages, feeds, the search index and `graph.json`, so the published map labels
