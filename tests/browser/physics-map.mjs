@@ -48,7 +48,8 @@ for (const node of graph.nodes) assert.ok(existsSync(join(output, node.url, node
 for (const name of ['map.html', 'map.js', 'map.css', 'map-worker.js']) assert.ok(existsSync(join(output, 'static/search', name)));
 assert.ok(graph.nodes.some(node => node.url === '/guides/a/index/'));
 assert.ok(graph.nodes.some(node => node.url === '/guides/b/index/'));
-put('guides/private/shared.md', 'CHANGED_PRIVATE_CANARY', '[[b/index]] [[island]]', 'visibility: private\n');
+// The private note now shares the public note's title; it must not add folder context.
+put('guides/private/shared.md', 'Shared public', 'CHANGED_PRIVATE_CANARY [[b/index]] [[island]]', 'visibility: private\n');
 run(cli, ['build', ...flags, '-o', join(site, 'second'), '--strict-wikilinks']);
 assert.equal(readFileSync(join(site, 'second/graph.json'), 'utf8'), graphText, 'private edits cannot perturb the public graph');
 console.log('Map CLI: 110 planned = 110 emitted nodes; nested duplicate indexes, isolated note and private basename invariance passed.');

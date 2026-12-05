@@ -6,8 +6,10 @@
 /// can be told apart. Titles and URLs stay as authored. Within a group sharing
 /// one title, each note's folder is its context when the folders alone tell
 /// them apart (`GCP` and `Cloud`); otherwise its path without `.md` is
-/// (`Docker/index` and `Docker/Docker`). Only notes this build publishes count:
-/// a draft, excluded or unselected private twin never adds context to a title.
+/// (`Docker/index` and `Docker/Docker`). Only notes selected for publication
+/// count: a draft, excluded or unselected private twin never adds context to a
+/// title. Final output ownership is not known yet, so a note whose page a
+/// static file later replaces still counts.
 fn title_contexts(
   collections : Array[CollectionSources],
   config : BuildConfig,

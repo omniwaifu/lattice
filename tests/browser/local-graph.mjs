@@ -15,6 +15,8 @@ const cli='_build/js/debug/build/kurisu/lattice/cmd/main/main.js';
 const put=(name,body,fields='')=>writeFileSync(join(site,`content/guides/${name}.md`),`---\ntitle: ${name}\ndescription: Graph fixture\n${fields}---\n${body}`);
 for(let i=0;i<35;i++)put(`neighbor-${String(i).padStart(2,'0')}`,'[[getting-started]]');
 put('private-node','[[getting-started]]','draft: true\n');
+// A neighbor sharing neighbor-01's title; it sorts first, so both are displayed.
+writeFileSync(join(site,'content/guides/alpha-twin.md'),'---\ntitle: neighbor-01\ndescription: Graph fixture\n---\n[[getting-started]]');
 run(cli,['build'],site);
 const output=join(site,'dist');const target=join(output,'guides/getting-started/index.html');
 const html=readFileSync(target,'utf8');assert.match(html,/data-local-graph=/);assert.ok(!html.includes('private-node'));
@@ -28,6 +30,9 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
   await page.goto(base+'/guides/getting-started/');await page.locator('.local-graph summary').click();await page.locator('.graph-canvas a').first().waitFor();
   assert.ok(await page.locator('.graph-canvas a').count()<=31);assert.ok(await page.locator('.graph-links a').count()<=30);
+  // Duplicate titles carry their paths in the accessible name, tooltip and fallback list.
+  for(const path of ['alpha-twin','neighbor-01']){const node=page.locator(`.graph-canvas a[aria-label="neighbor-01 (${path})"]`);assert.equal(await node.count(),1,path);assert.equal(await node.locator('title').textContent(),`neighbor-01 (${path})`);}
+  assert.equal(await page.locator('.graph-links small.note-path').allTextContents().then(t=>t.sort().join()),'alpha-twin,neighbor-01');assert.equal(await page.locator('.graph-canvas a[aria-label="neighbor-02"]').count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const before=await page.locator('.graph-canvas > g').getAttribute('transform');await page.getByRole('button',{name:'Zoom in',exact:true}).click();assert.notEqual(await page.locator('.graph-canvas > g').getAttribute('transform'),before);
   await page.getByRole('button',{name:'Right',exact:true}).click();await page.getByRole('button',{name:'Reset view'}).click();assert.equal(await page.locator('.graph-canvas > g').getAttribute('transform'),'translate(0 0) scale(1)');

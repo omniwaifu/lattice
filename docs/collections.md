@@ -183,10 +183,12 @@ folder when the folders alone tell them apart (`Tools/Web Browsers` and
 (`Docker/index` and `Docker/Docker`). Notes with a unique title show nothing.
 Collection indexes and tag pages already print each slug.
 
-Only notes this build publishes count. A draft, a note excluded by `exclude`, or
-a private note left out of a public audience never adds context to a public
-title, so the label cannot reveal that it exists. `graph.json` gives these notes
-an optional `path` field with the same text.
+Context comes from the notes selected for publication. A draft, a note excluded
+by `exclude`, or a private note left out of a public audience never adds context
+to a public title, so the label cannot reveal that it exists. A note whose page
+is replaced by a generated or static file still counts, so its twin keeps its
+context. `graph.json` gives these notes an optional `path` field with the same
+text.
 
 ## Example workflow
 
