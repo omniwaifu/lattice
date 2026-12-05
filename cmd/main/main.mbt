@@ -739,6 +739,22 @@ fn load_inline_collections(
         None => @collections.DateDesc
       },
       description: entry.description,
+      exclude: match entry.exclude {
+        Some(value) =>
+          match @collections.parse_exclude(value) {
+            Ok(paths) => paths
+            Err(message) =>
+              return Err(
+                with_path(
+                  cli_error("collection '" + entry.name + "': " + message),
+                  None,
+                  None,
+                  None,
+                ),
+              )
+          }
+        None => []
+      },
     })
     i = i + 1
   }

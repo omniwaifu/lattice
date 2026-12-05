@@ -19,6 +19,12 @@ fn source_coverage_warnings(
     data_dir_for_build(config),
     templates_dir_for_build(config),
   ] { non_source_roots.set(public_source_path_key(root), true) }
+  // A collection's configured exclusions are deliberate, like the roots above.
+  for collection in collections {
+    for path in collection.exclude {
+      non_source_roots.set(public_source_path_key(@strutil.join_path(collection.content_dir, path)), true)
+    }
+  }
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   let seen : Map[String, Bool] = Map([])
   let ordered_roots = roots.keys().collect()

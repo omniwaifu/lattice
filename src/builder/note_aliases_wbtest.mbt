@@ -13,6 +13,7 @@ fn alias_test_sources(
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources: names.map(fn(pair) {
         let (slug, aliases) = pair

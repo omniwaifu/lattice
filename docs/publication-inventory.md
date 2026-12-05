@@ -62,7 +62,9 @@ excluded while its generated default remains planned. Existing optional CSS is
 listed as retained rather than planned for replacement.
 
 `--drafts` uses existing build policy. Without it, draft source destinations are
-listed as excluded. This is not a recursive inventory of every file in an arbitrary
+listed as excluded. Markdown files left out by a collection's
+[`exclude`](recursive-collections.md#excluding-folders) setting are listed as
+excluded at the page they would have had; they are never read. This is not a recursive inventory of every file in an arbitrary
 vault: discovery remains the configured collections, root/standalone content and
 static directory. Omitted derived pages are not independently fabricated as rows.
 Empty directories are not file entries.

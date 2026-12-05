@@ -43,6 +43,11 @@ Each collection currently supports these keys:
   (feeds stay newest first): `date:desc` (the default), `date:asc`, `title:asc`, `title:desc` or
   `weight`. Title order is alphabetical and ignores case; titles that differ
   only in case list uppercase first.
+- `recursive`: optional `true` to include Markdown in subfolders; see
+  [nested vault collections](recursive-collections.md)
+- `exclude`: optional comma-separated folders or files, relative to `dir`, to
+  leave out of the collection, such as `Templates, Archive/2019`; see
+  [excluding folders](recursive-collections.md#excluding-folders)
 
 Example:
 

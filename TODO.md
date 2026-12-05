@@ -111,9 +111,12 @@ error / **silently wrong**. Only the last category is urgent.
       audited in default mode at all.
 - [x] Opt-in filename titles: `title_fallback = filename` replaces `Untitled`
       (all 110 pages of that build) without changing check or inventory output.
-- [ ] Open contract questions raised by the declared-schema runs: excluding a
-      template folder inside a recursive collection, scalar-to-list tags, Obsidian
-      Bases/PDF embeds, and large integers (13-digit ISBNs fail `Int`).
+- [x] Collection `exclude` for template folders: `exclude = Templates` removes
+      all 134 `Templates/` diagnostics from the Kepano declared-schema check and
+      lists excluded notes in inventory.
+- [ ] Open contract questions raised by the declared-schema runs: scalar-to-list
+      tags, Obsidian Bases/PDF embeds, and large integers (13-digit ISBNs fail
+      `Int`; the error now suggests `String`).
 
 ### 2. Retrieval benchmark before any retrieval feature
 

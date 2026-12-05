@@ -30,6 +30,8 @@ pub(all) struct CollectionDef {
   page_size : Int?
   sort_order : SortOrder
   description : String?
+  /// Paths relative to `content_dir` whose Markdown is not collected.
+  exclude : Array[String]
 }
 
 ///|
@@ -819,6 +821,7 @@ fn finalize_collection(
   sort_order : SortOrder,
   description : String?,
   recursive : Bool,
+  exclude? : Array[String] = [],
 ) -> Result[Unit, CollectionsError] {
   if seen.get(name) != None {
     return Err(DuplicateCollection(name))
@@ -845,6 +848,7 @@ fn finalize_collection(
     page_size,
     sort_order,
     description,
+    exclude,
   })
   seen.set(name, true)
   Ok(())
@@ -891,6 +895,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
   let mut current_sort_order : SortOrder = DateDesc
   let mut current_description : String? = None
   let mut current_recursive = false
+  let mut current_exclude : Array[String] = []
   let mut current_required : String? = None
 
   let mut i = 0
@@ -909,6 +914,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
             finalize_collection(
               defs, seen_collections, name, current_schema, current_dir, current_template,
               current_page_size, current_sort_order, current_description, current_recursive,
+              exclude=current_exclude,
             ) {
             Err(e) => return Err(e)
             Ok(_) => ()
@@ -930,6 +936,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
       current_sort_order = DateDesc
       current_description = None
       current_recursive = false
+      current_exclude = []
       current_required = None
       match parse_section_header(raw, line_no) {
         Ok(section) => current_section = Some(section)
@@ -1001,6 +1008,11 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
           }
         } else if key == "description" {
           current_description = Some(value)
+        } else if key == "exclude" {
+          match parse_exclude(value) {
+            Ok(paths) => current_exclude = paths
+            Err(message) => return Err(InvalidLine(line_no, message))
+          }
         } else {
           return Err(
             InvalidLine(
@@ -1031,6 +1043,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
         finalize_collection(
           defs, seen_collections, name, current_schema, current_dir, current_template,
           current_page_size, current_sort_order, current_description, current_recursive,
+          exclude=current_exclude,
         ) {
         Err(e) => return Err(e)
         Ok(_) => ()
@@ -1051,6 +1064,40 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
   }
 
   Ok({ definitions: defs, data_schemas, data_schema_list })
+}
+
+///|
+/// Parse a collection's `exclude` list: comma-separated paths relative to the
+/// collection directory, such as `Templates, Archive/2019`. Each names a folder
+/// or file by whole path segments, as spelled on disk; there are no patterns.
+/// A trailing slash is accepted, so `Templates/` names the same folder.
+pub fn parse_exclude(value : String) -> Result[Array[String], String] {
+  let paths : Array[String] = []
+  for item in value.split(",") {
+    let written = @strutil.trim(item.to_owned())
+    if written.is_empty() {
+      continue
+    }
+    let path = written.trim_end(chars="/").to_owned()
+    if written.has_prefix("/") ||
+      path.contains("\\") ||
+      path.split("/").any(part => part.is_empty() || part == "." || part == "..") {
+      return Err(
+        "exclude entries must be relative paths inside the collection, such as Templates: " +
+        written,
+      )
+    }
+    if !paths.contains(path) {
+      paths.push(path)
+    }
+  }
+  Ok(paths)
+}
+
+///|
+/// Whether `relative`, a path below a collection directory, is excluded.
+pub fn is_excluded(exclude : Array[String], relative : String) -> Bool {
+  exclude.any(path => relative == path || relative.has_prefix(path + "/"))
 }
 
 ///|
@@ -1111,6 +1158,7 @@ pub fn default_posts_collection(content_dir : String) -> CollectionDef {
     page_size: None,
     sort_order: DateDesc,
     description: None,
+    exclude: [],
   }
 }
 

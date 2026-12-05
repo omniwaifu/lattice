@@ -1138,3 +1138,28 @@ test "collection and data section names still reject spaces" {
     }
   }
 }
+
+///|
+test "collection exclude lists relative folders and files" {
+  let config = @collections.parse(
+    "[notes]\nschema = title:String\ndir = vault\nrecursive = true\nexclude = Templates/, Archive/2019 , ,Templates\n" +
+    "[other]\nschema = title:String\ndir = other\n",
+  ).unwrap()
+  // A trailing slash names the same folder, and duplicates collapse.
+  assert_eq(config.definitions[0].exclude, ["Templates", "Archive/2019"])
+  assert_eq(config.definitions[1].exclude, [])
+  assert_true(@collections.is_excluded(["Templates"], "Templates/Daily.md"))
+  assert_true(@collections.is_excluded(["Archive/2019"], "Archive/2019"))
+  assert_false(@collections.is_excluded(["Templates"], "Templates.md"))
+  assert_false(@collections.is_excluded(["Templates"], "Templates2/note.md"))
+  assert_false(@collections.is_excluded(["Archive/2019"], "Archive/2019-notes.md"))
+  for bad in ["/Templates", "../Shared", "a//b", ".", "Templates/../x", "a\\b"] {
+    match @collections.parse("[notes]\nschema = title:String\ndir = vault\nexclude = " + bad + "\n") {
+      Err(InvalidLine(4, message)) => {
+        assert_true(message.contains("exclude entries must be relative paths inside the collection"), msg=message)
+        assert_true(message.contains(bad), msg=message)
+      }
+      _ => fail("expected an exclude error on line 4 for " + bad)
+    }
+  }
+}

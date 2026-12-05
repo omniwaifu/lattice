@@ -31,6 +31,7 @@ test "backlinks require a published URL for both source and target" {
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources,
     },

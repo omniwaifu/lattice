@@ -16,6 +16,8 @@ pub(all) struct CollectionEntry {
   page_size : Int?
   description : String?
   sort_order : String?
+  /// Raw `exclude` list; see `@collections.parse_exclude`.
+  exclude : String?
 }
 
 ///|
@@ -200,6 +202,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut current_collection_template : String? = None
   let mut current_collection_page_size : Int? = None
   let mut current_collection_description : String? = None
+  let mut current_collection_exclude : String? = None
   let mut current_collection_recursive = false
   let mut current_collection_sort : String? = None
   let mut current_data_name : String? = None
@@ -236,6 +239,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           description: current_collection_description,
           sort_order: current_collection_sort,
           recursive: current_collection_recursive,
+          exclude: current_collection_exclude,
         })
       }
       // Finalize previous data block if exists
@@ -255,6 +259,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       current_collection_template = None
       current_collection_page_size = None
       current_collection_description = None
+      current_collection_exclude = None
       current_collection_recursive = false
       current_collection_sort = None
       current_data_name = None
@@ -284,6 +289,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           description: current_collection_description,
           sort_order: current_collection_sort,
           recursive: current_collection_recursive,
+          exclude: current_collection_exclude,
         })
       }
       // Finalize previous data block if exists
@@ -303,6 +309,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       current_collection_template = None
       current_collection_page_size = None
       current_collection_description = None
+      current_collection_exclude = None
       current_collection_recursive = false
       current_collection_sort = None
       current_data_name = None
@@ -377,6 +384,8 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
             }
           } else if key == "description" {
             current_collection_description = Some(string_value)
+          } else if key == "exclude" {
+            current_collection_exclude = Some(string_value)
           } else if key == "sort" {
             current_collection_sort = Some(string_value)
           } else {
@@ -592,6 +601,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       description: current_collection_description,
       sort_order: current_collection_sort,
           recursive: current_collection_recursive,
+      exclude: current_collection_exclude,
     })
   }
   // Finalize last data block if we were in one

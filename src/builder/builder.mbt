@@ -3443,6 +3443,15 @@ fn load_project_layout(config : BuildConfig) -> Result[ProjectLayout, String] {
         recursive: entry.recursive,
         sort_order: @collections.DateDesc,
         description: entry.description,
+        exclude: match entry.exclude {
+          Some(value) =>
+            match @collections.parse_exclude(value) {
+              Ok(paths) => paths
+              Err(message) =>
+                return Err("collection '" + entry.name + "': " + message)
+            }
+          None => []
+        },
       })
       i = i + 1
     }
@@ -4715,8 +4724,23 @@ pub fn collect_sources(
   content_dir : String,
   allow_missing_frontmatter? : Bool = false,
   recursive? : Bool = false,
+  exclude? : Array[String] = [],
+  excluded? : Array[String] = [],
 ) -> Array[SourceFile] raise @fs.IOError {
   let sources : Array[SourceFile] = []
+  // Excluded Markdown is listed by name, never read, so inventory can account
+  // for it.
+  fn list_excluded(name : String, depth : Int) -> Unit raise @fs.IOError {
+    let path = content_dir + "/" + name
+    if @fs.is_dir(path) {
+      if !recursive || depth > 64 { return }
+      let entries = @fs.read_dir(path).to_owned()
+      entries.sort()
+      for child in entries { list_excluded(name + "/" + child, depth + 1) }
+    } else if name.to_lower().has_suffix(".md") {
+      excluded.push(name)
+    }
+  }
   fn walk(relative : String, depth : Int) -> Unit raise @fs.IOError {
     // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
     if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
@@ -4726,6 +4750,10 @@ pub fn collect_sources(
     for filename in entries {
       let name = relative + filename
       let path = content_dir + "/" + name
+      if @collections.is_excluded(exclude, name) {
+        list_excluded(name, depth)
+        continue
+      }
       if @fs.is_dir(path) {
         if recursive { walk(name + "/", depth + 1) }
         else if filename.to_lower().has_suffix(".md") {
@@ -5254,7 +5282,8 @@ fn prepare_output(
   let mut i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let excluded : Array[String] = []
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude, excluded~) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
           build_error(
@@ -5275,6 +5304,13 @@ fn prepare_output(
     }
     if explicit_audience {
       for source in sources { collected_source_paths.set(public_source_path_key(source.path), true) }
+    }
+    for name in excluded {
+      output.exclude_page(
+        collection_def.content_dir + "/" + name,
+        page_output_path(config, collection_def.name, @slug.path_to_slug(name)),
+        "excluded by the collection's exclude setting",
+      )
     }
     let sources = project_public_sources(sources, collection_def.name, config, output, diagnostics)
     source_count = source_count + sources.length()
@@ -5457,6 +5493,7 @@ fn prepare_output(
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources: standalone_sources,
     })
@@ -5472,6 +5509,7 @@ fn prepare_output(
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources: root_sources,
     })
@@ -7429,7 +7467,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
   i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude) catch {
       @fs.IOError(msg) => {
         violations.push({
           path: collection_def.content_dir,
@@ -7592,6 +7630,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources: standalone_sources,
     })
@@ -7607,6 +7646,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         recursive: false,
         sort_order: @collections.DateDesc,
         description: None,
+        exclude: [],
       },
       sources: root_sources,
     })
@@ -8241,7 +8281,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_error(

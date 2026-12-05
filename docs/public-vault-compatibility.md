@@ -225,6 +225,13 @@ independently. Two parser edges also appear: an unquoted `2023-09-12` must be
 declared `Date` (a `String` field rejects it), and a 13-digit ISBN fails `Int`
 and `Float` but passes as `String`.
 
+Rerun with `exclude = Templates` on the same copy, check discovers 51 of the 103
+notes and reports 61 diagnostics instead of 195. The 134 that disappear are
+exactly the `Templates/` ones (113 schema errors and 21 broken links), and none
+is new. The corpus is unchanged. Inventory is still not ready, because the
+remaining errors block the vault, so neither run lists inventory rows; the
+synthetic `scripts/check-collection-exclude.mjs` covers the excluded rows.
+
 ### Support table
 
 | Behavior | Status |
@@ -234,7 +241,7 @@ and `Float` but passes as `String`.
 | `#`-prefixed frontmatter tags; `?`, `%`, `#` in tags | Supported; normalized routes |
 | Scalar `tags`, mixed scalar/list properties | Rejected with a clear error |
 | Ambiguous bare links, `.base`/PDF embeds | Rejected with a clear error |
-| Template folders inside a collection root | Rejected through their placeholders; no exclusion option |
+| Template folders inside a collection root | Supported with `exclude = Templates`; listed as excluded by inventory |
 | Links to `.md` source paths | Published as page URLs; missing sources stay as written |
 | Mismatched fragments, links to missing notes | Silently wrong unless `--local-links` is used |
 | Relative Markdown images outside `static_dir` | Silently wrong in default mode |

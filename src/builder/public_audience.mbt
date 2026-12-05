@@ -129,7 +129,7 @@ fn public_audit_sources(
   guard output.public_projection is Some(projection) else { return collections }
   let result = collections.copy()
   if !projection.selected_404.is_empty() {
-    result.push({ definition: { name: "_404", schema: standalone_default_schema(), content_dir: "", template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc, description: None }, sources: projection.selected_404 })
+    result.push({ definition: { name: "_404", schema: standalone_default_schema(), content_dir: "", template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc, description: None, exclude: [] }, sources: projection.selected_404 })
   }
   result
 }

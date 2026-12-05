@@ -13,6 +13,34 @@ The same boolean works in inline `[[collections]]` declarations. Invalid values
 are rejected. This does not change frontmatter requirements or schema constraints;
 body-only Markdown still requires `allow_missing_frontmatter = true`.
 
+## Excluding folders
+
+Vaults keep files that are not notes beside notes. Obsidian's `Templates/`
+folder holds placeholders such as `{{date}}` that fail any schema. Leave such
+folders out with `exclude`:
+
+```ini
+[notes]
+dir = ./vault
+recursive = true
+exclude = Templates, Archive/2019, Scratch.md
+schema = title:Optional[String],tags:Optional[Array[String]]
+```
+
+Each entry is a folder or file relative to `dir`, matched by whole path segments
+as spelled on disk: `Templates` excludes `Templates/Daily.md` but not
+`Templates.md` or `Templates 2/`. A trailing slash is accepted. There are no
+wildcards. Entries that start with `/`, contain `\`, or have an empty, `.` or
+`..` segment are configuration errors. The same key works in inline
+`[[collections]]` declarations and in flat collections, where it can name files.
+
+Excluded files are never read. They are not validated, are not link, tag or
+alias targets, and are not published; a wikilink to one is reported as missing.
+Inventory still lists each excluded Markdown file with status `excluded` and the
+reason `excluded by the collection's exclude setting`, so nothing leaves the plan
+without a trace. A configured exclusion is deliberate, so it does not produce a
+source coverage warning.
+
 ## Routes and links
 
 A collection named `notes` preserves its top-level URL:
