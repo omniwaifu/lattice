@@ -27,7 +27,8 @@ put('guides/a/index.md', 'A <img src=x onerror=alert(1)>', '[[b/index]] [[shared
 put('guides/b/index.md', 'B index', '[[a/index]]');
 put('guides/public/shared.md', 'Shared public', '[[a/index]]');
 put('guides/island.md', 'An isolated note');
-for (let i = 0; i < 103; i++) put(`guides/cluster/note-${i}.md`, `Cluster note ${i}`, i ? `[[cluster/note-${i - 1}]]` : '[[a/index]]');
+// Two public notes share a title, so the map labels them with their paths.
+for (let i = 0; i < 103; i++) put(`guides/cluster/note-${i}.md`, `Cluster note ${i === 2 ? 1 : i}`, i ? `[[cluster/note-${i - 1}]]` : '[[a/index]]');
 put('guides/private/shared.md', 'PRIVATE_TITLE_CANARY', 'PRIVATE_BODY_CANARY [[a/index]]', 'visibility: private\n');
 put('guides/private/hidden.md', 'PRIVATE_HIDDEN_CANARY', '[[a/index]]', 'visibility: private\n');
 put('guides/draft.md', 'DRAFT_CANARY', '[[a/index]]', 'visibility: public\ndraft: true\n');
@@ -48,6 +49,7 @@ for (const node of graph.nodes) assert.ok(existsSync(join(output, node.url, node
 for (const name of ['map.html', 'map.js', 'map.css', 'map-worker.js']) assert.ok(existsSync(join(output, 'static/search', name)));
 assert.ok(graph.nodes.some(node => node.url === '/guides/a/index/'));
 assert.ok(graph.nodes.some(node => node.url === '/guides/b/index/'));
+assert.deepEqual(graph.nodes.filter(node => node.path).map(node => [node.title, node.path]).sort(), [['Cluster note 1', 'cluster/note-1'], ['Cluster note 1', 'cluster/note-2']]);
 // The private note now shares the public note's title; it must not add folder context.
 put('guides/private/shared.md', 'Shared public', 'CHANGED_PRIVATE_CANARY [[b/index]] [[island]]', 'visibility: private\n');
 run(cli, ['build', ...flags, '-o', join(site, 'second'), '--strict-wikilinks']);
@@ -77,6 +79,10 @@ try {
     await page.addInitScript(() => {
       const NativeWorker = Worker;
       window.mapFrames = []; window.mapMessages = [];
+      // Record Canvas labels; the map draws them only with fillText.
+      window.mapLabels = new Set();
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { window.mapLabels.add(String(text)); return fillText.call(this, text, ...rest); };
       window.Worker = class extends NativeWorker {
         constructor(...args) {
           super(...args);
@@ -140,6 +146,12 @@ try {
     await page.getByRole('button', {name: 'Fit map', exact: true}).click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.equal(await page.locator('.map-layout').evaluate(element => element.getBoundingClientRect().left), 0);
+    // Selecting a note labels its neighbors; the duplicate title names its path.
+    await page.locator('#map-query').fill('cluster/note-2');
+    await page.locator('#map-notes button').filter({has: page.locator('small', {hasText: /^cluster\/note-2$/})}).click();
+    await page.waitForFunction(() => [...window.mapLabels].some(label => /^Cluster note 1 · cluster\/note-[12]$/.test(label)));
+    assert.deepEqual(await page.evaluate(() => [...window.mapLabels].filter(label => label.includes(' · ') && !label.startsWith('Cluster note 1 · '))), [], 'a unique title has no path');
+    await page.locator('#map-query').fill('a/index');
     await page.locator('#map-notes button').click(); // center the selected node
     await canvas.scrollIntoViewIfNeeded();
     await page.evaluate(() => scrollTo(0, 0));

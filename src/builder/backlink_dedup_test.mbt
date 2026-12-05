@@ -23,4 +23,8 @@ test "backlinks list each referring note once across repeated heading targets" {
   assert_true(beta.contains("<a href=\"/posts/alpha/\">Garden</a> <small class=\"note-path\">alpha</small><p class=\"backlink-context\">care harvest overview</p>"))
   assert_true(beta.contains("<a href=\"/posts/gamma/\">Garden</a> <small class=\"note-path\">gamma</small><p class=\"backlink-context\">beta Beta.md#Harvest</p>"))
   assert_eq(beta.split("class=\"backlink-context\"").count(), 3)
+  // The month archive lists both Garden posts with their paths.
+  let archive = @fs.read_file_to_string(config.output_dir + "/posts/2026/01/index.html")
+  assert_true(archive.contains(">Garden</a> <small class=\"note-path\">alpha</small>"))
+  assert_true(archive.contains(">Garden</a> <small class=\"note-path\">gamma</small>"))
 }

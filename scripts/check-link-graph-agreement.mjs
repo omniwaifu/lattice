@@ -162,6 +162,13 @@ try {
   const relabelled = snapshot();
   ok(m.site.run('build', '--force'));
   assert.deepEqual(snapshot(), relabelled, 'cached and forced builds differ after a title collision');
+  // Deleting the twin removes the context again on an incremental build.
+  rmSync(join(m.site.content, 'notes/Archive/Hub.md'));
+  ok(m.site.run('build'));
+  assert.doesNotMatch(readFileSync(join(m.site.out, 'notes/tools/docker/index.html'), 'utf8'), /note-path">hub</);
+  const unlabelled = snapshot();
+  ok(m.site.run('build', '--force'));
+  assert.deepEqual(snapshot(), unlabelled, 'cached and forced builds differ after a title collision ends');
 
   // Public projection: a private note's links create no backlink, node, edge or
   // title on a public page, and a public link to a private note is rejected.
