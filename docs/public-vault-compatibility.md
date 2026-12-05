@@ -163,7 +163,8 @@ embed into a link. That completes the plan and exposes a second wave: final asse
 validation reports nine image embeds in five more notes as missing,
 because attachments resolve only inside `static_dir`. An absolute `static_dir`
 was accepted without complaint and still reported every attachment missing; the
-setting is relative to the content directory. With `static_dir = _assets`,
+setting is relative to the content directory, and an absolute value is now a
+configuration error. With `static_dir = _assets`,
 inventory is ready and build plans
 and emits all **110 notes**, 6 attachments and 35 generated pages, with 19
 broken-wikilink warnings. The 107 rendered tag links all resolve. The output was

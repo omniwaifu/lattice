@@ -90,6 +90,11 @@ data_dir = ./data
 
 `title` and `base_url` are required. Everything else is optional.
 
+Unlike `templates_dir` and `data_dir`, `static_dir` is relative to the content directory
+and is also the output prefix: `static_dir = static` copies `content/static/` to
+`dist/static/`. It must stay inside the content directory, so an absolute path or
+a `..` segment is a configuration error.
+
 ## 2. Define a collection and its schema
 
 Collections are declared in a separate config file. The example repo has two collections:

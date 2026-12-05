@@ -474,7 +474,10 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           if string_value.length() == 0 {
             static_dir = None
           } else {
-            static_dir = Some(string_value)
+            match validate_static_dir(string_value) {
+              Ok(_) => static_dir = Some(string_value)
+              Err(e) => return Err(e)
+            }
           }
         } else if key == "data_dir" {
           if string_value.length() == 0 {
@@ -636,6 +639,31 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
     require_image_alt,
     title_fallback,
   })
+}
+
+///|
+/// `static_dir` names a directory inside the content directory, and the same
+/// prefix in the output. An absolute path was silently treated as a nested
+/// relative one, so no asset was copied and every attachment was reported
+/// missing; a `..` segment failed only at build, as an output escape.
+fn validate_static_dir(path : String) -> Result[Unit, ConfigError] {
+  let drive = path.length() >= 2 &&
+    @strutil.char_at(path, 1) == ':' &&
+    @strutil.char_at(path, 0).is_ascii_alphabetic()
+  let absolute = path.has_prefix("/") || path.has_prefix("\\") || drive
+  let escapes = path
+    .split("/")
+    .any(part => part.split("\\").any(segment => segment == ".."))
+  if absolute || escapes {
+    return Err(
+      InvalidValue(
+        "static_dir",
+        "must be a directory inside the content directory, such as static or _assets: " +
+        path,
+      ),
+    )
+  }
+  Ok(())
 }
 
 ///|

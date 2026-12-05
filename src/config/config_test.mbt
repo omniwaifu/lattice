@@ -708,3 +708,22 @@ test "title_fallback accepts untitled or filename and rejects other values" {
     }
   }
 }
+
+///|
+test "static_dir must stay inside the content directory" {
+  for value in ["static", "_assets", "./attachments/", "media/images", "a..b"] {
+    match @config.parse("title=Site\nbase_url=/\nstatic_dir=" + value + "\n") {
+      Ok(site) => assert_eq(site.static_dir, Some(value))
+      Err(_) => abort("valid static_dir rejected: " + value)
+    }
+  }
+  for value in ["/srv/vault/_assets", "\\\\server\\assets", "C:\\vault\\assets", "c:/vault", "../shared", "media/../../x", "media\\..\\x"] {
+    match @config.parse("title=Site\nbase_url=/\nstatic_dir=" + value + "\n") {
+      Err(@config.InvalidValue(key, message)) => {
+        assert_eq(key, "static_dir")
+        assert_true(message.has_suffix(value), msg=message)
+      }
+      _ => abort("static_dir outside the content directory accepted: " + value)
+    }
+  }
+}
