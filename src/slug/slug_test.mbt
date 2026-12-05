@@ -157,3 +157,12 @@ test "path slugs normalize segments without flattening or stripping folder exten
   assert_eq(@slug.path_to_slug("Deep Folder/🧠 100%.md"), "deep-folder/🧠-100-")
   assert_eq(@slug.path_to_slug("../a.md"), "--/a")
 }
+
+///|
+test "label slugs nest on either separator and drop URL delimiters per segment" {
+  assert_eq(@slug.label_to_slug("C#"), "c-")
+  assert_eq(@slug.label_to_slug("Area/FAQ? 100%"), "area/faq--100-")
+  assert_eq(@slug.label_to_slug("Area\\Sub_Topic"), "area/sub-topic")
+  assert_eq(@slug.label_to_slug("Notes.md"), "notes")
+  assert_eq(@slug.label_to_slug("/lead"), "/lead")
+}

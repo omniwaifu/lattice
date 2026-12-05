@@ -28,14 +28,23 @@ pub fn filename_to_slug(filename : String) -> String {
   } else if stem == ".." {
     "--"
   } else {
-    slugify(stem, path_segment=true)
+    slugify(stem)
   }
 }
 
 ///|
-/// Normalize a label without rewriting punctuation or path separators.
+/// Normalize a label to a nested route such as a tag page.
+///
+/// Slash and backslash both separate segments, matching how browsers read
+/// backslashes in URLs. Each segment loses URL delimiters (`#`, `?`, `%`) and
+/// ASCII controls like a filename, so the route names the directory written.
+/// Empty and dot segments are preserved for the caller to reject.
 pub fn label_to_slug(tag : String) -> String {
-  slugify(without_markdown_extension(tag), path_segment=false)
+  without_markdown_extension(tag)
+  .replace_all(old="\\", new="/")
+  .split("/")
+  .map(segment => slugify(segment.to_owned()))
+  .join("/")
 }
 
 ///|
@@ -143,23 +152,18 @@ fn transliterate_latin(c : Char) -> String {
 }
 
 ///|
-fn slugify(s : String, path_segment~ : Bool) -> String {
+fn slugify(s : String) -> String {
   let buf = StringBuilder()
   for c in s.iter() {
     if c == ' ' ||
       c == '_' ||
-      (
-        path_segment &&
-        (
-          c < ' ' ||
-          c == '\u{7F}' ||
-          c == '#' ||
-          c == '?' ||
-          c == '%' ||
-          c == '/' ||
-          c == '\\'
-        )
-      ) {
+      c < ' ' ||
+      c == '\u{7F}' ||
+      c == '#' ||
+      c == '?' ||
+      c == '%' ||
+      c == '/' ||
+      c == '\\' {
       buf.write_char('-')
     } else if c >= 'A' && c <= 'Z' {
       buf.write_char((c.to_int() + 32).unsafe_to_char())
@@ -181,7 +185,7 @@ pub fn path_to_slug(path : String) -> String {
     parts[i] = if i == parts.length() - 1 { filename_to_slug(parts[i]) }
       else if parts[i] == "." { "-" }
       else if parts[i] == ".." { "--" }
-      else { slugify(parts[i], path_segment=true) }
+      else { slugify(parts[i]) }
   }
   parts.iter().join("/")
 }

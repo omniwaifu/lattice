@@ -291,5 +291,42 @@ test "ordinary punctuation and nested tags keep spelling and slugs" {
   let fm = @frontmatter.parse("---\ntags: [C#, C++, Guides/Getting Started, a..b, safe/.hidden, safe/...]\n---\n").unwrap()
   let tags = @tags.extract(fm, "tags").unwrap()
   assert_eq(tags.map(fn(tag) { tag.value }), ["C#", "C++", "Guides/Getting Started", "a..b", "safe/.hidden", "safe/..."])
-  assert_eq(tags.map(fn(tag) { tag.slug }), ["c#", "c++", "guides/getting-started", "a..b", "safe/.hidden", "safe/..."])
+  // `#` would start a URL fragment, so the route segment uses a hyphen.
+  assert_eq(tags.map(fn(tag) { tag.slug }), ["c-", "c++", "guides/getting-started", "a..b", "safe/.hidden", "safe/..."])
+}
+
+///|
+test "tag routes keep URL delimiters out of each segment" {
+  let fm = @frontmatter.parse(
+    "---\ntags: [\"what?\", \"100%\", \"Q&A\", \"Tab\tStop\", 'Back\\Slash', \"Deep/Er #1\"]\n---\n",
+  ).unwrap()
+  let tags = @tags.extract(fm, "tags").unwrap()
+  assert_eq(tags.map(fn(tag) { tag.value }), ["what?", "100%", "Q&A", "Tab\tStop", "Back\\Slash", "Deep/Er #1"])
+  assert_eq(tags.map(fn(tag) { tag.slug }), ["what-", "100-", "q&a", "tab-stop", "back/slash", "deep/er--1"])
+  for tag in tags {
+    assert_false(@tags.tag_url(tag.slug).contains("#"))
+    assert_false(@tags.tag_url(tag.slug).contains("?"))
+    assert_false(@tags.tag_url(tag.slug).contains("%"))
+  }
+}
+
+///|
+test "a leading hash names the same tag as its bare spelling" {
+  let fm = @frontmatter.parse(
+    "---\ntags: [\"#note\", note, \"# Dev \", \"#\", \"##twice\"]\n---\n",
+  ).unwrap()
+  let tags = @tags.extract(fm, "tags").unwrap()
+  assert_eq(tags.map(fn(tag) { tag.value }), ["note", "Dev", "#twice"])
+  assert_eq(tags.map(fn(tag) { tag.slug }), ["note", "dev", "-twice"])
+}
+
+///|
+test "tag extraction rejects empty route segments" {
+  for tag in ["/lead", "trail/", "a//b", "/", "a\\\\b", "#/"] {
+    let fm = @frontmatter.parse("---\ntags: [" + Json(tag).stringify() + "]\n---\n").unwrap()
+    match @tags.extract(fm, "tags") {
+      Err(message) => assert_true(message.contains("empty path component"), msg=message)
+      Ok(tags) => fail("accepted empty route segment: " + tag + " -> " + tags.map(t => t.slug).join(","))
+    }
+  }
 }

@@ -186,15 +186,18 @@ Lattice enforces structural guarantees for tags:
 
 ### Path Components
 
-After existing slug normalization (including `.md` extension removal), tags must
-not contain a `.` or `..` path component. Both slash and backslash separators are
-checked. `check` and `build` reject these tags before publication. Ordinary
-punctuation, display spelling and benign nested tags retain their existing behavior.
+A slash nests a tag: `Guides/Setup` publishes at `/tags/guides/setup/`. A
+backslash nests the same way, because browsers read it as a slash in URLs. After
+normalization (including `.md` extension removal), every segment must be
+non-empty and must not be `.` or `..`. `check` and `build` reject `/lead`,
+`trail/`, `a//b` and traversal such as `Guides/../Other` before publication.
 
 ### Deduplication
 
 - Duplicate tags are automatically removed within a single post
 - Tags are trimmed of leading/trailing whitespace
+- One leading `#` is dropped, as in Obsidian: `"#note"` and `note` are the same
+  tag, displayed as `note`. Only the first `#` is removed; `"##x"` becomes `#x`.
 
 ### Empty Tag Handling
 
@@ -216,15 +219,26 @@ own tags. A tags field with the wrong type is likewise reported once, by the sch
 
 ## Tag URLs
 
-Tags are converted to URL-safe slugs using the same normalization as page slugs:
-- Lowercased
-- Special characters removed or replaced
-- Hyphens for word separation
+Each tag segment uses the same normalization as a filename slug:
+- ASCII letters are lowercased and common Latin accents transliterated
+- Spaces, underscores, ASCII controls and the URL delimiters `#`, `?` and `%`
+  become hyphens, so a link always names the page that build writes
+- Other punctuation, such as `+`, `&` and `.`, is kept
 
 Example mappings:
-- `C#` → `/tags/csharp/`
 - `WebAssembly` → `/tags/webassembly/`
-- `test & demo` → `/tags/test-demo/`
+- `C#` → `/tags/c-/`; `C++` → `/tags/c++/`
+- `what?` → `/tags/what-/`; `100%` → `/tags/100-/`
+- `test & demo` → `/tags/test-&-demo/`
+- `Guides/Getting Started` → `/tags/guides/getting-started/`
+
+Normalization is not injective. Tags that normalize to the same route share one
+tag page under the first spelling seen, as `Dev` and `dev` always have; `C#` and
+`C-` now share `/tags/c-/` the same way.
+
+Earlier versions kept `#`, `?` and `%` in tag routes, so those links never reached
+their tag pages. An incremental build re-renders only changed sources, so build
+once with `--force` after upgrading. Builds do not delete the old tag directories.
 
 ## Navigation
 

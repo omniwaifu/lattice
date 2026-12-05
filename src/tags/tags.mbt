@@ -40,10 +40,38 @@ pub fn tag_url(slug : String) -> String {
 }
 
 ///|
+/// Obsidian accepts frontmatter tags with or without a leading `#`; both name
+/// the same tag, so the marker is neither displayed nor part of the route.
+fn authored_tag(raw : String) -> String {
+  let trimmed = @strutil.trim(raw)
+  if trimmed.has_prefix("#") {
+    @strutil.trim(@strutil.substr(trimmed, 1, trimmed.length()))
+  } else {
+    trimmed
+  }
+}
+
+///|
+/// Every nested route segment must name a real directory below `/tags/`.
+fn route_segment_error(slug : String) -> String? {
+  let mut error = None
+  for segment in slug.split("/") {
+    if segment == "." || segment == ".." {
+      return Some("a dot path component")
+    }
+    if segment == "" {
+      error = Some("an empty path component")
+    }
+  }
+  error
+}
+
+///|
 /// Extract tags from frontmatter field `tags_field`.
 ///
 /// - Missing field: empty tag list.
 /// - Present field must be `Array[String]`.
+/// - A leading `#` is dropped; the route comes from `@slug.label_to_slug`.
 pub fn extract(
   fm : @frontmatter.Frontmatter,
   tags_field : String,
@@ -59,15 +87,12 @@ pub fn extract(
           while i < items.length() {
             match items[i] {
               @frontmatter.FStr(raw) => {
-                let tag_value = @strutil.trim(raw)
+                let tag_value = authored_tag(raw)
                 if tag_value.length() > 0 {
                   let tag_slug = @slug.label_to_slug(tag_value)
-                  // Validate after extension stripping and normalization. Treat
-                  // both path separators consistently without rewriting the slug.
-                  if tag_slug.replace_all(old="\\", new="/").split("/").any(fn(part) {
-                    part == "." || part == ".."
-                  }) {
-                    return Err("tag '" + tag_value + "' has a dot path component")
+                  // Validate after extension stripping and normalization.
+                  if route_segment_error(tag_slug) is Some(problem) {
+                    return Err("tag '" + tag_value + "' has " + problem)
                   }
                   if !seen.contains(tag_slug) {
                     seen.set(tag_slug, true)
