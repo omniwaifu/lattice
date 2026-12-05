@@ -237,8 +237,9 @@ tag page under the first spelling seen, as `Dev` and `dev` always have; `C#` and
 `C-` now share `/tags/c-/` the same way.
 
 Earlier versions kept `#`, `?` and `%` in tag routes, so those links never reached
-their tag pages. An incremental build re-renders only changed sources, so build
-once with `--force` after upgrading. Builds do not delete the old tag directories.
+their tag pages. The first build after upgrading rewrites every page whose tag links
+changed, incremental or not, but does not delete the old tag directories such as
+`tags/c#/`. Clean the output directory before publishing if they matter.
 
 ## Navigation
 
