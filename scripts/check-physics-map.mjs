@@ -47,6 +47,10 @@ for (const api of [js, wasm]) {
     assert.match(JSON.parse(api.map_tick(1)).error, /^MAP_EMPTY:/);
     assert.ok(!api.map_pin(0, 0, 0));
   }
+  // Folder context for a shared title reaches the map labels; other notes have none.
+  const twins = graph(3); twins.nodes[0].title = twins.nodes[1].title = 'Docker';
+  twins.nodes[0].path = 'Tools'; twins.nodes[1].path = 'Cloud';
+  assert.deepEqual(JSON.parse(api.map_load(JSON.stringify(twins))).nodes.map(node => node.path), ['Tools', 'Cloud', undefined]);
   assert.deepEqual(JSON.parse(api.map_load('{"nodes":[],"edges":[]}')), {nodes: [], edges: []});
   assert.deepEqual(JSON.parse(api.map_tick(8)), {positions: [], active: false, ticks: 0});
 }

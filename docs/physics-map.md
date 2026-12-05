@@ -14,7 +14,8 @@ unpinning releases the node back into the simulation. **Pause** stops the physic
 
 The note list exposes the same titles and links without Canvas hit-testing. It
 shows 50 matches at a time, with an explicit count and **Show more notes**; this
-does not limit the graph. Duplicate titles remain distinguishable by path. With
+does not limit the graph. Each entry shows its slug, and a Canvas label for a
+[duplicate title](collections.md#duplicate-titles) includes its folder. With
 the Canvas focused, arrow keys pan, +/− zoom, and 0 fits the map. Reduced-motion
 preferences produce a settled layout without intermediate animation; **Animate**
 is an explicit opt-in. The worker suspends computation when the document is hidden

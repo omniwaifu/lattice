@@ -24,7 +24,8 @@ export function enhanceLocalGraph() {
   button('Zoom out',()=>{zoom=Math.max(.5,zoom/1.25);transform();});
   for(const [label,x,y] of [['Left',30,0],['Right',-30,0],['Up',0,30],['Down',0,-30]])button(label,()=>{panX+=x;panY+=y;transform();});
   button('Reset view',()=>{zoom=1;panX=panY=0;transform();if(graph)draw();});
-  const select=node=>{status.textContent=`${node.title}${node.url===current?' — current note':''}`;for(const a of layer.querySelectorAll('a'))a.classList.toggle('selected',a.dataset.url===node.url);};
+  const named=node=>node.path?`${node.title} (${node.path})`:node.title;
+  const select=node=>{status.textContent=`${named(node)}${node.url===current?' — current note':''}`;for(const a of layer.querySelectorAll('a'))a.classList.toggle('selected',a.dataset.url===node.url);};
   on(layer,'focusin',e=>{const slug=e.target.closest('a')?.dataset.slug;const node=graph?.nodes.find(n=>n.slug===slug);if(node)select(node);});
   on(layer,'pointerover',e=>{const slug=e.target.closest('a')?.dataset.slug;const node=graph?.nodes.find(n=>n.slug===slug);if(node)select(node);});
   let points,drag,ignoreClick=false;
@@ -36,10 +37,10 @@ export function enhanceLocalGraph() {
     for(const edge of graph.edges){const line=document.createElementNS(ns,'line');line.dataset.source=edge.source;line.dataset.target=edge.target;line.setAttribute('marker-end',`url(#${arrowId})`);layer.append(line);}
     for(const node of graph.nodes){
       const url=new URL(node.url,location.href);if(url.origin!==location.origin||!['http:','https:'].includes(url.protocol))continue;
-      const a=document.createElementNS(ns,'a');a.setAttribute('href',url.href);a.setAttribute('aria-label',node.title);a.dataset.slug=node.slug;a.dataset.url=node.url;
+      const a=document.createElementNS(ns,'a');a.setAttribute('href',url.href);a.setAttribute('aria-label',named(node));a.dataset.slug=node.slug;a.dataset.url=node.url;
       if(node.url===current)a.setAttribute('aria-current','page');
       const circle=document.createElementNS(ns,'circle');circle.setAttribute('r',node.url===current?'8':'6');
-      const title=document.createElementNS(ns,'title');title.textContent=node.title;
+      const title=document.createElementNS(ns,'title');title.textContent=named(node);
       const text=document.createElementNS(ns,'text');text.setAttribute('y','-13');text.setAttribute('text-anchor','middle');text.textContent=Array.from(node.title).slice(0,22).join('')+(Array.from(node.title).length>22?'…':'');
       a.append(title,circle,text);layer.append(a);
     }

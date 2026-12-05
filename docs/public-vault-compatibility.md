@@ -212,7 +212,10 @@ folder name sits beside a note named after the folder: `Docker/index.md` and
 `Docker`. The rest are copies: `Web Browsers/` exists under both `Tools/` and
 `Developer Tools/`, and `Google Cloud Setup Notes.md` under both `GCP/` and
 `Cloud/`. The built-in layout shows each note's own heading on the page, so the
-filename appears only in `<title>`, lists, feeds, search and the map.
+filename appears only in `<title>`, lists, feeds, search and the map. Lists that
+name another note, and the map, now add the folder to these twelve titles
+([duplicate titles](collections.md#duplicate-titles)) without renaming them or
+moving their URLs.
 
 ### Kepano with a declared schema
 

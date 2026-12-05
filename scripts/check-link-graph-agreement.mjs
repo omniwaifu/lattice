@@ -115,6 +115,20 @@ try {
   assert.match(w.view.pages['tools/docker'], /href="\/notes\/docker\/docker\/"/);
   assert.match(w.view.pages['tools/docker'], /href="\/notes\/hub\/"/);
   assert.doesNotMatch(w.view.pages['docker/docker'], /class="backlinks"/);
+  // The two Docker notes keep their titles and URLs; lists that name one show
+  // its folder. Unique titles get no context.
+  assert.match(w.view.pages['tools/docker'],
+    /href="\/notes\/docker\/docker\/">Docker<\/a> <small class="note-path">Docker<\/small>/);
+  assert.doesNotMatch(w.view.pages['tools/docker'], /Hub<\/a> <small class="note-path">/);
+  const dockerPage = readFileSync(join(w.site.out, 'notes/tools/docker/index.html'), 'utf8');
+  assert.match(dockerPage, /<title>Docker \| Links<\/title>/);
+  const graphNodes = JSON.parse(readFileSync(join(w.site.out, 'graph.json'), 'utf8')).nodes;
+  assert.deepEqual(graphNodes.map(n => [n.slug, n.title, n.path ?? null]).sort(), [
+    ['docker/docker', 'Docker', 'Docker'],
+    ['guides/setup-guide', 'Setup Guide', null],
+    ['hub', 'Hub', null],
+    ['tools/docker', 'Docker', 'Tools'],
+  ]);
   // A Markdown backlink quotes the block that holds the link.
   assert.match(readFileSync(join(m.site.out, 'notes/guides/setup-guide/index.html'), 'utf8'),
     /<p class="backlink-context">the guide, Docker and me\.<\/p>/);
@@ -138,22 +152,36 @@ try {
   const incremental = snapshot();
   ok(m.site.run('build', '--force'));
   assert.deepEqual(snapshot(), incremental, 'cached and forced builds differ');
+  // A new note that shares a title adds context to cached pages that list the
+  // existing one, here the hub backlink on Tools/Docker.
+  mkdirSync(join(m.site.content, 'notes/Archive'));
+  writeFileSync(join(m.site.content, 'notes/Archive/Hub.md'), '---\ntitle: Hub\n---\nOld hub.\n');
+  ok(m.site.run('build'));
+  assert.match(readFileSync(join(m.site.out, 'notes/tools/docker/index.html'), 'utf8'),
+    /href="\/notes\/hub\/">Hub<\/a> <small class="note-path">hub<\/small>/);
+  const relabelled = snapshot();
+  ok(m.site.run('build', '--force'));
+  assert.deepEqual(snapshot(), relabelled, 'cached and forced builds differ after a title collision');
 
   // Public projection: a private note's links create no backlink, node, edge or
   // title on a public page, and a public link to a private note is rejected.
   const visibility = { schema: 'title:String,visibility:Optional[String]', extra: 'static_allowlist = []\n' };
+  // A private note sharing the public title must not add folder context, which
+  // would reveal that it exists.
   const pub = site('public', {
     'Public.md': '---\ntitle: Public\nvisibility: public\n---\nOpen.\n',
     'Secret.md': '---\ntitle: PRIVATE_TITLE_CANARY\nvisibility: private\n---\n[Public](Public.md) [[Public]]\n',
+    'Classified/Public.md': '---\ntitle: Public\nvisibility: private\n---\n[[Public]]\n',
   }, visibility);
   ok(pub.run('build', '--audience', 'public', '--fresh-output'));
   for (const path of walk(pub.out)) {
-    assert.doesNotMatch(readFileSync(path, 'latin1'), /PRIVATE_TITLE_CANARY|secret/i, path);
+    assert.doesNotMatch(readFileSync(path, 'latin1'), /PRIVATE_TITLE_CANARY|secret|classified|note-path/i, path);
   }
   const projected = observe(pub);
   assert.deepEqual(projected.nodes, ['public']);
   assert.deepEqual(projected.edges, []);
   assert.doesNotMatch(projected.pages.public, /class="backlinks"/);
+  assert.equal(JSON.parse(readFileSync(join(pub.out, 'graph.json'), 'utf8')).nodes[0].path, undefined);
   writeFileSync(join(pub.content, 'notes/Public.md'), '---\ntitle: Public\nvisibility: public\n---\n[Secret](Secret.md)\n');
   rmSync(pub.out, { recursive: true, force: true });
   const rejected = pub.run('build', '--audience', 'public', '--fresh-output');
@@ -161,7 +189,7 @@ try {
   assert.match(rejected.stdout + rejected.stderr, /local link 'Secret\.md'/);
   assert.equal(existsSync(pub.out), false, 'a rejected export must not write output');
 
-  console.log('link graph agreement: wikilinks and Markdown source links give identical edges, backlinks, local graphs and index links; drafts, exclusions and private notes stay out');
+  console.log('link graph agreement: wikilinks and Markdown source links give identical edges, backlinks, local graphs and index links; duplicate titles show folders; drafts, exclusions and private notes stay out');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

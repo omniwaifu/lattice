@@ -47,6 +47,7 @@ fn related_notes_html(
   documents : Map[String, ProcessedDocument],
   page_index : Map[String, String],
   overwritten : Map[String, Bool],
+  title_paths? : Map[String, String] = Map([]),
 ) -> String {
   let seen : Map[String, Bool] = Map([])
   let items = StringBuilder()
@@ -54,7 +55,7 @@ fn related_notes_html(
     if page_index.get(slug) is Some(url) && url != source_url &&
       !seen.contains(url) && !overwritten.contains(url) && documents.get(url) is Some(doc) {
       seen.set(url, true)
-      items.write_string("<li>" + @html.anchor(url, doc.title) + "</li>\n")
+      items.write_string("<li>" + @html.anchor(url, doc.title) + note_path_html(title_paths.get(url)) + "</li>\n")
     }
   }
   if seen.is_empty() { return "" }

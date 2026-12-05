@@ -5,11 +5,14 @@ pub fn local_layout(source : String, current : String) -> String {
   let json = @json.parse(source[:]) catch { _ => return "{}" }
   guard json is Object(fields) && fields.get("nodes") is Some(Array(nodes)) && fields.get("edges") is Some(Array(edges)) else { return "{}" }
   let by_slug : Map[String, (String, String)] = Map([])
+  // Optional folder context for colliding titles is carried through unchanged.
+  let path_by_slug : Map[String, String] = Map([])
   let mut center : String? = None
   for node in nodes {
     if node is Object(n) && n.get("slug") is Some(String(slug)) && n.get("url") is Some(String(url)) && n.get("title") is Some(String(title)) {
       if by_slug.contains(slug) { return "{}" }
       by_slug.set(slug, (title, url))
+      if n.get("path") is Some(String(path)) { path_by_slug.set(slug, path) }
       if url == current { center = Some(slug) }
     }
   }
@@ -72,10 +75,12 @@ pub fn local_layout(source : String, current : String) -> String {
   for i = 0; i < selected.length(); i = i + 1 {
     let slug = selected[i]
     let (title, url) = by_slug.get(slug).unwrap()
-    result_nodes.push(Json::object(Map([
+    let fields = Map([
       ("slug", Json::string(slug)), ("title", Json::string(title)), ("url", Json::string(url)),
       ("x", Json::number(xs[i])), ("y", Json::number(ys[i])),
-    ])))
+    ])
+    if path_by_slug.get(slug) is Some(path) { fields.set("path", Json::string(path)) }
+    result_nodes.push(Json::object(fields))
   }
   Json::object(Map([
     ("nodes", Json::array(result_nodes)),
@@ -88,7 +93,7 @@ pub fn local_layout(source : String, current : String) -> String {
 
 ///|
 /// Build adjacency once; each reader receives only its bounded local subgraph.
-pub fn local_views(pages : Array[GraphPage]) -> Map[String, String] {
+pub fn local_views(pages : Array[GraphPage], paths? : Map[String, String] = Map([])) -> Map[String, String] {
   let by_slug : Map[String, GraphPage] = Map([])
   let by_url : Map[String, String] = Map([])
   let outgoing : Map[String, Map[String, Bool]] = Map([])
@@ -110,9 +115,13 @@ pub fn local_views(pages : Array[GraphPage]) -> Map[String, String] {
     adjacent.sort_by((a, b) => a.lexical_compare(b))
     let selected = [page]
     for i = 0; i < adjacent.length() && i < 30; i = i + 1 { selected.push(by_slug.get(adjacent[i]).unwrap()) }
-    let nodes = selected.map(node => Json::object(Map([
-      ("slug", Json::string(node.slug)), ("url", Json::string(node.url)), ("title", Json::string(node.title)),
-    ])))
+    let nodes = selected.map(node => {
+      let fields = Map([
+        ("slug", Json::string(node.slug)), ("url", Json::string(node.url)), ("title", Json::string(node.title)),
+      ])
+      if paths.get(node.url) is Some(path) { fields.set("path", Json::string(path)) }
+      Json::object(fields)
+    })
     let edges : Array[Json] = []
     for source in selected {
       for target in selected {

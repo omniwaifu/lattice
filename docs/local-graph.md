@@ -15,8 +15,10 @@ Use Zoom in/out, directional pan buttons and Reset view without gestures. Pointe
 dragging moves a node or pans the background. Focus a node to select it; Enter
 opens its canonical page. The full selected title appears below the diagram.
 Crowded views show labels only for the current/selected note, while the linked
-list retains every displayed neighbor's full title. Normal browser navigation and
-back/forward update the current-note selection.
+list retains every displayed neighbor's full title. When two neighbors share a
+[title](collections.md#duplicate-titles), the list, tooltip and selected-note
+line add each one's folder. Normal browser navigation and back/forward update
+the current-note selection.
 
 Layout is finite and deterministic rather than continuously animated. It does
 not animate under reduced motion, and the separate graph worker is stopped when

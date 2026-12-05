@@ -99,6 +99,8 @@ priv struct IncrementalState {
 priv struct BacklinkRef {
   url : String
   title : String
+  /// Folder context when another published note shares this title.
+  path : String?
 }
 
 // ── pipeline helpers ──────────────────────────────────────────────────────────
@@ -512,6 +514,7 @@ fn build_backlink_index(
   allow_missing_frontmatter? : Bool = false,
   title_fallback? : @config.TitleFallback? = None,
   markdown_sources? : Map[String, String] = Map([]),
+  title_paths? : Map[String, String] = Map([]),
 ) -> Map[String, Array[BacklinkRef]] {
   let index : Map[String, Array[BacklinkRef]] = Map([])
   let canonical_by_url : Map[String, String] = Map([])
@@ -559,6 +562,7 @@ fn build_backlink_index(
           let ref_entry : BacklinkRef = {
             url: source_url,
             title: source_title,
+            path: title_paths.get(source_url),
           }
           match index.get(target) {
             Some(existing) => existing.push(ref_entry)
@@ -591,6 +595,7 @@ fn render_backlinks_html(backlinks : Array[BacklinkRef]) -> String {
     let bl = backlinks[i]
     buf.write_string("<li>")
     buf.write_string(@html.anchor(bl.url, bl.title))
+    buf.write_string(note_path_html(bl.path))
     buf.write_string("</li>\n")
     i = i + 1
   }
@@ -795,7 +800,11 @@ pub fn aggregate_pages_by_year(
 
 ///|
 /// Render HTML content for an archive page - list of page links.
-pub fn render_archive_page_content(pages : Array[@graph.GraphPage]) -> String {
+/// `paths` holds folder context for notes whose titles collide.
+pub fn render_archive_page_content(
+  pages : Array[@graph.GraphPage],
+  paths? : Map[String, String] = Map([]),
+) -> String {
   let buf = StringBuilder()
   buf.write_string("<ul>\n")
   let mut i = 0
@@ -803,6 +812,7 @@ pub fn render_archive_page_content(pages : Array[@graph.GraphPage]) -> String {
     let page = pages[i]
     buf.write_string("<li>")
     buf.write_string(@html.anchor(page.url, page.title))
+    buf.write_string(note_path_html(paths.get(page.url)))
     match page.date {
       Some(date_str) => {
         buf.write_string(" <small>(")
@@ -831,8 +841,9 @@ fn render_archive_page(
   nav_links_html : String,
   custom_css : String,
   data_store : @data.DataStore,
+  title_paths : Map[String, String],
 ) -> Result[String, String] {
-  let content = render_archive_page_content(pages)
+  let content = render_archive_page_content(pages, paths=title_paths)
   let title = if month == "" {
     collection_name + " — " + year
   } else {
@@ -1080,6 +1091,7 @@ fn build_archive_pages(
   data_store : @data.DataStore,
   messages : Array[String],
   output : OutputPlan,
+  title_paths : Map[String, String],
 ) -> (Int, Int) {
   // Only build if collection has dated pages
   let has_dates = {
@@ -1135,6 +1147,7 @@ fn build_archive_pages(
           nav_links_html,
           custom_css,
           data_store,
+          title_paths,
         ) {
         Ok(html) => html
         Err(msg) => {
@@ -1186,6 +1199,7 @@ fn build_archive_pages(
         nav_links_html,
         custom_css,
         data_store,
+        title_paths,
       ) {
       Ok(html) => html
       Err(msg) => {
@@ -5588,11 +5602,13 @@ fn prepare_output(
     if visible_urls.contains(url) { published_page_index.set(key, url) }
   }
   let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
+  let title_paths = title_contexts(all_sources_for_backlinks, config)
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, published_page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
     title_fallback=config.site.title_fallback,
     markdown_sources~,
+    title_paths~,
   )
   let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
   let incremental = build_incremental_state(
@@ -6572,6 +6588,7 @@ fn prepare_output(
         data_store,
         messages,
         output,
+        title_paths,
       )
       if archive_errors > 0 {
         error_count = error_count + archive_errors
@@ -6962,7 +6979,7 @@ fn prepare_output(
     }
     if error_count == 0 {
       let graph_write_ok = try {
-        let graph_json = @graph.render_graph_json(graph_pages)
+        let graph_json = @graph.render_graph_json(graph_pages, paths=title_paths)
         let out_path = config.output_dir + "/graph.json"
         graph_slot = Some(output.files.length())
         output.write_text(out_path, graph_json)
@@ -7288,9 +7305,9 @@ fn prepare_output(
     let public_graph = graph_pages.filter(page => !overwritten.contains(page.url))
     if graph_slot is Some(slot) {
       let (path, _) = output.files[slot]
-      output.files[slot] = (path, Text(@graph.render_graph_json(public_graph)))
+      output.files[slot] = (path, Text(@graph.render_graph_json(public_graph, paths=title_paths)))
     }
-    let local_graphs = if backlink_documents.values().any(doc => doc.html.contains("<!--lattice-local-graph-->")) { @graph.local_views(public_graph) } else { Map([]) }
+    let local_graphs = if backlink_documents.values().any(doc => doc.html.contains("<!--lattice-local-graph-->")) { @graph.local_views(public_graph, paths=title_paths) } else { Map([]) }
     // Retain prepared canonical HTML even when publication skips its disk write.
     let publication_html : Map[String, String] = Map([])
     for (url, doc) in backlink_documents { if !overwritten.contains(url) { publication_html.set(url, doc.html) } }
@@ -7301,6 +7318,7 @@ fn prepare_output(
       publication_html,
       final_passages,
       cache_store, next_cache_store, messages, config.force_rebuild || incremental.force_full_rebuild,
+      title_paths~,
     )
     if content_index_slot is Some(slot) {
       let (path, _) = output.files[slot]

@@ -22,7 +22,10 @@ pub(all) struct GraphPage {
 ///   "edges" — one entry per wikilink (source slug → target slug)
 ///
 /// This is suitable for external graph visualisation tools (e.g. D3, Cytoscape).
-pub fn render_graph_json(pages : Array[GraphPage]) -> String {
+///
+/// `paths` maps a page URL to folder context for notes whose titles collide;
+/// such nodes gain a `path` field. Titles are unchanged.
+pub fn render_graph_json(pages : Array[GraphPage], paths? : Map[String, String] = Map([])) -> String {
   let buf = StringBuilder()
   buf.write_string("{\n")
   buf.write_string("  \"nodes\": [\n")
@@ -38,6 +41,10 @@ pub fn render_graph_json(pages : Array[GraphPage]) -> String {
     @strutil.write_json_string(buf, page.title)
     buf.write_string(", \"url\": ")
     @strutil.write_json_string(buf, page.url)
+    if paths.get(page.url) is Some(path) {
+      buf.write_string(", \"path\": ")
+      @strutil.write_json_string(buf, path)
+    }
     buf.write_char('}')
     i = i + 1
   }

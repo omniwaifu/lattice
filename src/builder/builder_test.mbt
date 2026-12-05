@@ -344,6 +344,12 @@ test "render_archive_page_content generates HTML list of page links" {
   // Should contain links
   assert_true(html.contains("href=\"/posts/post1\""))
   assert_true(html.contains("href=\"/posts/post2\""))
+  assert_false(html.contains("note-path"))
+
+  // A note whose title collides carries its folder; the title is unchanged.
+  let with_path = @builder.render_archive_page_content(pages, paths=Map([("/posts/post2", "Drafts")]))
+  assert_true(with_path.contains(">Second Post</a> <small class=\"note-path\">Drafts</small> <small>(2024-01-10)</small>"))
+  assert_true(with_path.contains(">First Post</a> <small>(2024-03-15)</small>"))
 }
 
 ///|

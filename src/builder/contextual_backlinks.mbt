@@ -103,7 +103,7 @@ fn contextual_backlink_items(
       Some((_, Some(fragment))) => entry.url + "#" + @percent.encode(fragment)
       _ => entry.url
     }
-    items.write_string("<li>" + @html.anchor(href, entry.title))
+    items.write_string("<li>" + @html.anchor(href, entry.title) + note_path_html(entry.path))
     if context is Some((text, _)) {
       items.write_string("<p class=\"backlink-context\">" + @html.escape_html_body(text) + "</p>")
     }
@@ -158,6 +158,7 @@ fn finalize_contextual_backlinks(
   next_cache : @cache.CacheStore,
   messages : Array[String],
   force : Bool,
+  title_paths? : Map[String, String] = Map([]),
 ) -> Int {
   let last_write : Map[String, Int] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
@@ -171,7 +172,7 @@ fn finalize_contextual_backlinks(
       let ranges = if marks.get(url) is Some((path, _)) && output.files[i].0 == path { final_passages.get(url).unwrap_or([]) } else { [] }
       let graph_html = match local_graphs.get(url) { Some(data) => local_graph_html(data); None => "" }
       let html = replace_passages(html, "<!--lattice-local-graph-->", graph_html, ranges)
-      let with_related = replace_passages(html, "<!--lattice-related-notes-->", related_notes_html(related.get(source).unwrap_or([]), url, documents, page_index, overwritten), ranges)
+      let with_related = replace_passages(html, "<!--lattice-related-notes-->", related_notes_html(related.get(source).unwrap_or([]), url, documents, page_index, overwritten, title_paths~), ranges)
       let final_html = if overwritten.contains(url) {
         with_related
       } else {

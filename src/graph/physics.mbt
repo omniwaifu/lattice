@@ -46,15 +46,16 @@ pub fn prepare_map(source : String) -> Result[MapSimulation, String] {
     }
     indices.set(slug, metadata.length())
     urls.set(url, true)
-    metadata.push(
-      Json::object(
-        Map([
-          ("slug", Json::string(slug)),
-          ("url", Json::string(url)),
-          ("title", Json::string(title)),
-        ]),
-      ),
-    )
+    let fields = Map([
+      ("slug", Json::string(slug)),
+      ("url", Json::string(url)),
+      ("title", Json::string(title)),
+    ])
+    // Folder context the build adds when two published notes share a title.
+    if n.get("path") is Some(String(path)) {
+      fields.set("path", Json::string(path))
+    }
+    metadata.push(Json::object(fields))
   }
   let links : Array[(Int32, Int32)] = []
   let seen : Map[(Int32, Int32), Bool] = Map([])

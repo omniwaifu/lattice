@@ -457,3 +457,37 @@ test "a Markdown source link whose page is not a node adds no edge by name" {
   let linked = [node("hub", "/notes/hub/", [{ ..markdown, url: "/notes/docker/#setup" }]), node("docker", "/notes/docker/", [])]
   assert_true(@graph.render_graph_json(linked).contains("{\"source\": \"hub\", \"target\": \"docker\"}"))
 }
+
+///|
+test "render_graph_json adds folder context only to listed pages" {
+  let page = (slug : String) => {
+    let p : @graph.GraphPage = {
+      slug,
+      title: "Docker",
+      url: "/" + slug + "/",
+      description: None,
+      date: None,
+      weight: None,
+      content_html: "",
+      outgoing: [],
+    }
+    p
+  }
+  let json = @graph.render_graph_json([page("tools/docker"), page("docker"), page("hub")], paths=Map([
+    ("/tools/docker/", "Tools"),
+    ("/docker/", "Docker \"index\""),
+  ]))
+  let nodes = match @json.parse(json[:]) {
+    Object(fields) =>
+      match fields.get("nodes") {
+        Some(Array(nodes)) => nodes
+        _ => fail("nodes")
+      }
+    _ => fail("graph")
+  }
+  let paths = nodes.map(node => {
+    guard node is Object(n) && n.get("title") is Some(String(title)) else { fail("node") }
+    (title, match n.get("path") { Some(String(path)) => Some(path); _ => None })
+  })
+  assert_eq(paths, [("Docker", Some("Tools")), ("Docker", Some("Docker \"index\"")), ("Docker", None)])
+}

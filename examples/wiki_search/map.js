@@ -190,7 +190,9 @@ function draw() {
   for (const i of labels) {
     const [sx, sy] = screen(i);
     if (sx < 0 || sy < 0 || sx > width || sy > height) continue;
-    const title = nodes[i].title.length > 42 ? `${nodes[i].title.slice(0, 39)}…` : nodes[i].title;
+    // A shared title carries its folder in full, so two labels never read the same.
+    const {title: name, path} = nodes[i], clip = (text, max) => text.length > max ? `${text.slice(0, max - 3)}…` : text;
+    const title = path ? `${clip(name, Math.max(12, 42 - path.length - 3))} · ${path}` : clip(name, 42);
     const half = context.measureText(title).width / 2 + 4;
     const x = Math.max(half, Math.min(width - half, sx));
     const y = sy + radius(i) + 20 < height ? sy + radius(i) + 17 : sy - radius(i) - 8;

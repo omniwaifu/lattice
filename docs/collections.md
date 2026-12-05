@@ -171,6 +171,23 @@ title_fallback = filename
 error. Changing the option rewrites the affected pages on the next build,
 incremental or not.
 
+### Duplicate titles
+
+Two published notes may display the same title, such as `Docker/index.md` and
+`Docker/Docker.md`, or `Firefox.md` in two folders. Titles and URLs stay as
+authored. Lists that name other notes add the note's location after the link,
+as `<small class="note-path">`: backlinks, related notes, archive pages, the
+local graph and the map. Within a group sharing one title, each note shows its
+folder when the folders alone tell them apart (`Tools/Web Browsers` and
+`Developer Tools/Web Browsers`); otherwise its path without `.md`
+(`Docker/index` and `Docker/Docker`). Notes with a unique title show nothing.
+Collection indexes and tag pages already print each slug.
+
+Only notes this build publishes count. A draft, a note excluded by `exclude`, or
+a private note left out of a public audience never adds context to a public
+title, so the label cannot reveal that it exists. `graph.json` gives these notes
+an optional `path` field with the same text.
+
 ## Example workflow
 
 To build the checked-in example collections:
