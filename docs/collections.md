@@ -39,6 +39,10 @@ Each collection currently supports these keys:
 - `schema`: a comma-separated list of `name:Type` declarations
 - `dir`: the directory containing that collection's Markdown files
 - `template`: optional path to the `.html` page template for that collection
+- `sort`: optional order for the collection index and previous/next links
+  (feeds stay newest first): `date:desc` (the default), `date:asc`, `title:asc`, `title:desc` or
+  `weight`. Title order is alphabetical and ignores case; titles that differ
+  only in case list uppercase first.
 
 Example:
 

@@ -370,18 +370,36 @@ fn compare_pages_by_title(
   b : @graph.GraphPage,
   desc : Bool,
 ) -> Int {
-  let cmp = if a.title == b.title {
-    0
-  } else if a.title < b.title {
-    -1
-  } else {
-    1
-  }
+  let cmp = compare_titles(a.title, b.title)
   if desc {
     -cmp
   } else {
     cmp
   }
+}
+
+///|
+/// Alphabetical title order: ignoring case first, then by code unit so titles
+/// that differ only in case keep a stable order. MoonBit's `String` comparison
+/// orders shorter strings first, which listed `Zed` before `Apple`.
+fn compare_titles(a : String, b : String) -> Int {
+  let folded = compare_code_units(a.to_lower(), b.to_lower())
+  if folded != 0 {
+    folded
+  } else {
+    compare_code_units(a, b)
+  }
+}
+
+///|
+fn compare_code_units(a : String, b : String) -> Int {
+  let shared = if a.length() < b.length() { a.length() } else { b.length() }
+  for i in 0..<shared {
+    if a[i] != b[i] {
+      return if a[i] < b[i] { -1 } else { 1 }
+    }
+  }
+  a.length().compare(b.length())
 }
 
 ///|
