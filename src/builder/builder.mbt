@@ -2652,6 +2652,20 @@ fn add_tagged_page(
 }
 
 ///|
+/// Whether schema validation already reported a problem with `field`.
+///
+/// The tag catalog admits only notes that pass their own schema
+/// (`collect_tag_catalog`). A note that fails is missing its own tags for that
+/// reason alone, so callers check dangling tags only for schema-valid notes and
+/// let the schema, not the tag extractor, report a mistyped tags field.
+fn schema_reports_field(
+  schema_errors : Array[@schema.ValidationError],
+  field : String,
+) -> Bool {
+  schema_errors.iter().any(error => error.field == field)
+}
+
+///|
 fn collect_tag_catalog(
   collection_sources : Array[CollectionSources],
   tags_field : String,
@@ -3582,14 +3596,16 @@ fn process_document(
   let page_tags = match @tags.extract(fm, tags_field) {
     Ok(values) => values
     Err(msg) => {
-      diagnostics.push(
-        build_error(
-          Some(source_path),
-          frontmatter_field_line(source, tags_field),
-          None,
-          "tags field '" + tags_field + "': " + msg,
-        ),
-      )
+      if !schema_reports_field(schema_errors, tags_field) {
+        diagnostics.push(
+          build_error(
+            Some(source_path),
+            frontmatter_field_line(source, tags_field),
+            None,
+            "tags field '" + tags_field + "': " + msg,
+          ),
+        )
+      }
       has_schema_errors = true
       []
     }
@@ -3597,7 +3613,7 @@ fn process_document(
   let mut i = 0
   while i < page_tags.length() {
     let tag = page_tags[i]
-    if !known_tags.contains(tag.slug) {
+    if schema_errors.is_empty() && !known_tags.contains(tag.slug) {
       let (line, col) = line_col_of_first(source, tag.value)
       diagnostics.push(
         build_error(
@@ -4294,13 +4310,15 @@ fn process_document_for_lint(
   let page_tags = match @tags.extract(fm, tags_field) {
     Ok(values) => values
     Err(msg) => {
-      violations.push({
-        path: source_path,
-        line: frontmatter_field_line(source, tags_field),
-        column: None,
-        kind: @lint.SchemaError,
-        message: "tags field '" + tags_field + "': " + msg,
-      })
+      if !schema_reports_field(schema_errors, tags_field) {
+        violations.push({
+          path: source_path,
+          line: frontmatter_field_line(source, tags_field),
+          column: None,
+          kind: @lint.SchemaError,
+          message: "tags field '" + tags_field + "': " + msg,
+        })
+      }
       []
     }
   }
@@ -4308,7 +4326,7 @@ fn process_document_for_lint(
   i = 0
   while i < page_tags.length() {
     let tag = page_tags[i]
-    if !known_tags.contains(tag.slug) {
+    if schema_errors.is_empty() && !known_tags.contains(tag.slug) {
       let (line, col) = line_col_of_first(source, tag.value)
       violations.push({
         path: source_path,

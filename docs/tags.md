@@ -209,7 +209,10 @@ When building, Lattice validates that all referenced tags exist in the tag catal
 error: dangling tag reference 'unknown-tag' (unknown-tag) missing from tag index
 ```
 
-This prevents orphaned tag references from generating 404s.
+This prevents orphaned tag references from generating 404s. The catalog admits
+tags only from notes that pass their schema, so the check applies to schema-valid
+notes. A note with schema errors gets those errors, not a second report about its
+own tags. A tags field with the wrong type is likewise reported once, by the schema.
 
 ## Tag URLs
 
