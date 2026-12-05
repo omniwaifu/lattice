@@ -142,6 +142,7 @@ fn check_output_local_links(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> Unit {
   let files : Map[String, OutputContents] = Map([])
   let owners : Map[String, OutputOrigin] = Map([])
@@ -203,7 +204,14 @@ fn check_output_local_links(
           continue
         }
         seen.set(target, true)
-        let error = match local_link_destination(target, source_url, base) {
+        // A link to a Markdown source is published as that page's URL; audit
+        // the URL, including the fragment as written.
+        let destination = match
+          markdown_source_link(target, source.path, markdown_sources) {
+          Some(url) => base + url
+          None => target
+        }
+        let error = match local_link_destination(destination, source_url, base) {
           Err(error) => Some(error)
           Ok(None) => None
           Ok(Some((url, fragment))) =>

@@ -1,0 +1,85 @@
+///|
+/// Source identity for link lookup: the absolute, normalized path, as public
+/// source selection uses. Collection, root, standalone and 404 sources may be
+/// configured with relative or absolute directories, so `./notes/a/../b.md`,
+/// `notes/b.md` and its absolute spelling all match.
+fn source_link_key(path : String) -> String {
+  public_source_path_key(path)
+}
+
+///|
+/// Published page URLs by source path, for every source whose page this build or
+/// check publishes. Drafts are absent unless included; public audiences select
+/// sources before this point, so excluded notes are never link targets.
+fn published_markdown_sources(
+  collections : Array[CollectionSources],
+  config : BuildConfig,
+) -> Map[String, String] {
+  let sources : Map[String, String] = Map([])
+  for collection in collections {
+    for source in collection.sources {
+      if source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
+        sources.set(
+          source_link_key(source.path),
+          authored_source_url(collection.definition.name, source.slug),
+        )
+      }
+    }
+  }
+  sources
+}
+
+///|
+/// The page URL for an ordinary Markdown link written as a path to another
+/// Markdown source, as Obsidian and GitHub write them: `[Docker](Docker.md)` or
+/// `[Cloud](./Cloud/index.md#setup)`. The path is relative to the linking file and
+/// may be percent-encoded. The fragment is kept as written.
+///
+/// Root-relative paths, schemes, queries and links to sources this publication
+/// does not include are left as written, so they stay visible to the local link
+/// audit rather than being guessed.
+fn markdown_source_link(
+  target : String,
+  source_path : String,
+  published_sources : Map[String, String],
+) -> String? {
+  if target == "" ||
+    target.has_prefix("/") ||
+    target.has_prefix("#") ||
+    target.has_prefix("?") {
+    return None
+  }
+  let (path, fragment) = match target.split_once("#") {
+    Some((path, fragment)) => (path.to_owned(), Some(fragment.to_owned()))
+    None => (target, None)
+  }
+  if path.contains("?") || path.contains("\\") {
+    return None
+  }
+  // A colon before the first slash is a scheme (`https:`, `obsidian:`) or ambiguous.
+  if path.split("/").next() is Some(first) && first.contains(":") {
+    return None
+  }
+  let decoded = @percent.decode(path) catch { _ => return None }
+  if !decoded.to_lower().has_suffix(".md") ||
+    decoded.iter().any(c => c.is_ascii_control()) {
+    return None
+  }
+  let directory = match source_path.rev_find("/") {
+    Some(end) => source_path[:end].to_owned()
+    None => "."
+  }
+  guard published_sources.get(source_link_key(directory + "/" + decoded))
+    is Some(url) else {
+    return None
+  }
+  match fragment {
+    Some(fragment) => Some(url + "#" + fragment)
+    None => Some(url)
+  }
+}

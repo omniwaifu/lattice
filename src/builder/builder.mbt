@@ -455,6 +455,8 @@ fn build_wikilink_map(
   resolved : Array[@wikilink.ResolvedWikilink],
   body? : String = "",
   page_index? : Map[String, String] = Map([]),
+  source_path? : String = "",
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> Map[String, String] {
   let m : Map[String, String] = Map([])
   let mut i = 0
@@ -465,6 +467,13 @@ fn build_wikilink_map(
   for target in @markdown.extract_image_embeds(body) {
     let key = @markdown.image_embed_key(target)
     if page_index.get(key) is Some(url) && url != "" { m.set(key, url) }
+  }
+  if markdown_sources.length() > 0 {
+    for target in @markdown.extract_link_destinations(body) {
+      if markdown_source_link(target, source_path, markdown_sources) is Some(url) {
+        m.set(@markdown.markdown_link_key(target), url)
+      }
+    }
   }
   m
 }
@@ -2998,6 +3007,7 @@ fn render_404_page(
   image_index? : Map[String, String] = Map([]),
   selected_404? : Array[SourceFile]? = None,
   private_export? : Bool = false,
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> Result[String, String] {
   let page_path = config.content_dir + "/404.md"
   let has_custom_404 = match selected_404 { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
@@ -3020,7 +3030,13 @@ fn render_404_page(
         let resolved = if selected_404 is Some(_) {
           @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index).0
         } else { [] }
-        let wl_map = build_wikilink_map(resolved, body=fm.body, page_index=image_index)
+        let wl_map = build_wikilink_map(
+          resolved,
+          body=fm.body,
+          page_index=image_index,
+          source_path=page_path,
+          markdown_sources~,
+        )
         let (markdown_result, leading_h1_end) =
           @markdown.render_with_leading_h1_boundary(fm.body, wl_map)
         if markdown_result.shortcode_errors.length() > 0 {
@@ -3535,6 +3551,7 @@ fn process_document(
   next_post_title : String,
   backlink_count? : Int = 0,
   fallback_title? : String? = None,
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
@@ -3748,7 +3765,10 @@ fn process_document(
   if !render_page_html {
     // Body artifacts are needed even when page HTML is not requested.
     let (cache_markdown, _, cache_sections) = @markdown.render_with_text_sections(
-      fm.body, build_wikilink_map(resolved, body=fm.body, page_index~),
+      fm.body,
+      build_wikilink_map(
+        resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
+      ),
     )
     let cache_body_text = @strutil.strip_html_tags(cache_markdown.html)
     return {
@@ -3777,7 +3797,9 @@ fn process_document(
       diagnostics,
     }
   }
-  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
+  let wl_map = build_wikilink_map(
+    resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
+  )
   // Step 5: render markdown body to HTML fragment
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
@@ -4276,6 +4298,7 @@ fn process_document_for_lint(
   next_post_title : String,
   backlink_count? : Int = 0,
   fallback_title? : String? = None,
+  markdown_sources? : Map[String, String] = Map([]),
 ) -> LintDocOutcome {
   let violations : Array[@lint.LintViolation] = []
   let fm = match @frontmatter.parse_with_policy(source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
@@ -4440,7 +4463,9 @@ fn process_document_for_lint(
     return { document: None, violations }
   }
 
-  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
+  let wl_map = build_wikilink_map(
+    resolved, body=fm.body, page_index~, source_path~, markdown_sources~,
+  )
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
   let passage_ranges : Array[(Int, Int, Int)] = []
@@ -5504,6 +5529,7 @@ fn prepare_output(
   for (key, url) in page_index {
     if visible_urls.contains(url) { published_page_index.set(key, url) }
   }
+  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, published_page_index,
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
@@ -5721,6 +5747,7 @@ fn prepare_output(
         next_post_url,
         next_post_title,
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
         fallback_title=title_fallback_for(config.site.title_fallback, src),
       )
       let mut diag_idx = 0
@@ -5977,6 +6004,7 @@ fn prepare_output(
         "",
         "", // no prev/next for standalone pages
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6138,6 +6166,7 @@ fn prepare_output(
         "",
         "", // no prev/next for root pages
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6926,6 +6955,7 @@ fn prepare_output(
           image_index=page_index,
           selected_404=output.selected_404(),
           private_export=private_mode,
+          markdown_sources~,
         ) {
         Ok(html) => Some(html)
         Err(msg) => {
@@ -7259,7 +7289,7 @@ fn prepare_output(
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     if strict_local_links {
       let violations : Array[@lint.LintViolation] = []
-      check_output_local_links(audit_sources, source_urls, config, output, violations)
+      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~)
       for violation in violations { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     }
     if strict_wikilinks {
@@ -7604,6 +7634,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
     allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
     title_fallback=config.site.title_fallback,
   )
+  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
 
   let source_urls : Map[String, String] = Map([])
   let graph_pages : Array[@graph.GraphPage] = []
@@ -7706,6 +7737,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         next_post_url,
         next_post_title,
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
         fallback_title=title_fallback_for(config.site.title_fallback, src),
       )
       let mut k = 0
@@ -7780,6 +7812,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         "",
         "",
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
       )
       let mut k = 0
       while k < lint_outcome.violations.length() {
@@ -7844,6 +7877,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
         "",
         "",
         backlink_count=backlink_count_for(backlink_index, src.slug),
+        markdown_sources~,
       )
       let mut k = 0
       while k < lint_outcome.violations.length() {
@@ -8109,7 +8143,7 @@ pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audi
       output,
     )
     if prepared.errors == 0 {
-      if local_links { check_output_local_links(all_sources_for_backlinks, source_urls, config, output, violations) }
+      if local_links { check_output_local_links(all_sources_for_backlinks, source_urls, config, output, violations, markdown_sources~) }
       add_link_suggestions(
         all_sources_for_backlinks, collection_sources, page_index, config, output, violations,
       )

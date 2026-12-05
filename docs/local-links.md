@@ -12,9 +12,9 @@ build rejects errors before writing output, cache or manifest. Strict builds
 prepare every page even with a warm cache; the option also applies to watch
 rebuilds. It can be combined with `--strict-wikilinks`.
 
-Use published URLs, not paths to Markdown source files. From `/notes/source/`,
-`../target/#details` means `/notes/target/#details`; `target.md` is not rewritten
-into a note route. Directory destinations map to `index.html`; explicit file
+Ordinary URLs resolve from the published page, not its Markdown file. From
+`/notes/source/`, `../target/#details` means `/notes/target/#details`. Directory
+destinations map to `index.html`; explicit file
 URLs must name a planned file or the explicitly retained default stylesheet.
 Other pre-existing output files are not accepted as current publication. Query strings do not change the file checked.
 
@@ -46,6 +46,28 @@ exact destination. A line/column is supplied when that spelling has one source
 location; repeated spellings conservatively omit the position. Repeated links
 to the same destination within a note produce one diagnostic. Run
 `lattice explain E014` for a reminder of the URL contract.
+
+## Links to Markdown sources
+
+Every build, not only an audited one, publishes a link written as a path to
+another Markdown source as that page's URL, the way Obsidian and GitHub resolve
+it. From `Guides/setup.md` in a `notes` collection, `[Install](install.md#linux)`
+and `[Install](./install.md#linux)` both become `/notes/guides/install/#linux`,
+and `[Tips](Linux%20Tips.md)` names `Guides/Linux Tips.md`.
+
+- The path is relative to the linking Markdown file, may be percent-encoded, and
+  must name, with the exact filename spelling, a source that this build publishes.
+- The fragment is kept as written, so the audit checks it against the target
+  page's heading IDs, which Lattice derives from heading text (`## Linux setup`
+  is `#linux-setup`).
+- Root-relative paths, URLs with a scheme or a query, and paths to missing,
+  draft or excluded sources are left as written. The audit reports them as
+  destinations outside the publication plan. Under `--audience public`, a link
+  to a private note is therefore an error rather than a published link.
+- Rewritten links use the same root-relative page URLs as wikilinks.
+
+Before this, such links were published unchanged and never reached a page,
+because Markdown sources are not published files.
 
 This is publication validation, not an atomic filesystem replacement guarantee.
 The [build safety limits](build-safety.md) still apply to I/O failures.

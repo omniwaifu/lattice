@@ -2111,9 +2111,13 @@ fn render_inline_with_issues(
       }
     Link(inlines, url) => {
       let rendered = render_inlines_with_issues(inlines, wl, fn_map)
+      let href = match wl.get(markdown_link_key(url)) {
+        Some(page_url) => page_url
+        None => url
+      }
       {
         html: "<a href=\"" +
-        escape_destination_attr(url) +
+        escape_destination_attr(href) +
         "\">" +
         rendered.html +
         "</a>",
@@ -2668,6 +2672,11 @@ pub fn extract_link_destinations(
 ///|
 /// Reserved map key for explicit asset destinations; cannot alias a page target.
 pub fn image_embed_key(target : String) -> String { "![[" + target + "]]" }
+
+///|
+/// Reserved map key for an ordinary link destination the builder rewrites, such
+/// as a path to a Markdown source; cannot alias a wiki target or image embed.
+pub fn markdown_link_key(target : String) -> String { "](" + target + ")" }
 
 ///|
 /// Parsed attachment references, excluding code, math and raw HTML.

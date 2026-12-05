@@ -103,10 +103,12 @@ error / **silently wrong**. Only the last category is urgent.
       spaces in schema field names (`creation date`). With a declared schema and
       a seven-line author patch, a disposable copy of the 110-note public vault
       builds completely. See the 2026-12-05 section of the compatibility report.
-- [ ] Decide the silently wrong cases that a clean build still emits: links to
-      `.md` source paths (110 in that build) and mismatched authored fragments are
-      caught only by opt-in `--local-links`; relative Markdown images outside
-      `static_dir` are not audited in default mode at all.
+- [x] Publish links to `.md` source paths as page URLs (110 in that build);
+      `check --local-links` on that copy falls from 117 diagnostics to 8.
+- [ ] Decide the silently wrong cases that a clean build still emits: mismatched
+      authored fragments and links to missing notes are caught only by opt-in
+      `--local-links`; relative Markdown images outside `static_dir` are not
+      audited in default mode at all.
 - [x] Opt-in filename titles: `title_fallback = filename` replaces `Untitled`
       (all 110 pages of that build) without changing check or inventory output.
 - [ ] Open contract questions raised by the declared-schema runs: excluding a

@@ -176,7 +176,7 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 
 | Cause | References | Diagnosed by |
 | --- | ---: | --- |
-| Links to Markdown source paths, such as `[note](note.md)` | 110 | `check --local-links` (documented: not rewritten) |
+| Links to Markdown source paths, such as `[note](note.md)` | 110 | `check --local-links` (since fixed: published as page URLs) |
 | GitHub-style heading fragments, such as `#vuejs` for `Vue.js` (Lattice: `vue-js`) | 5 | `check --local-links` |
 | A fragment naming a heading that was since renamed | 1 | `check --local-links` |
 | A URL with an ambiguous colon in its first segment | 1 | `check --local-links` |
@@ -185,8 +185,15 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 | A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | nothing (explicit schemes are outside the audit) |
 
 Image destinations are audited only with an explicit `--audience`. Whether
-default `--local-links` should audit them, and whether source-path links should
-be rewritten, are open decisions.
+default `--local-links` should audit them is an open decision.
+
+Builds now publish a link to a Markdown source as that page's URL
+([local links](local-links.md#links-to-markdown-sources)). Rebuilt with
+`title_fallback = filename`, the same copy plans the same 153 files, and
+`check --local-links` falls from 117 diagnostics to 8: the six fragments, the
+ambiguous colon, and one link to `010-PROGRAMMING.md`, a note that is not in
+the vault. The audit of emitted output finds 3 unresolved `href` values instead
+of 112, each an authoring mistake, plus the 7 image references above.
 
 Every one of the 110 pages is titled `Untitled`: in `<title>`, page lists, tag
 pages, feeds, the search index and `graph.json`, so the published map labels
@@ -227,7 +234,8 @@ and `Float` but passes as `String`.
 | Scalar `tags`, mixed scalar/list properties | Rejected with a clear error |
 | Ambiguous bare links, `.base`/PDF embeds | Rejected with a clear error |
 | Template folders inside a collection root | Rejected through their placeholders; no exclusion option |
-| Links to `.md` source paths, mismatched fragments | Silently wrong unless `--local-links` is used |
+| Links to `.md` source paths | Published as page URLs; missing sources stay as written |
+| Mismatched fragments, links to missing notes | Silently wrong unless `--local-links` is used |
 | Relative Markdown images outside `static_dir` | Silently wrong in default mode |
 | Notes without a `title` property | `Untitled`, or the filename with `title_fallback = filename` |
 
