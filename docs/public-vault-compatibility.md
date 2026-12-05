@@ -186,7 +186,8 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 | A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | nothing (explicit schemes are outside the audit) |
 
 Image destinations are audited only with an explicit `--audience`. Whether
-default `--local-links` should audit them is an open decision.
+the default audit should include them is an open decision. Since this report,
+`check` runs the link audit by default.
 
 Builds now publish a link to a Markdown source as that page's URL
 ([local links](local-links.md#links-to-markdown-sources)). Rebuilt with
@@ -243,7 +244,7 @@ synthetic `scripts/check-collection-exclude.mjs` covers the excluded rows.
 | Ambiguous bare links, `.base`/PDF embeds | Rejected with a clear error |
 | Template folders inside a collection root | Supported with `exclude = Templates`; listed as excluded by inventory |
 | Links to `.md` source paths | Published as page URLs; missing sources stay as written |
-| Mismatched fragments, links to missing notes | Silently wrong unless `--local-links` is used |
+| Mismatched fragments, links to missing notes | Reported by `check`; ordinary `build` publishes them |
 | Relative Markdown images outside `static_dir` | Silently wrong in default mode |
 | Notes without a `title` property | `Untitled`, or the filename with `title_fallback = filename` |
 

@@ -1,16 +1,24 @@
 # Audit ordinary local Markdown links
 
 ```sh
-lattice check --local-links
-lattice check --local-links --format json
+lattice check
+lattice check --format json
 lattice build --strict-local-links
 ```
 
-These opt-ins validate link destinations parsed by Lattice’s Markdown renderer against the complete
-publication plan. Defaults remain unchanged. `check` writes nothing; a strict
-build rejects errors before writing output, cache or manifest. Strict builds
-prepare every page even with a warm cache; the option also applies to watch
-rebuilds. It can be combined with `--strict-wikilinks`.
+`check` validates link destinations parsed by Lattice’s Markdown renderer against
+the complete publication plan, and writes nothing. `check --no-local-links` skips
+this audit and keeps every other check, except with an explicit `--audience`,
+where the audit always runs so an export cannot link into an excluded note.
+`--local-links` is still accepted and changes nothing. Ordinary `build` publishes such links without auditing them,
+as it does broken wikilinks. A strict build rejects errors before writing
+output, cache or manifest. Strict builds prepare every page even with a warm
+cache; the option also applies to watch rebuilds. It can be combined with
+`--strict-wikilinks`.
+
+Earlier versions ran this audit only with `check --local-links`. A vault whose
+`check` passed then can now fail with `E014` for a link that never reached a
+page. Fix the link, or pass `--no-local-links` until you can.
 
 Ordinary URLs resolve from the published page, not its Markdown file. From
 `/notes/source/`, `../target/#details` means `/notes/target/#details`. Directory

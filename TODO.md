@@ -105,10 +105,10 @@ error / **silently wrong**. Only the last category is urgent.
       builds completely. See the 2026-12-05 section of the compatibility report.
 - [x] Publish links to `.md` source paths as page URLs (110 in that build);
       `check --local-links` on that copy falls from 117 diagnostics to 8.
-- [ ] Decide the silently wrong cases that a clean build still emits: mismatched
-      authored fragments and links to missing notes are caught only by opt-in
-      `--local-links`; relative Markdown images outside `static_dir` are not
-      audited in default mode at all.
+- [x] `check` audits local links by default (`--no-local-links` opts out), so
+      mismatched fragments and links to missing notes no longer pass it.
+- [ ] Decide whether the default audit covers relative Markdown images outside
+      `static_dir`; today only an explicit `--audience` audits images.
 - [x] Opt-in filename titles: `title_fallback = filename` replaces `Untitled`
       (all 110 pages of that build) without changing check or inventory output.
 - [x] Collection `exclude` for template folders: `exclude = Templates` removes

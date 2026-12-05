@@ -49,8 +49,12 @@ for (const [url, message] of invalid) {
  const freshOutput = join(root, 'unpublished');
  const fresh = run('build', ['--strict-local-links', '-o', freshOutput]); assert.equal(fresh.status, 1); assert.equal(existsSync(freshOutput), false);
  const failed = run('build', ['--strict-local-links']); assert.equal(failed.status, 1); assert.match(failed.stdout + failed.stderr, /E014/); assert.deepEqual(snapshot(), built);
- ok('check'); // The new audit is opt-in.
+ // check audits by default; --no-local-links skips the audit, not other checks.
+ assert.equal(run('check').status, 1);
+ ok('check', ['--no-local-links']);
 }
+const both = run('check', ['--local-links', '--no-local-links']);
+assert.equal(both.status, 1); assert.match(both.stdout + both.stderr, /cannot be combined/);
 ok('build'); // Existing permissive publication remains available.
 put('source', 'Text[^note].\n\n[^note]: [Missing](../footnote-missing/)');
 assert.equal(run('check', ['--local-links']).status, 1);
@@ -90,4 +94,4 @@ writeFileSync(join(root, 'content/notes/source/index.html'), '<p>Replacement sou
 put('source', '[Missing](../missing/)'); ok('check', ['--local-links']);
 const explanation = spawnSync(native ? cli : process.execPath, [...(native ? [] : [cli]), 'explain', 'E014'], { encoding: 'utf8' });
 assert.equal(explanation.status, 0); assert.match(explanation.stdout, /published page URL/);
-console.log('Local Markdown URLs: opt-in JSON/text diagnostics, base paths, encoded routes/fragments, assets, drafts, final ownership, cached/forced parity and nonmutation passed');
+console.log('Local Markdown URLs: default check audit and opt-out, JSON/text diagnostics, base paths, encoded routes/fragments, assets, drafts, final ownership, cached/forced parity and nonmutation passed');

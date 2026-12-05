@@ -282,7 +282,8 @@ fn build_parser() -> @clap.Parser {
             help="Explicit export audience: public selection or private local memory",
           ),
           "drafts": @clap.Arg::flag(help="Include draft posts in the check"),
-          "local-links": @clap.Arg::flag(help="Audit ordinary local Markdown URLs against the publication plan"),
+          "local-links": @clap.Arg::flag(help="Audit ordinary local Markdown URLs against the publication plan (the default)"),
+          "no-local-links": @clap.Arg::flag(help="Skip the local link audit"),
           "format": @clap.Arg::named(
             nargs=One,
             defaults=["text"],
@@ -587,7 +588,8 @@ fn cli_options_from_clap(
         check_mode: true,
         check_json,
         strict_wikilinks: false,
-        local_links: sv.get_flag("local-links").unwrap_or(false),
+        // The audit is on by default; --local-links is kept for existing scripts.
+        local_links: !sv.get_flag("no-local-links").unwrap_or(false),
         force_rebuild: false,
         watch_mode,
         watch_interval_ms,
@@ -1419,10 +1421,11 @@ pub fn explain_error_code(code : String) -> String? {
     )
     "e014" | "brokenlocallink" => Some(
       "E014  BrokenLocalLink  [error]\n\n" +
-      "  An ordinary local Markdown URL failed the opt-in publication audit.\n" +
-      "  Resolve links from the published page URL, not its Markdown file.\n" +
-      "  Use `check --local-links` for a read-only audit or `build --strict-local-links`\n" +
-      "  to reject missing files/fragments before writes. External URLs are not crawled.\n",
+      "  An ordinary local Markdown URL failed the publication audit.\n" +
+      "  Resolve links from the published page URL, or link the Markdown source path.\n" +
+      "  `check` runs this read-only audit unless given --no-local-links; use\n" +
+      "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
+      "  External URLs are not crawled.\n",
     )
     "e015" | "publicationvisibilityerror" | "publicationvisibility" => Some(
       "E015  PublicationVisibilityError  [error]\n\n" +
@@ -1531,6 +1534,14 @@ fn run_main() -> Unit {
   if audience == Some(@builder.Audience::Private) &&
     safe_get_one(subcmd_sv, "output-dir").unwrap_or("").is_empty() {
     print_diagnostic_main(cli_error("--audience private requires an explicit --output-dir (-o) outside any served or synchronized public directory"))
+    finish_once(1)
+    return
+  }
+
+  if subcmd_name == "check" &&
+    subcmd_sv.get_flag("local-links").unwrap_or(false) &&
+    subcmd_sv.get_flag("no-local-links").unwrap_or(false) {
+    print_diagnostic_main(cli_error("--local-links and --no-local-links cannot be combined"))
     finish_once(1)
     return
   }

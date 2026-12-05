@@ -91,6 +91,10 @@ try {
   assert.notEqual(exported.status, 0);
   assert.match(exported.stdout + exported.stderr, /local link 'Guides\/Setup%20Guide\.md'/);
   assert.equal(existsSync(out), false, 'a rejected public export must not write output');
+  // An explicit audience always audits; the opt-out cannot hide this link.
+  const projected = run('check', '--audience', 'public', '--no-local-links', '--format', 'json');
+  assert.equal(projected.status, 1, projected.stdout + projected.stderr);
+  assert.ok(JSON.parse(projected.stdout).violations.some(v => v.kind === 'broken_local_link'), projected.stdout);
   console.log('source links: published as planned page URLs; audit reports only unresolved sources');
 } finally {
   rmSync(root, { recursive: true, force: true });
