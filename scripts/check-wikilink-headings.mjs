@@ -127,7 +127,7 @@ for (const directory of [content, join(content, 'standalone')]) {
   assert.deepEqual(shared.map((entry) => entry.headings), [[], []]);
   assert.deepEqual(shared.map((entry) => entry.links), [[], []]);
   const finalHtml = readFileSync(join(output, 'posts/index.html'), 'utf8');
-  assert.ok(finalHtml.includes('<h2>Wikilink Graph</h2>'));
+  assert.ok(finalHtml.includes('<h2>Note Links</h2>'));
   assert.ok(!finalHtml.includes('id="authored-section"'));
   unlinkSync(source);
 }

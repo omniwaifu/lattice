@@ -40,12 +40,15 @@ Library consumers can opt into the same field using
 `render_content_index_with_headings(entries, headings_by_url)`; the ordinary
 `render_content_index` function and `ContentEntry` constructor stay unchanged.
 
-Built entries include `links`, resolved outgoing wikilinks in parser traversal
-order: body links (including nested blocks) first, then links in parsed footnote
-definitions in definition order, regardless of where those definitions occur
-in source. Ordinary Markdown links written as paths to published note sources
+Built entries include `links`, the note's resolved outgoing note links.
+Wikilinks come first, in parser traversal order: body links (including nested
+blocks) first, then links in parsed footnote definitions in definition order,
+regardless of where those definitions occur in source. Markdown links written
+as paths to published note sources
 ([links to Markdown sources](local-links.md#links-to-markdown-sources)) follow,
-in the same order. Repeated references are retained. Each record has the
+in the same order. Earlier releases recorded wikilinks only, so a consumer that
+treated every `target` as a wikilink name should expect paths such as
+`Setup%20Guide.md` too. Repeated references are retained. Each record has the
 authored `target` (for a Markdown link, its destination as written), the
 resolved `url` (including heading fragments) and rendered label `text`.
 Same-note links include the owning page's URL, so a retrieval tool can follow

@@ -3209,7 +3209,7 @@ fn render_collection_index(
     body.write_string("</p>\n")
   }
   body.write_string(
-    "<p>Generated from parsed pages and the validated wikilink graph for this collection.</p>\n",
+    "<p>Generated from parsed pages and the resolved links between notes in this collection.</p>\n",
   )
 
   body.write_string("<h2>Pages</h2>\n<ul>\n")
@@ -3225,7 +3225,7 @@ fn render_collection_index(
   }
   body.write_string("</ul>\n")
 
-  body.write_string("<h2>Wikilink Graph</h2>\n")
+  body.write_string("<h2>Note Links</h2>\n")
   i = 0
   while i < pages.length() {
     let p = pages[i]
@@ -3236,7 +3236,7 @@ fn render_collection_index(
     body.write_string(@strutil.escape_html_attr(p.slug))
     body.write_string("</code></p>\n")
     if p.outgoing.length() == 0 {
-      body.write_string("<p>No outgoing wikilinks.</p>\n")
+      body.write_string("<p>No outgoing note links.</p>\n")
     } else {
       body.write_string("<ul>\n")
       let mut j = 0

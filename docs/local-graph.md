@@ -1,8 +1,9 @@
 # Local authored-link graph
 
 The bundled wiki reader offers **Connections around this note** when a published
-note has authored incoming or outgoing wikilinks. Open the disclosure to explore
-its neighborhood, or use the ordinary linked list without JavaScript.
+note has authored incoming or outgoing note links (wikilinks, or Markdown links
+to published note sources). Open the disclosure to explore its neighborhood, or
+use the ordinary linked list without JavaScript.
 
 The current note and at most 30 neighbors are shown, selected deterministically
 by slug. Arrows run from the referring note to the destination. Repeated links
