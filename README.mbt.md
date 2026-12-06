@@ -12,7 +12,8 @@ lattice serve     [content-dir] [-o <dir>] [options]
 ```
 
 Use `check` to validate without writing output and `inventory` to preview
-planned files. Use `build --audience public` to project explicitly public
+planned files. Each command takes one content directory; set the output with
+`-o <dir>`. Extra arguments and unknown options are errors, not ignored. Use `build --audience public` to project explicitly public
 content from a mixed vault. A separate `build --audience private -o <fresh-dir>`
 is a local plaintext memory export, not a privacy or encryption layer.
 

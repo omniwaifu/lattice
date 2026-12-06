@@ -162,6 +162,9 @@ lattice explain <code>                                — describe an error code
 | `-o <dir>` | Output directory |
 
 Defaults: `content-dir` → `./content`, config → `<content-dir>/lattice.conf`, output → config `output_dir` or `./dist`.
+Each command takes at most one content directory. An extra argument, an unknown
+option or `--option=value` is an error before anything is read or written; set
+the output directory with `-o <dir>` (`--output-dir <dir>`), not a second path.
 
 Filename-derived page slugs preserve Unicode and dots within names. Characters
 like `#`, `%`, and `?` become hyphens, so they do not become URL delimiters. If

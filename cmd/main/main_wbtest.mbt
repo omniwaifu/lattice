@@ -206,3 +206,62 @@ test "publication visibility error explains the public-only limitation" {
   assert_eq(explain_error_code("PublicationVisibilityError"), Some(explanation))
   assert_eq(explain_error_code("publication_visibility"), Some(explanation))
 }
+
+///|
+test "surplus operands and unknown options are named before any work" {
+  let parser = build_parser()
+  let check = fn(command : String, args : Array[String]) {
+    unexpected_cli_argument(parser, command, args)
+  }
+  assert_eq(check("build", ["vault"]), None)
+  assert_eq(check("build", ["./content"]), None)
+  assert_eq(
+    check("build", ["vault", "out"]),
+    Some(
+      "unexpected argument 'out': lattice build takes one <content-dir>; set the output directory with -o out (--output-dir out) or output_dir in the site config",
+    ),
+  )
+  assert_eq(
+    check("check", ["vault", "extra"]).map(m => m.has_prefix("unexpected argument 'extra': lattice check takes one <content-dir>; set the output directory")),
+    Some(true),
+  )
+  // Without an output directory option there is nothing to suggest.
+  assert_eq(check("init", ["a", "b"]), Some("unexpected argument 'b': lattice init takes one <name>"))
+  assert_eq(check("new", ["posts", "notes"]), Some("unexpected argument 'notes': lattice new takes one <collection>"))
+  assert_eq(check("explain", ["E004", "E014"]), Some("unexpected argument 'E014': lattice explain takes one <code>"))
+  // Clap passes an unknown option through as an operand, even before the content directory.
+  assert_eq(
+    check("build", ["--strict-local-link", "vault"]),
+    Some("unknown option '--strict-local-link' for lattice build; run 'lattice build --help' to list its options"),
+  )
+  assert_eq(
+    check("build", ["vault", "-x"]),
+    Some("unknown option '-x' for lattice build; run 'lattice build --help' to list its options"),
+  )
+  assert_eq(
+    check("build", ["vault", "--output-dir=out"]),
+    Some("give the value of '--output-dir' as a separate argument: write '--output-dir out', not '--output-dir=out'"),
+  )
+  assert_eq(check("build", ["vault", "--force=true"]), Some("'--force' is a flag and takes no value"))
+  // Only options of the chosen subcommand are known.
+  assert_eq(
+    check("serve", ["vault", "--strict-wikilinks"]),
+    Some("unknown option '--strict-wikilinks' for lattice serve; run 'lattice serve --help' to list its options"),
+  )
+  assert_eq(check("inventory-diff", []), None)
+  assert_eq(check("missing", ["a", "b"]), None)
+}
+
+///|
+test "clap gives surplus operands and unknown options to the positional argument" {
+  // The check above depends on this parser behavior; fail loudly if it changes.
+  let parser = build_parser()
+  let sv = @clap.SimpleValue::new("lattice")
+  let parsed = try Some(parser.parse(sv, ["build", "vault", "out", "--bogus", "-o", "dist", "--force"])) catch {
+    _ => None
+  }
+  assert_eq(parsed, Some(None))
+  let build = sv.subcmd.unwrap()
+  assert_eq(build.positional_args, ["vault", "out", "--bogus"])
+  assert_eq(build.args.get("output-dir"), Some(["dist"]))
+}

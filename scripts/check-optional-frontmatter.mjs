@@ -56,7 +56,8 @@ const reject = (kind, flags = [], buildFlags = flags) => {
 };
 const publish = (flags = []) => {
   const sourceBefore = snapshot(content), externalBefore = snapshot(join(root, 'external'));
-  const report = JSON.parse(invoke('inventory', ['--format', 'json', ...flags]).stdout);
+  // The strict link options gate build only; inventory has never defined them.
+  const report = JSON.parse(invoke('inventory', ['--format', 'json', ...flags.filter(flag => !flag.startsWith('--strict-'))]).stdout);
   assert.equal(report.ready, true);
   invoke('build', flags);
   assert.deepEqual(snapshot(content), sourceBefore);

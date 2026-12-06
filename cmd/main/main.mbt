@@ -501,6 +501,82 @@ fn build_parser() -> @clap.Parser {
 }
 
 ///|
+/// Clap hands a subcommand's unknown options and surplus operands to its one
+/// positional argument, and Lattice used to read only the first: `build vault out`
+/// built into the configured directory, and a misspelled option such as
+/// `--strict-local-link` built without its check. Describe the first such
+/// argument so the command can refuse it before reading config or writing.
+fn unexpected_cli_argument(
+  parser : @clap.Parser,
+  subcmd_name : String,
+  positional_args : Array[String],
+) -> String? {
+  guard parser.subcmds.get(subcmd_name) is Some(subcmd) else { return None }
+  let command = "lattice " + subcmd_name
+  let mut operand = "argument"
+  for name, arg in subcmd.args {
+    if arg is Positional(..) {
+      operand = "<" + name + ">"
+    }
+  }
+  let mut operands = 0
+  for arg in positional_args {
+    if arg.has_prefix("-") {
+      if arg.has_prefix("--") &&
+        arg.split_once("=") is Some((name, value)) &&
+        subcmd.args.get(name[2:].to_owned()) is Some(option) {
+        return Some(
+          if option is Flag(..) {
+            "'" + name.to_owned() + "' is a flag and takes no value"
+          } else {
+            "give the value of '" +
+            name.to_owned() +
+            "' as a separate argument: write '" +
+            name.to_owned() +
+            " " +
+            value.to_owned() +
+            "', not '" +
+            arg +
+            "'"
+          },
+        )
+      }
+      return Some(
+        "unknown option '" +
+        arg +
+        "' for " +
+        command +
+        "; run '" +
+        command +
+        " --help' to list its options",
+      )
+    }
+    operands = operands + 1
+    if operands > 1 {
+      let output_hint = if subcmd.args.contains("output-dir") {
+        "; set the output directory with -o " +
+        arg +
+        " (--output-dir " +
+        arg +
+        ") or output_dir in the site config"
+      } else {
+        ""
+      }
+      return Some(
+        "unexpected argument '" +
+        arg +
+        "': " +
+        command +
+        " takes one " +
+        operand +
+        output_hint,
+      )
+    }
+  }
+  None
+}
+
+///|
 fn safe_get_one(sv : @clap.SimpleValue, name : String) -> String? {
   try sv.get_one(name) catch {
     _ => None
@@ -1519,6 +1595,12 @@ fn run_main() -> Unit {
     return
   }
   let subcmd_sv = sv.subcmd.unwrap()
+  if unexpected_cli_argument(parser, subcmd_name, subcmd_sv.positional_args)
+    is Some(message) {
+    print_diagnostic_main(cli_error(message))
+    finish_once(1)
+    return
+  }
   let audience : @builder.Audience? = if audience_arguments.is_empty() {
     None
   } else {
