@@ -25,7 +25,9 @@ headings (levels 2–6) in document order. Each object contains `level`, `id` an
 Markdown-body citation by appending `#` and `id` to the entry's `url`, but only
 when the template preserves that heading. For verified published passage targets,
 use the optional `sections[].fragment` described in [section search](section-search.md).
-Do not regenerate IDs from text: duplicate headings receive numbered IDs. The catalog includes nested list and blockquote headings and is
+Do not regenerate IDs from text: duplicate headings receive numbered IDs.
+GitHub-style [heading aliases](local-links.md#github-style-heading-fragments)
+are not listed; each entry has the heading's canonical ID. The catalog includes nested list and blockquote headings and is
 independent of the page's `toc` and `toc_depth` settings.
 
 These headings describe the Markdown body, including on cache-hit rebuilds.

@@ -3044,6 +3044,14 @@ fn render_404_page(
   markdown_sources? : Map[String, String] = Map([]),
 ) -> Result[String, String] {
   let page_path = config.content_dir + "/404.md"
+  // Template priority: 404.html → page.html → default. Its IDs are known before
+  // the body renders; a load error is still reported after the body's own errors.
+  let error_template_result = match
+    load_template_file(templates_dir_for_build(config) + "/404.html") {
+    Ok(Some(tpl)) => Ok(Some(tpl))
+    Ok(None) => Ok(templates.page)
+    Err(msg) => Err(msg)
+  }
   let has_custom_404 = match selected_404 { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
   let url = "/404.html"
 
@@ -3070,7 +3078,14 @@ fn render_404_page(
           page_index=image_index,
         )
         let (markdown_result, leading_h1_end) =
-          @markdown.render_with_leading_h1_boundary(fm.body, wl_map)
+          @markdown.render_with_leading_h1_boundary(
+            fm.body,
+            wl_map,
+            alias_reserved_ids=match error_template_result {
+              Ok(tpl) => heading_alias_reserved_ids(tpl)
+              Err(_) => None
+            },
+          )
         if markdown_result.shortcode_errors.length() > 0 {
           return Err(
             "404.md shortcode error: " +
@@ -3102,11 +3117,8 @@ fn render_404_page(
 
   let full_title = page_title_builder(title, config.site.title)
 
-  // Template priority: 404.html → page.html → default
-  let error_template = match
-    load_template_file(templates_dir_for_build(config) + "/404.html") {
-    Ok(Some(tpl)) => Some(tpl)
-    Ok(None) => templates.page
+  let error_template = match error_template_result {
+    Ok(tpl) => tpl
     Err(msg) => return Err(msg)
   }
   match error_template {
@@ -3814,6 +3826,7 @@ fn process_document(
     let (cache_markdown, _, cache_sections) = @markdown.render_with_text_sections(
       fm.body,
       build_wikilink_map(resolved, body=fm.body, page_index~),
+      alias_reserved_ids=heading_alias_reserved_ids(custom_template),
     )
     let cache_body_text = @strutil.strip_html_tags(cache_markdown.html)
     return {
@@ -3854,6 +3867,7 @@ fn process_document(
     section_offsets~,
     section_ranges~,
     wikilink_blocks~,
+    alias_reserved_ids=heading_alias_reserved_ids(custom_template),
   )
   let slot_offsets = section_slot_offsets(
     section_offsets,
@@ -4518,6 +4532,7 @@ fn process_document_for_lint(
     section_offsets~,
     section_ranges~,
     wikilink_blocks~,
+    alias_reserved_ids=heading_alias_reserved_ids(custom_template),
   )
   let slot_offsets = section_slot_offsets(
     section_offsets,

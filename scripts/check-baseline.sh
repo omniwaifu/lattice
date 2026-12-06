@@ -93,6 +93,7 @@ node scripts/check-contextual-backlinks.mjs || status=1
 node scripts/check-local-links.mjs || status=1
 node scripts/check-markdown-source-links.mjs || status=1
 node scripts/check-link-graph-agreement.mjs || status=1
+node scripts/check-heading-aliases.mjs || status=1
 node scripts/check-related-notes.mjs || status=1
 node scripts/check-inventory-fragments.mjs || status=1
 node scripts/check-publication-pairing.mjs || status=1

@@ -212,7 +212,8 @@ fragments shadowed by another ID or named anchor, empty targets and existing
 heading self-links are left alone. The links work even if
 search fails, are hidden in print, and do not change no-JavaScript reading or
 existing table-of-contents links. Renaming or removing a heading can still change
-its URL; these links do not create redirects or persistent anchor aliases.
+its URL; these links do not create redirects. A permalink always uses the
+heading's canonical ID, never its [GitHub-style alias](local-links.md#github-style-heading-fragments).
 
 Published code blocks gain a **Copy code** button when the browser exposes its
 clipboard write API (normally on HTTPS or local preview). Activating it copies

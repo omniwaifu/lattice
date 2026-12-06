@@ -1844,34 +1844,248 @@ fn merge_shortcode_errors(
 }
 
 ///|
+/// Visit every heading in the order rendering assigns its ID, including headings
+/// nested in quotes, callouts and list items, so a replay of
+/// `next_heading_anchor` reproduces the rendered anchors.
+fn each_heading(
+  blocks : Array[Block],
+  visit : (Int, Array[Inline]) -> Unit,
+) -> Unit {
+  for block in blocks {
+    match block {
+      Heading(level, inlines) => visit(level, inlines)
+      BlockQuote(inner) | Callout(_, _, _, inner) => each_heading(inner, visit)
+      UnorderedList(items) | OrderedList(items) =>
+        for item in items {
+          each_heading(item.children, visit)
+        }
+      _ => ()
+    }
+  }
+}
+
+///|
 fn collect_toc_entries_into(
   blocks : Array[Block],
   max_depth : Int,
   counts : Map[String, Int],
   entries : Array[TocEntry],
 ) -> Unit {
+  // Count headings excluded by depth too, so later duplicate headings keep
+  // their actual rendered anchors.
+  each_heading(blocks, fn(level, inlines) {
+    let text = plain_text_inlines(inlines)
+    let anchor = next_heading_anchor(text, counts)
+    if level >= 2 && level <= max_depth {
+      entries.push({ level, anchor, text })
+    }
+  })
+}
+
+///|
+/// One piece of a heading's GitHub fragment: fragment text this projection
+/// reproduces exactly, or a part GitHub may read differently.
+priv enum FragmentPiece {
+  Known(String)
+  Unknown
+}
+
+///|
+/// GitHub's fragment for ASCII text, as github-slugger derives it: lowercase,
+/// keep letters, digits, `-` and `_`, drop other punctuation, and turn each space
+/// into `-` without collapsing runs, so `Feedback / Alert` is `feedback--alert`
+/// and `Vue.js` is `vuejs`. It maps each character on its own, so a heading's
+/// fragment is the concatenation of its pieces' fragments. A non-ASCII character
+/// is Unknown: GitHub keeps letters such as `é`, drops symbols such as `—`, and
+/// lowercases a few, such as the Kelvin sign, to ASCII. In text, a character
+/// reference such as `&amp;` is Unknown too, since it may decode to anything; a
+/// bare `&` is ordinary punctuation.
+fn github_text_pieces(
+  text : String,
+  pieces : Array[FragmentPiece],
+  references~ : Bool,
+) -> Unit {
+  let buf = StringBuilder()
+  let flush = fn() {
+    if buf.to_string() != "" {
+      pieces.push(Known(buf.to_string()))
+      buf.reset()
+    }
+  }
+  let chars = text.iter().collect()
   let mut i = 0
-  while i < blocks.length() {
-    match blocks[i] {
-      Heading(level, inlines) => {
-        let text = plain_text_inlines(inlines)
-        let anchor = next_heading_anchor(text, counts)
-        if level >= 2 && level <= max_depth {
-          entries.push({ level, anchor, text })
-        }
-      }
-      BlockQuote(inner) | Callout(_, _, _, inner) =>
-        collect_toc_entries_into(inner, max_depth, counts, entries)
-      UnorderedList(items) | OrderedList(items) =>
-        for item in items {
-          // Match rendering order, including headings excluded by depth,
-          // so later duplicate headings keep their actual rendered anchors.
-          collect_toc_entries_into(item.children, max_depth, counts, entries)
-        }
-      _ => ()
+  while i < chars.length() {
+    let c = chars[i]
+    if c.to_int() >= 128 {
+      flush()
+      pieces.push(Unknown)
+    } else if references && c == '&' && character_reference_end(chars, i) is Some(end) {
+      flush()
+      pieces.push(Unknown)
+      i = end
+    } else if c >= 'A' && c <= 'Z' {
+      buf.write_char(@strutil.ascii_lower_char(c))
+    } else if (c >= 'a' && c <= 'z') ||
+      (c >= '0' && c <= '9') ||
+      c == '-' ||
+      c == '_' {
+      buf.write_char(c)
+    } else if c == ' ' {
+      buf.write_char('-')
     }
     i = i + 1
   }
+  flush()
+}
+
+///|
+/// The index of the `;` closing a character reference that starts at `start`:
+/// `&name;`, `&#123;` or `&#x1F;`.
+fn character_reference_end(chars : Array[Char], start : Int) -> Int? {
+  let mut i = start + 1
+  let numeric = i < chars.length() && chars[i] == '#'
+  if numeric {
+    i = i + 1
+    if i < chars.length() && (chars[i] == 'x' || chars[i] == 'X') {
+      i = i + 1
+    }
+  }
+  let first = i
+  while i < chars.length() &&
+        (chars[i].is_ascii_alphabetic() || (chars[i] >= '0' && chars[i] <= '9')) {
+    i = i + 1
+  }
+  if i > first && i < chars.length() && chars[i] == ';' {
+    Some(i)
+  } else {
+    None
+  }
+}
+
+///|
+/// The pieces of a heading's GitHub fragment. Text, code, emphasis and link
+/// text read the same on GitHub; images, embeds, wikilinks, HTML, math,
+/// footnote references, shortcodes and line breaks do not, so each is Unknown.
+fn github_heading_pieces(
+  inlines : Array[Inline],
+  pieces : Array[FragmentPiece],
+) -> Unit {
+  for inline in inlines {
+    match inline {
+      Text(text) => github_text_pieces(text, pieces, references=true)
+      InlineCode(code) => github_text_pieces(code, pieces, references=false)
+      Bold(inner) | Italic(inner) | BoldItalic(inner) | Strikethrough(inner) | Link(inner, _) =>
+        github_heading_pieces(inner, pieces)
+      _ => pieces.push(Unknown)
+    }
+  }
+}
+
+///|
+/// Whether GitHub could give a heading with these pieces this fragment, taking
+/// each Unknown piece as any text.
+fn github_fragment_could_be(
+  pieces : Array[FragmentPiece],
+  fragment : String,
+) -> Bool {
+  let literals : Array[String] = [""]
+  for piece in pieces {
+    match piece {
+      Known(text) => literals[literals.length() - 1] = literals[literals.length() - 1] + text
+      Unknown => literals.push("")
+    }
+  }
+  if literals.length() == 1 {
+    return literals[0] == fragment
+  }
+  let first = literals[0]
+  let last = literals[literals.length() - 1]
+  if first.length() + last.length() > fragment.length() ||
+    !fragment.has_prefix(first) ||
+    !fragment.has_suffix(last) {
+    return false
+  }
+  let mut pos = first.length()
+  let end = fragment.length() - last.length()
+  for i = 1; i < literals.length() - 1; i = i + 1 {
+    match fragment[pos:end].find(literals[i]) {
+      Some(at) => pos = pos + at + literals[i].length()
+      None => return false
+    }
+  }
+  true
+}
+
+///|
+/// GitHub-style alias IDs for this document's headings, by canonical anchor.
+/// A heading gets one only when its GitHub fragment is known exactly, differs
+/// from its anchor, could be no other heading's GitHub fragment, and is not
+/// already an ID or name on the page: a heading anchor, a footnote ID, `top`,
+/// anything `reserved` (such as the page template's IDs), or a value quoted or
+/// assigned anywhere in the source, which covers authored HTML. Canonical
+/// anchors never change.
+fn heading_aliases(
+  blocks : Array[Block],
+  footnotes : Array[FootnoteDef],
+  source : String,
+  reserved : Map[String, Bool],
+) -> Map[String, String] {
+  let counts : Map[String, Int] = Map([])
+  let taken : Map[String, Bool] = Map([("top", true)])
+  // Exactly known fragments are counted; the rest are matched as patterns.
+  let exact : Map[String, Int] = Map([])
+  let uncertain : Array[Array[FragmentPiece]] = []
+  let candidates : Array[(String, String)] = []
+  each_heading(blocks, fn(_, inlines) {
+    let anchor = next_heading_anchor(plain_text_inlines(inlines), counts)
+    taken.set(anchor, true)
+    let pieces : Array[FragmentPiece] = []
+    github_heading_pieces(inlines, pieces)
+    if pieces.iter().any(piece => piece is Unknown) {
+      uncertain.push(pieces)
+    } else {
+      let fragment = pieces
+        .iter()
+        .map(piece => match piece {
+          Known(text) => text
+          Unknown => ""
+        })
+        .collect()
+        .join("")
+      exact.set(fragment, exact.get(fragment).unwrap_or(0) + 1)
+      candidates.push((anchor, fragment))
+    }
+  })
+  for footnote in footnotes {
+    taken.set("fn-" + footnote.label, true)
+    taken.set("fnref-" + footnote.label, true)
+  }
+  let lowered = source.to_lower()
+  let aliases : Map[String, String] = Map([])
+  for candidate in candidates {
+    let (anchor, fragment) = candidate
+    if fragment == "" ||
+      fragment == anchor ||
+      exact.get(fragment) != Some(1) ||
+      uncertain.iter().any(pieces => github_fragment_could_be(pieces, fragment)) ||
+      taken.contains(fragment) ||
+      reserved.contains(fragment) ||
+      lowered.contains("\"" + fragment + "\"") ||
+      lowered.contains("'" + fragment + "'") ||
+      lowered.contains("=" + fragment) {
+      continue
+    }
+    aliases.set(anchor, fragment)
+  }
+  aliases
+}
+
+///|
+/// Heading anchor counters for one rendering, with the aliases chosen for the
+/// whole document before rendering starts.
+priv struct HeadingIds {
+  counts : Map[String, Int]
+  aliases : Map[String, String]
 }
 
 ///|
@@ -1915,7 +2129,7 @@ fn shortcode_is_block(call : @shortcode.ShortcodeCall) -> Bool {
 fn render_blocks_with_issues(
   blocks : Array[Block],
   wl : Map[String, String],
-  heading_counts : Map[String, Int],
+  heading_counts : HeadingIds,
   fn_map : Map[String, Int],
   on_leading_h1 : ((Int) -> Unit)?,
   on_block : ((Block, String) -> Unit)?,
@@ -2225,7 +2439,7 @@ fn render_inline_with_issues(
 ///|
 /// Render a single block element to an HTML string.
 pub fn render_block(block : Block, wl : Map[String, String]) -> String {
-  let counts : Map[String, Int] = Map([])
+  let counts : HeadingIds = { counts: Map([]), aliases: Map([]) }
   let fn_map : Map[String, Int] = Map([])
   render_block_with_issues(block, wl, counts, fn_map).html
 }
@@ -2234,7 +2448,7 @@ pub fn render_block(block : Block, wl : Map[String, String]) -> String {
 fn render_block_with_issues(
   block : Block,
   wl : Map[String, String],
-  heading_counts : Map[String, Int],
+  heading_counts : HeadingIds,
   fn_map : Map[String, Int],
 ) -> RenderResult {
   match block {
@@ -2243,14 +2457,21 @@ fn render_block_with_issues(
       let tag = "h" + level.to_string()
       let anchor = next_heading_anchor(
         plain_text_inlines(inlines),
-        heading_counts,
+        heading_counts.counts,
       )
+      // An empty element carries the alias, so `#vuejs` reaches this heading
+      // while its own ID, TOC entry and permalink stay canonical.
+      let alias_html = match heading_counts.aliases.get(anchor) {
+        Some(id) => "<span id=\"" + @strutil.escape_html_body(id) + "\"></span>"
+        None => ""
+      }
       {
         html: "<" +
         tag +
         " id=\"" +
         @strutil.escape_html_body(anchor) +
         "\">" +
+        alias_html +
         rendered.html +
         "</" +
         tag +
@@ -2760,11 +2981,18 @@ pub fn render_with_diagnostics(
 /// Render once and report the exclusive end of the first block when it is H1.
 /// The optional offset uses String's UTF-16 code units and indexes result.html.
 /// IDs, diagnostics, TOC entries, and footnotes include the entire document.
+///
+/// A heading whose GitHub-style fragment differs from its ID, such as `vuejs`
+/// for `## Vue.js` (ID `vue-js`), also carries that fragment as an alias when it
+/// is unambiguous and unused. `alias_reserved_ids` lists IDs the page outside this
+/// body already uses, such as its template's; `None` turns aliases off, for a page
+/// whose IDs are not all known.
 pub fn render_with_leading_h1_boundary(
   body : String,
   wikilinks : Map[String, String],
+  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
 ) -> (RenderResult, Int?) {
-  render_document(body, wikilinks, None)
+  render_document(body, wikilinks, None, alias_reserved_ids~)
 }
 
 ///|
@@ -2786,12 +3014,14 @@ pub(all) struct TextSection {
 /// top-level rendered blocks. An ordinary link the map rewrites is recorded by
 /// its `markdown_link_key`. Nested references share their enclosing block;
 /// appended footnotes are not included. Offsets alone do not prove publication.
+/// `alias_reserved_ids` is as for `render_with_leading_h1_boundary`.
 pub fn render_with_text_sections(
   body : String,
   wikilinks : Map[String, String],
   section_offsets? : Array[Int?] = [],
   section_ranges? : Array[(Int, Int)] = [],
   wikilink_blocks? : Array[(String, Int, Int)] = [],
+  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
 ) -> (RenderResult, Int?, Array[TextSection]) {
   let sections : Array[TextSection] = []
   let (rendered, boundary) = render_document(
@@ -2801,6 +3031,7 @@ pub fn render_with_text_sections(
     section_offsets~,
     section_ranges~,
     wikilink_blocks~,
+    alias_reserved_ids~,
   )
   (rendered, boundary, sections)
 }
@@ -2813,11 +3044,18 @@ fn render_document(
   section_offsets? : Array[Int?] = [],
   section_ranges? : Array[(Int, Int)] = [],
   wikilink_blocks? : Array[(String, Int, Int)] = [],
+  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
 ) -> (RenderResult, Int?) {
   let preprocessed = preprocess_callout_next_line(body)
   let ls = lines_of(preprocessed)
   let (blocks, footnotes) = parse_blocks_with_footnotes(ls)
-  let heading_counts : Map[String, Int] = Map([])
+  let heading_counts : HeadingIds = {
+    counts: Map([]),
+    aliases: match alias_reserved_ids {
+      Some(reserved) => heading_aliases(blocks, footnotes, body, reserved)
+      None => Map([])
+    },
+  }
 
   // Build footnote label -> ordinal map
   let fn_map : Map[String, Int] = Map([])

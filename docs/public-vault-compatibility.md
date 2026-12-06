@@ -178,7 +178,7 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 | Cause | References | Diagnosed by |
 | --- | ---: | --- |
 | Links to Markdown source paths, such as `[note](note.md)` | 110 | `check --local-links` (since fixed: published as page URLs) |
-| GitHub-style heading fragments, such as `#vuejs` for `Vue.js` (Lattice: `vue-js`) | 5 | `check --local-links` |
+| GitHub-style heading fragments, such as `#vuejs` for `Vue.js` (Lattice: `vue-js`) | 5 | `check --local-links` (since resolved by heading aliases) |
 | A fragment naming a heading that was since renamed | 1 | `check --local-links` |
 | A URL with an ambiguous colon in its first segment | 1 | `check --local-links` |
 | Relative Markdown images present in the vault but outside `static_dir` | 2 | nothing in default mode |
@@ -206,6 +206,14 @@ reports it at `R/Data Validation Packages in R.md:12` and suggests
 `https://github.com/rich-iannone/pointblank`, so the audit lists 9 links and
 `check` 28 diagnostics in all, with the 19 broken wikilinks. Inventory and build
 output are unchanged.
+
+Headings now also carry [GitHub-style aliases](local-links.md#github-style-heading-fragments),
+so the five GitHub-style fragments in `R/R Shiny Packages.md` resolve and the
+audit reports five fewer links; the renamed `#r-core-manuals` heading is still
+reported. The same build adds 25 aliases on 16 pages. Pages and the rendered
+HTML in the feeds differ only by those empty elements, inventory lists the 25
+new fragments, and the search index, content index and `graph.json` are
+unchanged.
 
 Those Markdown links also count in backlinks and `graph.json`, like the
 equivalent wikilinks. Most come from generated folder `index.md` notes that list

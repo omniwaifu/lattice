@@ -76,7 +76,7 @@ and `[Tips](Linux%20Tips.md)` names `Guides/Linux Tips.md`.
   must name, with the exact filename spelling, a source that this build publishes.
 - The fragment is kept as written, so the audit checks it against the target
   page's heading IDs, which Lattice derives from heading text (`## Linux setup`
-  is `#linux-setup`).
+  is `#linux-setup`), and their [GitHub-style aliases](#github-style-heading-fragments).
 - Root-relative paths, URLs with a scheme or a query, and paths to missing,
   draft or excluded sources are left as written. The audit reports them as
   destinations outside the publication plan. Under `--audience public`, a link
@@ -94,3 +94,48 @@ because Markdown sources are not published files.
 
 This is publication validation, not an atomic filesystem replacement guarantee.
 The [build safety limits](build-safety.md) still apply to I/O failures.
+
+## GitHub-style heading fragments
+
+Notes written for GitHub often link a heading by GitHub's fragment, which keeps
+punctuation runs as separate hyphens and drops the punctuation itself:
+`#vuejs` for `### Vue.js` and `#feedback--alert--notification` for
+`### Feedback / Alert / Notification`. Lattice's IDs for those headings are
+`vue-js` and `feedback-alert-notification`, and they do not change. A heading
+whose GitHub fragment differs also carries that fragment as an alias, an empty
+element at the start of the heading:
+
+```html
+<h3 id="vue-js"><span id="vuejs"></span>Vue.js</h3>
+```
+
+Browsers, the bundled reader and the local link audit treat `#vuejs` like any
+other ID on the page. The table of contents, section permalinks, wikilink
+headings (`[[Note#Vue.js]]`), the content index's heading catalog and search
+passages keep using the canonical ID; inventory lists both as fragments.
+
+An alias is added only when it names one heading and nothing else on the page:
+
+- no other heading has the same GitHub fragment, so `## Vue.js` twice gets none
+  (GitHub's numbered `-1` suffixes are not reproduced);
+- it is not a heading ID, a footnote ID, `top`, or an `id` or `name` that the
+  page template or its layouts write;
+- it does not appear quoted or after `=` anywhere in the note, which covers
+  authored HTML IDs;
+- Lattice knows the heading's whole GitHub fragment. Text, code, emphasis and
+  link text read the same there, and a bare `&` is dropped like other
+  punctuation (`## Tips & Tricks` is `#tips--tricks`). Non-ASCII characters,
+  which GitHub keeps or drops case by case, character references such as
+  `&amp;`, images, wikilinks, HTML, math and footnote references are unknown, so
+  such a heading gets no alias;
+- no heading with an unknown part could have the same GitHub fragment: with
+  `## Vue.js` and `## Vue.js—`, the second may be `#vuejs` on GitHub, so
+  neither gets one, while `## Café` does not stop `## Vue.js` from getting
+  `#vuejs`.
+
+A page template that builds an `id` or `name` from a slot, such as
+`id="note-{{title}}"`, has IDs Lattice cannot know, so pages using it get no
+aliases; the audit then reports their GitHub-style links. IDs inside raw HTML
+that a slot value inserts are not checked. Pages without such headings render
+exactly as before.
+
