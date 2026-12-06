@@ -197,7 +197,7 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       Some(
         "check that the target file exists and its slug matches the link target",
       )
-    @lint.BrokenLocalLink => Some("link a published URL or the path of a published Markdown source, with an existing heading fragment")
+    @lint.BrokenLocalLink => Some("link a published URL or the path of a published Markdown source, with an existing heading fragment; write web links as https://host/path")
     @lint.DanglingTagReference =>
       Some("ensure the referenced tag has a corresponding tag page template")
     @lint.TemplateSlotError =>

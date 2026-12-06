@@ -85,6 +85,23 @@ fn local_link_destination(
         c == '-' ||
         c == '.'
       }) {
+      let lower = scheme.to_lower()
+      if lower == "http" || lower == "https" {
+        let rest = target[scheme.length() + 1:].to_owned()
+        if !rest.has_prefix("//") {
+          // Obsidian opens `https:/host/x`, but a browser treats it as a path on a
+          // site served over the same scheme. Report it; never rewrite or fetch it.
+          return Err(
+            "'" +
+            scheme.to_owned() +
+            ":' needs '//' before the host, or browsers can resolve it on this site; did you mean '" +
+            scheme.to_owned() +
+            "://" +
+            rest.trim_start(chars="/\\").to_owned() +
+            "'?",
+          )
+        }
+      }
       return Ok(None)
     }
     return Err(
@@ -264,12 +281,7 @@ fn check_output_local_links(
         if error is Some(error) {
           // Do not invent a source location when the same spelling occurs in code,
           // metadata or several links. The file and exact destination remain actionable.
-          let (line, column) = if target != "" &&
-            source.content.split(target).count() == 2 {
-            line_col_of_first(source.content, target)
-          } else {
-            (None, None)
-          }
+          let (line, column) = local_link_location(source.content, target)
           violations.push({
             path: source.path,
             line,
@@ -281,4 +293,27 @@ fn check_output_local_links(
       }
     }
   }
+}
+
+///|
+/// The position of a link destination when its spelling has one source location.
+/// A link whose text repeats its destination, `[https:/x](https:/x)`, is located
+/// by the `](` that opens the destination.
+fn local_link_location(content : String, target : String) -> (Int?, Int?) {
+  if target == "" {
+    return (None, None)
+  }
+  if content.split(target).count() == 2 {
+    return line_col_of_first(content, target)
+  }
+  for opener in ["](", "](<"] {
+    let needle = opener + target
+    if content.split(needle).count() == 2 {
+      return match line_col_of_first(content, needle) {
+        (Some(line), Some(column)) => (Some(line), Some(column + opener.length()))
+        located => located
+      }
+    }
+  }
+  (None, None)
 }

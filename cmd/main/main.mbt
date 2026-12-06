@@ -1202,7 +1202,7 @@ pub fn list_error_codes() -> String {
   buf.write_string(
     "  E013  ConfigError                 — site configuration is invalid\n",
   )
-  buf.write_string("  E014  BrokenLocalLink             — opt-in local URL audit failed\n")
+  buf.write_string("  E014  BrokenLocalLink             — local URL audit failed\n")
   buf.write_string("  E015  PublicationVisibilityError  — private or invalid publication visibility\n")
   buf.write_string("\n")
   buf.write_string(
@@ -1425,6 +1425,8 @@ pub fn explain_error_code(code : String) -> String? {
       "  Resolve links from the published page URL, or link the Markdown source path.\n" +
       "  `check` runs this read-only audit unless given --no-local-links; use\n" +
       "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
+      "  An http: or https: URL without '//' (https:/host/path) is reported too:\n" +
+      "  browsers can resolve it as a path on the site itself. Write https://host/path.\n" +
       "  External URLs are not crawled.\n",
     )
     "e015" | "publicationvisibilityerror" | "publicationvisibility" => Some(

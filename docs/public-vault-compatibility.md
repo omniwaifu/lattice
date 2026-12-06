@@ -183,7 +183,7 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 | A URL with an ambiguous colon in its first segment | 1 | `check --local-links` |
 | Relative Markdown images present in the vault but outside `static_dir` | 2 | nothing in default mode |
 | Relative Markdown images whose files are missing from the vault | 5 | nothing in default mode |
-| A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | nothing (explicit schemes are outside the audit) |
+| A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | `check` (since this report) |
 
 Image destinations are audited only with an explicit `--audience`. Whether
 the default audit should include them is an open decision. Since this report,
@@ -199,10 +199,13 @@ of 112, each an authoring mistake, plus the 7 image references above:
 `[R-Universe]([https://github.com/r-universe)` has a stray `[` in its
 destination, `[pointblank](https:/github.com/rich-iannone/pointblank)` lacks a
 slash, and the `010-PROGRAMMING.md` link names a note outside the vault. `check`
-reports the first and last. The second opens GitHub from Obsidian, whose pages
+reported the first and last. The second opens GitHub from Obsidian, whose pages
 are not served over `https:`, but on the published site it resolves to
-`/github.com/rich-iannone/pointblank` on the site's own origin, and `check`
-does not audit explicit schemes.
+`/github.com/rich-iannone/pointblank` on the site's own origin. `check` now
+reports it at `R/Data Validation Packages in R.md:12` and suggests
+`https://github.com/rich-iannone/pointblank`, so the audit lists 9 links and
+`check` 28 diagnostics in all, with the 19 broken wikilinks. Inventory and build
+output are unchanged.
 
 Those Markdown links also count in backlinks and `graph.json`, like the
 equivalent wikilinks. Most come from generated folder `index.md` notes that list

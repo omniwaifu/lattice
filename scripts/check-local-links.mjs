@@ -40,6 +40,7 @@ const invalid = [
  ['../target%2findex.html', 'encoded separators'],
  ['../target%09/', 'control characters'],
  ['/wiki/notes//target/', 'repeated path separators'],
+ ['https:/invalid.example/missing', "'https:' needs '//' before the host"],
 ];
 for (const [url, message] of invalid) {
  put('source', `[Broken](${url})`);
@@ -56,6 +57,13 @@ for (const [url, message] of invalid) {
 const both = run('check', ['--local-links', '--no-local-links']);
 assert.equal(both.status, 1); assert.match(both.stdout + both.stderr, /cannot be combined/);
 ok('build'); // Existing permissive publication remains available.
+// A web URL missing '//' is located even when its text repeats it, and an
+// ordinary build still publishes it exactly as written.
+put('source', '[https:/invalid.example/x](https:/invalid.example/x)');
+const slashes = run('check', ['--format', 'json']); assert.equal(slashes.status, 1, slashes.stdout + slashes.stderr);
+const slash = JSON.parse(slashes.stdout.slice(slashes.stdout.indexOf('{'))).violations.filter(v => v.kind === 'broken_local_link');
+assert.deepEqual(slash.map(v => [v.line, v.column, v.message]), [[4, 28, "local link 'https:/invalid.example/x': 'https:' needs '//' before the host, or browsers can resolve it on this site; did you mean 'https://invalid.example/x'?"]]);
+ok('build'); assert.match(readFileSync(join(root, 'dist/notes/source/index.html'), 'utf8'), /href="https:\/invalid\.example\/x"/);
 put('source', 'Text[^note].\n\n[^note]: [Missing](../footnote-missing/)');
 assert.equal(run('check', ['--local-links']).status, 1);
 put('source', '[Draft](../draft/#secret)'); ok('check', ['--local-links', '--drafts']);

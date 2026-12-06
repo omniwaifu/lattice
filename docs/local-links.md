@@ -49,9 +49,18 @@ follow redirects, validate external availability, infer source renames, or check
 extra aliases of a page's canonical route. Custom HTML `<base>` elements are
 reported as unsupported when a page has local links.
 
+One scheme spelling is reported: an `http:` or `https:` URL without `//` after
+the colon, such as `https:/github.com/owner/repo`. Obsidian opens it, but a
+browser treats it as a path on a site served over the same scheme, so the
+published link goes nowhere. The diagnostic suggests `https://github.com/owner/repo`;
+the link is published as written and never fetched. Other schemes, such as
+`mailto:` or `file:/`, are not audited.
+
 Diagnostics use `E014` / JSON kind `broken_local_link`, with the source file and
 exact destination. A line/column is supplied when that spelling has one source
-location; repeated spellings conservatively omit the position. Repeated links
+location, or when link text repeats its destination (`[https:/x](https:/x)`) and
+the destination itself has one; other repeated spellings conservatively omit the
+position. Repeated links
 to the same destination within a note produce one diagnostic. Run
 `lattice explain E014` for a reminder of the URL contract.
 
