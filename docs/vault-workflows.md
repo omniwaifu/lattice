@@ -211,93 +211,6 @@ tags: [research, para]
 ---
 ```
 
-## Using vault helpers
-
-The `@vault` module provides functions for working with vault-specific metadata:
-
-### Extract vault metadata
-
-Parse vault fields from frontmatter:
-
-```moonbit
-match @frontmatter.parse(source) {
-  Ok(fm) => {
-    match @vault.extract_vault_metadata(fm) {
-      Some(meta) => {
-        // meta.note_type, meta.status, meta.purpose,
-        // meta.goal, meta.source, meta.created
-        ()
-      }
-      None => ()
-    }
-  }
-  Err(_) => ()
-}
-```
-
-### Categorize notes
-
-Normalize type field to canonical categories:
-
-```moonbit
-let category = @vault.categorize_note(meta)
-// Returns: "project", "area", "resource", "archive", "inbox", "template", or "uncategorized"
-```
-
-### Check project status
-
-Filter notes by project lifecycle:
-
-```moonbit
-if @vault.is_active_project(meta) {
-  // Note is active (active, in-progress, doing, ongoinging)
-}
-
-if @vault.is_archived(meta) {
-  // Note is completed (archived, completed, done, finished)
-}
-```
-
-### Exclusion helper (not a publication boundary)
-
-`should_exclude_from_index` is a library helper. The current builder does not call it; setting a vault type does not prevent publication. The snippets below demonstrate the helper, not an enforced CLI exclusion policy.
-
-Filter notes that should not appear in public indexes:
-
-```moonbit
-if @vault.should_exclude_from_index(meta) {
-  // Note is private, inbox, or WIP - skip from public indexes
-}
-```
-
-### Render metadata badges
-
-Display vault metadata as HTML badges:
-
-```moonbit
-let badge = @vault.render_metadata_badge(meta)
-// Output: <span class="vault-badge vault-type-project">Project</span>
-//          <span class="vault-badge vault-status-active">Active</span>
-```
-
-### Generate CSS classes
-
-Create safe CSS class names from categories:
-
-```moonbit
-let class = @vault.category_class("My Custom Type")
-// Output: "my-custom-type"
-```
-
-### Create display labels
-
-Generate user-friendly labels for navigation:
-
-```moonbit
-let label = @vault.category_label("project")
-// Output: "Projects"
-```
-
 ## Collection configuration
 
 Vault collections use extended schemas with vault fields:
@@ -320,28 +233,24 @@ schema = title:Optional[String], type:Optional[String], status:Optional[String],
 dir = ~/notes/research/inbox
 ```
 
-## Integration with templates
+## Accessing vault fields in templates
 
-Use vault helpers in templates by importing `@vault` and calling functions:
+Declared frontmatter fields can be rendered directly with `{{page.<field>}}` and
+`{{?page.<field>}}...{{/?page.<field>}}` slots:
 
 ```html
-<!-- Render metadata badge -->
-{{vault_badge}}
-
-<!-- Render category-specific content -->
-{{#if is_project}}
-  <section class="project-details">
-    <p>Purpose: {{vault.purpose}}</p>
-    <p>Goal: {{vault.goal}}</p>
-  </section>
-{{/if}}
-
-{{#if is_area}}
-  <section class="area-details">
-    <p>Area notes are organized here.</p>
-  </section>
-{{/if}}
+{{?page.purpose}}
+<section class="project-details">
+  <p>Purpose: {{page.purpose}}</p>
+  {{?page.goal}}<p>Goal: {{page.goal}}</p>{{/?page.goal}}
+</section>
+{{/?page.purpose}}
 ```
+
+For publication selection, use the explicit `visibility: public | private`
+field and `--audience public` / `--audience private` rather than `type: private`
+or organizational metadata. (The previously unused `kurisu/lattice/src/vault`
+helper package has been removed.)
 
 ## PARA method support
 

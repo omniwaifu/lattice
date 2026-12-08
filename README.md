@@ -262,7 +262,6 @@ dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
 | `assets` | Static file validation/copy |
 | `serve` | Dev server with live reload (Node and native backends) |
 | `watch` | File-system polling watcher |
-| `vault` | Obsidian vault import support |
 | `strutil` | Shared string/char utilities (eliminates 15+ duplicate implementations) |
 
 ## Project Stats

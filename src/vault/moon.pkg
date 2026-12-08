@@ -1,5 +1,0 @@
-import {
-  "moonbitlang/core/debug" @debug,
-  "kurisu/lattice/src/strutil" @strutil,
-  "kurisu/lattice/src/frontmatter" @frontmatter,
-}
