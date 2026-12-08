@@ -5,13 +5,14 @@ fn private_visibility_violations(
   config : BuildConfig,
   collections : Array[CollectionSources],
   output : OutputPlan,
+  parsed? : ParsedSources? = None,
 ) -> Array[@lint.LintViolation] {
   let violations : Array[@lint.LintViolation] = []
   for collection in collections {
     for source in collection.sources {
       if publication_visibility_violation(source.path, source.content,
         allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
-        private_export=true) is Some(violation) { violations.push(violation) }
+        private_export=true, parsed~) is Some(violation) { violations.push(violation) }
     }
   }
   let path = config.content_dir + "/404.md"
@@ -20,7 +21,7 @@ fn private_visibility_violations(
       let content = @fs.read_file_to_string(path)
       if publication_visibility_violation(path, content,
         allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
-        private_export=true) is Some(violation) {
+        private_export=true, parsed~) is Some(violation) {
         violations.push(violation)
       } else {
         output.private_404.push({ path, filename: "404.md", slug: "404", content,

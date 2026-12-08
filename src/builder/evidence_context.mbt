@@ -7,6 +7,7 @@ fn published_supersession_context(
   page_index : Map[String, String],
   overwritten : Map[String, Bool],
   allow_missing_frontmatter~ : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> Map[String, Array[(String, String)]] {
   let result : Map[String, Array[(String, String)]] = Map([])
   for collection in collections {
@@ -21,7 +22,9 @@ fn published_supersession_context(
         !overwritten.contains(source_url) else {
         continue
       }
-      guard @frontmatter.parse_with_policy(
+      guard parse_frontmatter_cached(
+          parsed,
+          source.path,
           source.content,
           allow_missing_frontmatter~,
         )
@@ -76,6 +79,7 @@ fn published_evidence_times(
   documents : Map[String, ProcessedDocument],
   overwritten : Map[String, Bool],
   allow_missing_frontmatter~ : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> Map[String, Map[String, String]] {
   let result : Map[String, Map[String, String]] = Map([])
   for collection in collections {
@@ -85,7 +89,9 @@ fn published_evidence_times(
         !overwritten.contains(url) else {
         continue
       }
-      guard @frontmatter.parse_with_policy(
+      guard parse_frontmatter_cached(
+          parsed,
+          source.path,
           source.content,
           allow_missing_frontmatter~,
         )

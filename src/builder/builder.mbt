@@ -473,10 +473,20 @@ fn build_wikilink_map(
 }
 
 ///|
-fn extract_link_targets(source : String, slug : String, allow_missing_frontmatter? : Bool = false) -> Array[String] {
+fn extract_link_targets(
+  source : String,
+  slug : String,
+  allow_missing_frontmatter? : Bool = false,
+  path? : String? = None,
+  parsed? : ParsedSources? = None,
+) -> Array[String] {
   let unique : Map[String, Bool] = Map([])
   let targets : Array[String] = []
-  let body = match @frontmatter.parse_with_policy(source, allow_missing_frontmatter~) {
+  let parsed_fm = match (parsed, path) {
+    (Some(cache), Some(source_path)) => cache.parse_text(source_path, source)
+    _ => @frontmatter.parse_with_policy(source, allow_missing_frontmatter~)
+  }
+  let body = match parsed_fm {
     Ok(fm) => fm.body
     Err(_) => source
   }
@@ -494,9 +504,14 @@ fn extract_link_targets(source : String, slug : String, allow_missing_frontmatte
 }
 
 ///|
-fn source_is_visible(source : SourceFile, include_drafts : Bool, allow_missing_frontmatter? : Bool = false) -> Bool {
+fn source_is_visible(
+  source : SourceFile,
+  include_drafts : Bool,
+  allow_missing_frontmatter? : Bool = false,
+  parsed? : ParsedSources? = None,
+) -> Bool {
   include_drafts ||
-  (match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter~) {
+  (match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter~) {
     Ok(fm) => !is_draft(fm)
     // Keep malformed sources in validation; parsing errors must still fail builds.
     Err(_) => true
@@ -516,6 +531,7 @@ fn build_backlink_index(
   title_fallback? : @config.TitleFallback? = None,
   markdown_sources? : Map[String, String] = Map([]),
   title_paths? : Map[String, String] = Map([]),
+  parsed? : ParsedSources? = None,
 ) -> Map[String, Array[BacklinkRef]] {
   let index : Map[String, Array[BacklinkRef]] = Map([])
   let canonical_by_url : Map[String, String] = Map([])
@@ -533,7 +549,7 @@ fn build_backlink_index(
       let source_url = if page_index.contains(src.slug) {
         authored_source_url(coll.definition.name, src.slug)
       } else { "" }
-      let (source_title, body) = match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
+      let (source_title, body) = match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
         Ok(fm) =>
           (extract_title(fm, fallback=title_fallback_for(title_fallback, src)), fm.body)
         Err(_) => (src.slug, src.content)
@@ -1397,8 +1413,17 @@ pub fn render_redirect_page(canonical_url : String) -> String {
 ///|
 /// Extract redirect_from paths from raw content string.
 /// Returns array of redirect path strings if present, empty otherwise.
-fn extract_redirect_paths(raw_content : String, allow_missing_frontmatter? : Bool = false) -> Array[String] {
-  match @frontmatter.parse_with_policy(raw_content, allow_missing_frontmatter~) {
+fn extract_redirect_paths(
+  raw_content : String,
+  allow_missing_frontmatter? : Bool = false,
+  path? : String? = None,
+  parsed? : ParsedSources? = None,
+) -> Array[String] {
+  let parsed_fm = match (parsed, path) {
+    (Some(cache), Some(source_path)) => cache.parse_text(source_path, raw_content)
+    _ => @frontmatter.parse_with_policy(raw_content, allow_missing_frontmatter~)
+  }
+  match parsed_fm {
     Ok(fm) =>
       match fm.fields.get("redirect_from") {
         Some(@frontmatter.FArray(urls)) => {
@@ -1432,8 +1457,15 @@ fn emit_redirects_for_page(
   diagnostics : Array[@diagnostic.Diagnostic],
   output : OutputPlan,
   allow_missing_frontmatter? : Bool = false,
+  source_path? : String? = None,
+  parsed? : ParsedSources? = None,
 ) -> Int {
-  let paths = extract_redirect_paths(raw_content, allow_missing_frontmatter~)
+  let paths = extract_redirect_paths(
+    raw_content,
+    allow_missing_frontmatter~,
+    path=source_path,
+    parsed~,
+  )
   if paths.length() == 0 {
     return 0
   }
@@ -2390,6 +2422,7 @@ fn collect_root_sources(
   collected_paths? : Map[String, Bool]? = None,
   allow_missing_frontmatter? : Bool = false,
   excluded_paths? : Array[String] = [],
+  parsed? : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
   let entries = @fs.read_dir(content_dir)
   let sources : Array[SourceFile] = []
@@ -2424,7 +2457,13 @@ fn collect_root_sources(
             content,
             fingerprint: @cache.fingerprint_for_source(path, content),
             stamp: @watch.file_stamp(path),
-            link_targets: extract_link_targets(content, file_slug, allow_missing_frontmatter~),
+            link_targets: extract_link_targets(
+              content,
+              file_slug,
+              allow_missing_frontmatter~,
+              path=Some(path),
+              parsed~,
+            ),
           })
         }
         Some(_) => () // slug already claimed, skip
@@ -2828,6 +2867,7 @@ fn collect_tag_catalog(
   include_drafts? : Bool = true,
   aliases_enabled? : Bool = false,
   allow_missing_frontmatter? : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> TagCatalog {
   let ordered_slugs : Array[String] = []
   let name_by_slug : Map[String, String] = Map([])
@@ -2837,7 +2877,7 @@ fn collect_tag_catalog(
     let mut j = 0
     while j < coll.sources.length() {
       let src = coll.sources[j]
-      match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
+      match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
         Ok(fm) => {
           let schema_errors = @schema.validate(fm, note_alias_schema(coll.definition.schema, aliases_enabled))
           if schema_errors.length() == 0 && (include_drafts || !is_draft(fm)) {
@@ -3088,6 +3128,7 @@ fn render_404_page(
   selected_404? : Array[SourceFile]? = None,
   private_export? : Bool = false,
   markdown_sources? : Map[String, String] = Map([]),
+  parsed? : ParsedSources? = None,
 ) -> Result[String, String] {
   let page_path = config.content_dir + "/404.md"
   // Template priority: 404.html → page.html → default. Its IDs are known before
@@ -3109,10 +3150,10 @@ fn render_404_page(
       }
     }
     // Guard the exact rendered snapshot, or the compatibility-mode reread.
-    if publication_visibility_violation(page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), private_export~) is Some(violation) {
+    if publication_visibility_violation(page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), private_export~, parsed~) is Some(violation) {
       return Err(violation.message)
     }
-    match @frontmatter.parse_with_policy(source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    match parse_frontmatter_cached(parsed, page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
       Err(e) => return Err("404.md frontmatter: " + e)
       Ok(fm) => {
         let resolved = if selected_404 is Some(_) {
@@ -3669,10 +3710,11 @@ fn process_document(
   backlink_count? : Int = 0,
   fallback_title? : String? = None,
   markdown_sources? : Map[String, String] = Map([]),
+  parsed? : ParsedSources? = None,
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
-  let fm = match @frontmatter.parse_with_policy(source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
+  let fm = match parse_frontmatter_cached(parsed, source_path, source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
     Err(e) => {
       let (line, message) = frontmatter_document_error(e)
       diagnostics.push(
@@ -4270,6 +4312,7 @@ fn build_sorted_collection_pages(
   sort_order : @collections.SortOrder,
   allow_missing_frontmatter? : Bool = false,
   title_fallback? : @config.TitleFallback? = None,
+  parsed? : ParsedSources? = None,
 ) -> SortedCollectionPages {
   // Parse each source to get title, date, and weight for sorting
   let pages : Array[(String, String, String?, Int?)] = [] // (slug, title, date, weight)
@@ -4278,7 +4321,7 @@ fn build_sorted_collection_pages(
   let mut i = 0
   while i < sources.length() {
     let src = sources[i]
-    let (title, date_opt, weight_opt) = match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
+    let (title, date_opt, weight_opt) = match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
       Ok(fm) =>
         (
           extract_title(fm, fallback=title_fallback_for(title_fallback, src)),
@@ -4865,6 +4908,24 @@ pub fn collect_sources(
   exclude? : Array[String] = [],
   excluded? : Array[String] = [],
 ) -> Array[SourceFile] raise @fs.IOError {
+  collect_sources_with_cache(
+    content_dir,
+    allow_missing_frontmatter~,
+    recursive~,
+    exclude~,
+    excluded~,
+  )
+}
+
+///|
+fn collect_sources_with_cache(
+  content_dir : String,
+  allow_missing_frontmatter? : Bool = false,
+  recursive? : Bool = false,
+  exclude? : Array[String] = [],
+  excluded? : Array[String] = [],
+  parsed? : ParsedSources? = None,
+) -> Array[SourceFile] raise @fs.IOError {
   let sources : Array[SourceFile] = []
   // Excluded Markdown is listed by name, never read, so inventory can account
   // for it.
@@ -4904,7 +4965,13 @@ pub fn collect_sources(
           path, filename, slug: file_slug, content,
           fingerprint: @cache.fingerprint_for_source(path, content),
           stamp: @watch.file_stamp(path),
-          link_targets: extract_link_targets(content, file_slug, allow_missing_frontmatter~),
+          link_targets: extract_link_targets(
+            content,
+            file_slug,
+            allow_missing_frontmatter~,
+            path=Some(path),
+            parsed~,
+          ),
         })
       }
     }
@@ -5066,6 +5133,7 @@ fn resolved_link_targets_by_source(
   all_sources : Array[CollectionSources],
   page_index : Map[String, String],
   allow_missing_frontmatter? : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> Map[String, Array[String]] {
   let canonical_by_url : Map[String, String] = Map([])
   let slug_by_source_path : Map[String, String] = Map([])
@@ -5080,7 +5148,7 @@ fn resolved_link_targets_by_source(
   for coll in all_sources {
     for src in coll.sources {
       let body = match
-        @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
+        parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
         Ok(fm) => fm.body
         Err(_) => src.content
       }
@@ -5384,7 +5452,14 @@ fn prepare_output(
   strict_wikilinks? : Bool = false,
   strict_local_links? : Bool = false,
   check_template_refs? : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> BuildResult {
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let parsed_cache = match parsed {
+    Some(cache) => cache
+    None => ParsedSources::new(allow_missing_frontmatter~)
+  }
+  let parsed = Some(parsed_cache)
   let public_mode = output.audience == Some(Public)
   let private_mode = output.audience == Some(Private)
   let explicit_audience = output.audience != None
@@ -5517,7 +5592,14 @@ fn prepare_output(
   while i < collections.length() {
     let collection_def = collections[i]
     let excluded : Array[String] = []
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude, excluded~) catch {
+    let sources = collect_sources_with_cache(
+      collection_def.content_dir,
+      recursive=collection_def.recursive,
+      allow_missing_frontmatter~,
+      exclude=collection_def.exclude,
+      excluded~,
+      parsed~,
+    ) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
           build_error(
@@ -5546,7 +5628,7 @@ fn prepare_output(
         "excluded by the collection's exclude setting",
       )
     }
-    let sources = project_public_sources(sources, collection_def.name, config, output, diagnostics)
+    let sources = project_public_sources(sources, collection_def.name, config, output, diagnostics, parsed~)
     source_count = source_count + sources.length()
     collection_sources.push({ definition: collection_def, sources, })
     i = i + 1
@@ -5601,7 +5683,11 @@ fn prepare_output(
   let standalone_sources : Array[SourceFile] = if @fs.path_exists(
       standalone_dir,
     ) {
-    collect_sources(standalone_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    collect_sources_with_cache(
+      standalone_dir,
+      allow_missing_frontmatter~,
+      parsed~,
+    ) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
           build_error(
@@ -5621,7 +5707,7 @@ fn prepare_output(
   if explicit_audience {
     for source in standalone_sources { collected_source_paths.set(public_source_path_key(source.path), true) }
   }
-  let standalone_sources = project_public_sources(standalone_sources, "_standalone", config, output, diagnostics)
+  let standalone_sources = project_public_sources(standalone_sources, "_standalone", config, output, diagnostics, parsed~)
   i = 0
   while i < standalone_sources.length() {
     let src = standalone_sources[i]
@@ -5663,8 +5749,9 @@ fn prepare_output(
     config.content_dir,
     if explicit_audience { Map([]) } else { slug_owner },
     collected_paths=if explicit_audience { Some(collected_source_paths) } else { None },
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    allow_missing_frontmatter~,
     excluded_paths=collection_excluded_paths(collections),
+    parsed~,
   ) catch {
     @fs.IOError(msg) => {
       diagnostics.push(
@@ -5679,8 +5766,8 @@ fn prepare_output(
       []
     }
   }
-  let root_sources = project_public_sources(root_sources, "_root", config, output, diagnostics)
-  snapshot_public_404(config, output, diagnostics)
+  let root_sources = project_public_sources(root_sources, "_root", config, output, diagnostics, parsed~)
+  snapshot_public_404(config, output, diagnostics, parsed~)
   i = 0
   while i < root_sources.length() {
     let src = root_sources[i]
@@ -5755,8 +5842,8 @@ fn prepare_output(
   // Explicit private export validates every declaration; compatibility mode
   // still rejects private intent before indexes, rendering or cache reuse.
   let visibility_violations = if public_mode { [] }
-    else if private_mode { private_visibility_violations(config, all_sources_for_backlinks, output) }
-    else { publication_visibility_violations(config, all_sources_for_backlinks) }
+    else if private_mode { private_visibility_violations(config, all_sources_for_backlinks, output, parsed~) }
+    else { publication_visibility_violations(config, all_sources_for_backlinks, parsed~) }
   if visibility_violations.length() > 0 || (explicit_audience && @diagnostic.count_errors(diagnostics) > 0) {
     for violation in visibility_violations {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
@@ -5772,28 +5859,29 @@ fn prepare_output(
     }
   }
   register_recursive_names(all_sources_for_backlinks, page_index)
-  register_image_assets(config, page_index, all_sources_for_backlinks, selected_404=output.selected_404())
+  register_image_assets(config, page_index, all_sources_for_backlinks, selected_404=output.selected_404(), parsed~)
   let alias_violations = if config.site.wikilink_aliases == Some(true) {
-    register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+    register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter~, parsed~)
   } else { [] }
   for violation in alias_violations {
     diagnostics.push(@diagnostic.of_lint_violation(violation))
   }
   // Validation knows every authored tag, including tags unique to hidden drafts.
-  let known_tags = collect_tag_catalog(all_sources_for_backlinks, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)).name_by_slug
+  let known_tags = collect_tag_catalog(all_sources_for_backlinks, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter~, parsed~).name_by_slug
   let tag_catalog = collect_tag_catalog(
     all_sources_for_backlinks,
     tags_field,
     include_drafts=config.include_drafts,
     aliases_enabled=config.site.wikilink_aliases == Some(true),
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    allow_missing_frontmatter~,
+    parsed~,
   )
   // Keep URL validation and ownership complete; derivations use published URLs.
   let published_page_index : Map[String, String] = Map([])
   let visible_urls : Map[String, Bool] = Map([])
   for coll in all_sources_for_backlinks {
     for src in coll.sources {
-      if source_is_visible(src, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      if source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
         visible_urls.set(authored_source_url(coll.definition.name, src.slug), true)
         match page_index.get(src.slug) {
           Some(url) => published_page_index.set(src.slug, url)
@@ -5805,20 +5893,22 @@ fn prepare_output(
   for (key, url) in page_index {
     if visible_urls.contains(url) { published_page_index.set(key, url) }
   }
-  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
-  let title_paths = title_contexts(all_sources_for_backlinks, config)
+  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config, parsed~)
+  let title_paths = title_contexts(all_sources_for_backlinks, config, parsed~)
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, published_page_index,
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    allow_missing_frontmatter~,
     title_fallback=config.site.title_fallback,
     markdown_sources~,
     title_paths~,
+    parsed~,
   )
-  let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+  let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter~, parsed~)
   let resolved_targets = resolved_link_targets_by_source(
     all_sources_for_backlinks,
     page_index,
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    allow_missing_frontmatter~,
+    parsed~,
   )
   let incremental = build_incremental_state(
     config, all_sources_for_backlinks, collections, messages,
@@ -5996,12 +6086,13 @@ fn prepare_output(
     // Build sorted pages for prev/next navigation
     let sorted_coll_pages = build_sorted_collection_pages(
       coll.sources.filter(fn(src) {
-        source_is_visible(src, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+        source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~)
       }),
       coll.definition.name,
       coll.definition.sort_order,
-      allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+      allow_missing_frontmatter~,
       title_fallback=config.site.title_fallback,
+      parsed~,
     )
 
     let mut j = 0
@@ -6046,6 +6137,7 @@ fn prepare_output(
         backlink_count=backlink_count_for(backlink_index, src.slug),
         markdown_sources~,
         fallback_title=title_fallback_for(config.site.title_fallback, src),
+        parsed~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6071,11 +6163,7 @@ fn prepare_output(
             incremental.changed_sources.contains(src.path) ||
             backlink_affected.contains(src.slug) ||
             !cache_hit
-          // Check if this is a draft post
-          // We already parsed frontmatter in process_document, so we can check the result there
-          // Instead of re-parsing, we'll check if document was validated and extract draft status
-          // from the original source's frontmatter parse result during validation
-          let is_draft_post = match @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+          let is_draft_post = match parsed_cache.parse_text(src.path, src.content) {
             Ok(fm) => is_draft(fm)
             Err(_) => false
           }
@@ -6171,7 +6259,9 @@ fn prepare_output(
                   redirect_sources,
                   diagnostics,
                   output,
-                  allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+                  allow_missing_frontmatter~,
+                  source_path=Some(src.path),
+                  parsed~,
                 )
               }
               redirect_count = redirect_count + redirects_generated
@@ -6220,7 +6310,7 @@ fn prepare_output(
                 if collect_content_navigation {
                   content_sections_by_url.set(doc.url, doc.sections)
                   content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                    searchable_note_aliases(src.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+                    searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
                   } else { [] })
                   content_fragments_by_url.set(doc.url, doc.section_fragments)
                   content_headings_by_url.set(doc.url, doc.headings)
@@ -6307,6 +6397,7 @@ fn prepare_output(
         "", // no prev/next for standalone pages
         backlink_count=backlink_count_for(backlink_index, src.slug),
         markdown_sources~,
+        parsed~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6316,7 +6407,7 @@ fn prepare_output(
       match doc_outcome.document {
         None => error_count = error_count + 1
         Some(doc) => {
-          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
             skipped_drafts = skipped_drafts + 1
             messages.push("[skip draft] standalone/" + src.slug)
             output.exclude_page(
@@ -6360,7 +6451,9 @@ fn prepare_output(
                 redirect_sources,
                 diagnostics,
                 output,
-                allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+                allow_missing_frontmatter~,
+                source_path=Some(src.path),
+                parsed~,
               )
             // Add to graph for sitemap and search
             let page : @graph.GraphPage = {
@@ -6395,7 +6488,7 @@ fn prepare_output(
             if collect_content_navigation {
               content_sections_by_url.set(doc.url, doc.sections)
               content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                searchable_note_aliases(src.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+                searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
               } else { [] })
               content_fragments_by_url.set(doc.url, doc.section_fragments)
               content_headings_by_url.set(doc.url, doc.headings)
@@ -6469,6 +6562,7 @@ fn prepare_output(
         "", // no prev/next for root pages
         backlink_count=backlink_count_for(backlink_index, src.slug),
         markdown_sources~,
+        parsed~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6478,7 +6572,7 @@ fn prepare_output(
       match doc_outcome.document {
         None => error_count = error_count + 1
         Some(doc) => {
-          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
             skipped_drafts = skipped_drafts + 1
             messages.push("[skip draft] root/" + src.slug)
             output.exclude_page(
@@ -6545,7 +6639,9 @@ fn prepare_output(
                 redirect_sources,
                 diagnostics,
                 output,
-                allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+                allow_missing_frontmatter~,
+                source_path=Some(src.path),
+                parsed~,
               )
             let page : @graph.GraphPage = {
               slug: src.slug,
@@ -6579,7 +6675,7 @@ fn prepare_output(
             if collect_content_navigation {
               content_sections_by_url.set(doc.url, doc.sections)
               content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                searchable_note_aliases(src.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+                searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
               } else { [] })
               content_fragments_by_url.set(doc.url, doc.section_fragments)
               content_headings_by_url.set(doc.url, doc.headings)
@@ -7261,6 +7357,7 @@ fn prepare_output(
           selected_404=output.selected_404(),
           private_export=private_mode,
           markdown_sources~,
+          parsed~,
         ) {
         Ok(html) => Some(html)
         Err(msg) => {
@@ -7580,8 +7677,8 @@ fn prepare_output(
             fragments=content_fragments_by_url,
             aliases=content_aliases_by_url,
             updated_dates~,
-            evidence_times=published_evidence_times(all_sources_for_backlinks, source_urls, backlink_documents, overwritten, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)),
-            supersedes=published_supersession_context(all_sources_for_backlinks, source_urls, backlink_documents, published_page_index, overwritten, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)),
+            evidence_times=published_evidence_times(all_sources_for_backlinks, source_urls, backlink_documents, overwritten, allow_missing_frontmatter~, parsed~),
+            supersedes=published_supersession_context(all_sources_for_backlinks, source_urls, backlink_documents, published_page_index, overwritten, allow_missing_frontmatter~, parsed~),
             publication_digests=publication_html.map(fn(_, html) { publication_digest(html) }),
             retentions=publication_html.map(fn(url, html) { passage_bindings(backlink_documents.get(url).unwrap(), html, final_passages.get(url).unwrap_or([])) }),
           ),
@@ -7600,21 +7697,21 @@ fn prepare_output(
     if explicit_audience { source_urls.set(config.content_dir + "/404.md", "/404.html") }
     if public_mode {
       check_public_boundary(
-        audit_sources, page_index, markdown_sources, config, output, diagnostics,
+        audit_sources, page_index, markdown_sources, config, output, diagnostics, parsed~,
       )
     }
     let image_errors : Array[@lint.LintViolation] = []
-    check_image_embeds(all_sources_for_backlinks, config, page_index, output, image_errors)
+    check_image_embeds(all_sources_for_backlinks, config, page_index, output, image_errors, parsed~)
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     if strict_local_links {
       let violations : Array[@lint.LintViolation] = []
-      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~)
+      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~, parsed~)
       for violation in violations { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     }
     if strict_wikilinks {
       let violations : Array[@lint.LintViolation] = []
       check_output_wikilinks(
-        audit_sources, page_index, source_urls, config, output, violations,
+        audit_sources, page_index, source_urls, config, output, violations, parsed~,
       )
       // Replace build's permissive unresolved-link warnings with the precise
       // strict diagnostics. Hidden drafts are not publication candidates.
@@ -8565,11 +8662,20 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   )
 
   // Pass 1: collect sources for each collection
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let parsed_cache = ParsedSources::new(allow_missing_frontmatter~)
+  let parsed = Some(parsed_cache)
   let collection_sources : Array[CollectionSources] = []
   let mut i = 0
   while i < collections.length() {
     let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude) catch {
+    let sources = collect_sources_with_cache(
+      collection_def.content_dir,
+      recursive=collection_def.recursive,
+      allow_missing_frontmatter~,
+      exclude=collection_def.exclude,
+      parsed~,
+    ) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_error(
@@ -8597,7 +8703,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     let mut word_count = 0
     let mut j = 0
     while j < coll.sources.length() {
-      let body = match @frontmatter.parse_with_policy(coll.sources[j].content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match parsed_cache.parse_text(coll.sources[j].path, coll.sources[j].content) {
         Ok(fm) => fm.body
         Err(_) => coll.sources[j].content
       }
@@ -8624,7 +8730,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let standalone_sources : Array[SourceFile] = if @fs.path_exists(
       standalone_dir,
     ) {
-    collect_sources(standalone_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
+    collect_sources_with_cache(standalone_dir, allow_missing_frontmatter~, parsed~) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_error(
@@ -8643,7 +8749,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut standalone_words = 0
   i = 0
   while i < standalone_sources.length() {
-    let body = match @frontmatter.parse_with_policy(standalone_sources[i].content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    let body = match parsed_cache.parse_text(standalone_sources[i].path, standalone_sources[i].content) {
       Ok(fm) => fm.body
       Err(_) => standalone_sources[i].content
     }
@@ -8674,8 +8780,9 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let root_sources : Array[SourceFile] = collect_root_sources(
     config.content_dir,
     slug_owner,
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+    allow_missing_frontmatter~,
     excluded_paths=collection_excluded_paths(collections),
+    parsed~,
   ) catch {
     @fs.IOError(msg) => {
       errors.push(
@@ -8692,7 +8799,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut root_words = 0
   i = 0
   while i < root_sources.length() {
-    let body = match @frontmatter.parse_with_policy(root_sources[i].content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    let body = match parsed_cache.parse_text(root_sources[i].path, root_sources[i].content) {
       Ok(fm) => fm.body
       Err(_) => root_sources[i].content
     }
@@ -8722,7 +8829,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
 
   // Count unique tags across all collections
   let tags_field = tags_field_name(config.site)
-  let tag_catalog = collect_tag_catalog(collection_sources, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+  let tag_catalog = collect_tag_catalog(collection_sources, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter~, parsed~)
   let unique_tags = tag_catalog.ordered_slugs.length()
 
   {

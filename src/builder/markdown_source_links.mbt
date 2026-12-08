@@ -14,6 +14,7 @@ fn source_link_key(path : String) -> String {
 fn published_markdown_sources(
   collections : Array[CollectionSources],
   config : BuildConfig,
+  parsed? : ParsedSources? = None,
 ) -> Map[String, String] {
   let sources : Map[String, String] = Map([])
   for collection in collections {
@@ -23,6 +24,7 @@ fn published_markdown_sources(
           config.include_drafts,
           allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
             Some(true),
+          parsed~,
         ) {
         sources.set(
           source_link_key(source.path),

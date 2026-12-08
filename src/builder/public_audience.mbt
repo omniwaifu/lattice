@@ -42,11 +42,12 @@ fn project_public_sources(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
+  parsed? : ParsedSources? = None,
 ) -> Array[SourceFile] {
   guard output.public_projection is Some(projection) else { return sources }
   let selected : Array[SourceFile] = []
   for source in sources {
-    let fm = match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    let fm = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
       Ok(fm) => fm
       Err(message) => {
         let (line, message) = frontmatter_document_error(message)
@@ -90,7 +91,7 @@ fn project_public_sources(
         }
       }
     }
-    for route in extract_redirect_paths(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    for route in extract_redirect_paths(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), path=Some(source.path), parsed~) {
       let route = "/" + redirect_url_to_output_path(route)
       if local_link_path(route) is Ok(route) {
         projection.denied_paths.set(public_route_key(route), true)
@@ -107,6 +108,7 @@ fn snapshot_public_404(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   guard output.public_projection is Some(projection) else { return }
   let path = config.content_dir + "/404.md"
@@ -118,7 +120,7 @@ fn snapshot_public_404(
     }
   }
   let source : SourceFile = { path, filename: "404.md", slug: "404", content, fingerprint: "", stamp: 0L, link_targets: [] }
-  for source in project_public_sources([source], "_404", config, output, diagnostics) {
+  for source in project_public_sources([source], "_404", config, output, diagnostics, parsed~) {
     projection.selected_404.push(source)
   }
 }
@@ -147,6 +149,7 @@ fn check_public_boundary(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   guard output.public_projection is Some(projection) else { return }
   let selected_urls : Map[String, Bool] = Map([])
@@ -158,8 +161,8 @@ fn check_public_boundary(
   let base = local_link_base_path(config.site.base_url)
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) { continue }
-      guard @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
+      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) { continue }
+      guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
       let url = if collection.definition.name == "_404" { "/404.html" } else { authored_source_url(collection.definition.name, source.slug) }
       for field in collection.definition.schema.fields {
         if fm.fields.get(field.name) is Some(value) {

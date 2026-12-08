@@ -13,16 +13,17 @@
 fn title_contexts(
   collections : Array[CollectionSources],
   config : BuildConfig,
+  parsed? : ParsedSources? = None,
 ) -> Map[String, String] {
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
   // Title -> (page URL, note path) in source order.
   let groups : Map[String, Array[(String, String)]] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter~) {
+      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter~, parsed~) {
         continue
       }
-      guard @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter~) is Ok(fm) else {
+      guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter~) is Ok(fm) else {
         continue
       }
       let title = extract_title(fm, fallback=title_fallback_for(config.site.title_fallback, source))

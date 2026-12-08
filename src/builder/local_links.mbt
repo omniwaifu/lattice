@@ -160,6 +160,7 @@ fn check_output_local_links(
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
   markdown_sources? : Map[String, String] = Map([]),
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   let files : Map[String, OutputContents] = Map([])
   let owners : Map[String, OutputOrigin] = Map([])
@@ -185,7 +186,7 @@ fn check_output_local_links(
   let base = local_link_base_path(config.site.base_url)
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
         continue
       }
       let source_url = match source_urls.get(source.path) {
@@ -203,7 +204,7 @@ fn check_output_local_links(
       if !owned && output.audience is None {
         continue
       }
-      let body = match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
         Ok(fm) => fm.body
         Err(_) => continue
       }

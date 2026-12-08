@@ -35,9 +35,10 @@ fn register_image_assets(
   index : Map[String, String],
   collections : Array[CollectionSources],
   selected_404? : Array[SourceFile]? = None,
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   if !image_embed_sources(collections, config, selected_404~).any(fn(source) {
-      match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
         Ok(fm) => !@markdown.extract_image_embeds(fm.body).is_empty()
         Err(_) => false
       }
@@ -121,6 +122,7 @@ fn check_image_embeds(
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
   unsupported_only? : Bool = false,
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   let final_assets : Map[String, Bool] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
@@ -135,10 +137,10 @@ fn check_image_embeds(
     final_assets.set(image_asset_url(relative), is_asset)
   }
   for source in image_embed_sources(collections, config, selected_404=output.selected_404()) {
-    if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
       continue
     }
-    guard @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
+    guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
     for target in @markdown.extract_image_embeds(fm.body) {
       if unsupported_only && image_embed_target_supported(target) { continue }
       let key = @markdown.image_embed_key(target)

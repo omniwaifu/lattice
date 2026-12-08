@@ -163,6 +163,7 @@ fn check_output_wikilinks(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   let final_paths : Map[String, Bool] = Map([])
   for (path, _) in output.files {
@@ -170,10 +171,10 @@ fn check_output_wikilinks(
   }
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
         continue
       }
-      let body = match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
         Ok(fm) => fm.body
         Err(_) => continue
       }
@@ -211,7 +212,7 @@ fn check_output_wikilinks(
     }
   }
   check_output_fragments(
-    collections, page_index, source_urls, config, output, violations,
+    collections, page_index, source_urls, config, output, violations, parsed~,
   )
 }
 
@@ -223,6 +224,7 @@ fn check_output_fragments(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
+  parsed? : ParsedSources? = None,
 ) -> Unit {
   let final_files : Map[String, OutputContents] = Map([])
   for (path, contents) in output.files {
@@ -231,10 +233,10 @@ fn check_output_fragments(
   let ids_by_path : Map[String, Map[String, Bool]] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
         continue
       }
-      let body = match @frontmatter.parse_with_policy(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
         Ok(fm) => fm.body
         Err(_) => continue
       }
