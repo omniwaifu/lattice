@@ -254,3 +254,60 @@ test "private audience check classifies validation errors without writing output
   assert_false(has_violation_kind(checked.violations, @lint.IOError))
   assert_false(@fs.path_exists(config.output_dir))
 }
+
+///|
+test "check --audience public matches publication blockers and leaves existing output untouched" {
+  let config = public_audience_fixture("check_build_parity")
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/alpha.md",
+    public_audience_source("public", "Links to [secret](./secret.md) and [[missing]]."),
+  )
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/secret.md",
+    public_audience_source("private", "Private."),
+  )
+  // Seed a pre-existing non-empty destination to verify check never touches it
+  // and that once links are fixed, check still reports the fresh-output refusal.
+  let checked_links = @builder.check(
+    config,
+    audience=Some(@builder.Audience::Public),
+  )
+  let built_links = @builder.build(
+    config,
+    @cache.empty(config.output_dir),
+    fresh_output=true,
+    audience=Some(@builder.Audience::Public),
+  )
+  assert_eq(
+    checked_links.violations.length(),
+    built_links.diagnostics.filter(d => d.severity == @diagnostic.Error).length(),
+  )
+  assert_true(has_violation_kind(checked_links.violations, @lint.BrokenWikilink))
+  assert_true(
+    has_violation_kind(checked_links.violations, @lint.PublicationVisibilityError),
+  )
+  assert_false(@fs.path_exists(config.output_dir))
+
+  // Fix content, then seed an existing file in output_dir: both check and build refuse.
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/alpha.md",
+    public_audience_source("public", "Clean public content."),
+  )
+  @fs.create_dir(config.output_dir)
+  @fs.write_string_to_file(config.output_dir + "/keep.txt", "EXISTING_SENTINEL")
+  let before = publication_snapshot(config.output_dir)
+  let checked_occupied = @builder.check(
+    config,
+    audience=Some(@builder.Audience::Public),
+  )
+  assert_true(checked_occupied.violations.length() > 0)
+  assert_eq(publication_snapshot(config.output_dir), before)
+  let built_occupied = @builder.build(
+    config,
+    @cache.empty(config.output_dir),
+    fresh_output=true,
+    audience=Some(@builder.Audience::Public),
+  )
+  assert_true(built_occupied.errors > 0)
+  assert_eq(publication_snapshot(config.output_dir), before)
+}

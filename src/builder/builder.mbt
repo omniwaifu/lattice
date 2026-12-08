@@ -1563,27 +1563,6 @@ fn page_title_builder(page_title : String, site_title : String) -> String {
 }
 
 ///|
-fn blog_posting_structured_data_builder(
-  title : String,
-  description : String?,
-  url : String,
-  date : String?,
-  author : String?,
-  image : String?,
-) -> Array[@html.StructuredData] {
-  [
-    @html.BlogPosting({
-      headline: title,
-      description,
-      url,
-      date_published: date,
-      author,
-      image,
-    }),
-  ]
-}
-
-///|
 fn breadcrumb_item_builder(
   name : String,
   url : String,
@@ -2036,29 +2015,6 @@ fn load_templates_for_lint(config : BuildConfig) -> TemplateLoadResult {
     Err(msg) => violations.push(template_violation(archive_path, msg))
   }
   { templates: { page, index, tag_page, tag_index, archive }, violations }
-}
-
-///|
-fn load_collection_page_template_for_lint(
-  collection : @collections.CollectionDef,
-  default_template : @template.Template?,
-  violations : Array[@lint.LintViolation],
-) -> @template.Template? {
-  match collection.template {
-    Some(path) =>
-      match load_template_file(path) {
-        Ok(Some(tpl)) => Some(tpl)
-        Ok(None) => {
-          violations.push(template_violation(path, "missing template " + path))
-          None
-        }
-        Err(msg) => {
-          violations.push(template_violation(path, msg))
-          None
-        }
-      }
-    None => default_template
-  }
 }
 
 ///|
@@ -3711,6 +3667,7 @@ fn process_document(
   fallback_title? : String? = None,
   markdown_sources? : Map[String, String] = Map([]),
   parsed? : ParsedSources? = None,
+  check_mode? : Bool = false,
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
@@ -3730,6 +3687,7 @@ fn process_document(
     }
     Ok(fm) => fm
   }
+  let mut has_schema_errors = false
   // Step 1b: check for per-page template override
   let custom_template = match extract_template(fm) {
     Some(template_name) => {
@@ -3737,35 +3695,61 @@ fn process_document(
       match load_template_file(template_path) {
         Ok(Some(tpl)) => Some(tpl)
         Ok(None) => {
-          // Template file doesn't exist, warn and fall back to default
-          diagnostics.push(
-            build_warning(
-              Some(source_path),
-              frontmatter_field_line(source, "template"),
-              None,
-              "template file '" +
-              template_name +
-              "' not found in " +
-              templates_dir +
-              ", using default page template",
-            ),
-          )
+          let message = "template file '" +
+            template_name +
+            "' not found in " +
+            templates_dir +
+            ", using default page template"
+          if check_mode {
+            has_schema_errors = true
+            diagnostics.push(
+              build_error(
+                Some(source_path),
+                frontmatter_field_line(source, "template"),
+                None,
+                message,
+                code=Some("E006"),
+              ),
+            )
+          } else {
+            diagnostics.push(
+              build_warning(
+                Some(source_path),
+                frontmatter_field_line(source, "template"),
+                None,
+                message,
+              ),
+            )
+          }
           page_template
         }
         Err(msg) => {
-          // Template file exists but failed to load, warn and fall back to default
-          diagnostics.push(
-            build_warning(
-              Some(source_path),
-              frontmatter_field_line(source, "template"),
-              None,
-              "failed to load template '" +
-              template_name +
-              "': " +
-              msg +
-              ", using default page template",
-            ),
-          )
+          let message = "failed to load template '" +
+            template_name +
+            "': " +
+            msg +
+            ", using default page template"
+          if check_mode {
+            has_schema_errors = true
+            diagnostics.push(
+              build_error(
+                Some(source_path),
+                frontmatter_field_line(source, "template"),
+                None,
+                message,
+                code=Some("E006"),
+              ),
+            )
+          } else {
+            diagnostics.push(
+              build_warning(
+                Some(source_path),
+                frontmatter_field_line(source, "template"),
+                None,
+                message,
+              ),
+            )
+          }
           page_template
         }
       }
@@ -3776,7 +3760,6 @@ fn process_document(
   // validation stages (schema, TRef, tags, wikilinks, shortcodes) rather
   // than aborting at the first category. This ensures the user sees every
   // problem in one pass instead of fixing them incrementally.
-  let mut has_schema_errors = false
   for v in image_alt_violations(fm.body, source_path, site) {
     diagnostics.push(@diagnostic.of_lint_violation(v))
     has_schema_errors = true
@@ -3899,7 +3882,7 @@ fn process_document(
     let mut i = 0
     while i < link_errors.length() {
       let marker = "[[" + link_errors[i].link.target + "]]"
-      let (line, col) = line_col_of_first(source, marker)
+      let (line, col) = fragment_link_location(source, link_errors[i].link)
       if link_errors[i].message.has_prefix("ambiguous target") {
         diagnostics.push(@diagnostic.of_lint_violation({
           path: source_path, line, column: col, kind: @lint.BrokenWikilink,
@@ -4452,445 +4435,9 @@ fn get_adjacent_pages(
 }
 
 ///|
-priv struct LintDocOutcome {
-  document : ProcessedDocument?
-  violations : Array[@lint.LintViolation]
-}
-
-///|
 priv struct BuildDocOutcome {
   document : ProcessedDocument?
   diagnostics : Array[@diagnostic.Diagnostic]
-}
-
-///|
-fn process_document_for_lint(
-  source : String,
-  source_path : String,
-  slug : String,
-  collection_name : String,
-  url : String,
-  page_index : Map[String, String],
-  slug_owner : Map[String, String],
-  known_tags : Map[String, String],
-  tags_field : String,
-  schema : @schema.Schema,
-  site : @config.SiteConfig,
-  data_store : @data.DataStore,
-  page_template : @template.Template?,
-  templates_dir : String,
-  nav_links_html : String,
-  custom_css : String,
-  backlinks_html : String,
-  prev_post_url : String,
-  prev_post_title : String,
-  next_post_url : String,
-  next_post_title : String,
-  backlink_count? : Int = 0,
-  fallback_title? : String? = None,
-  markdown_sources? : Map[String, String] = Map([]),
-) -> LintDocOutcome {
-  let violations : Array[@lint.LintViolation] = []
-  let fm = match @frontmatter.parse_with_policy(source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
-    Err(msg) => {
-      let (line, message) = frontmatter_document_error(msg)
-      violations.push({
-        path: source_path,
-        line,
-        column: None,
-        kind: @lint.FrontmatterError,
-        message,
-      })
-      return { document: None, violations }
-    }
-    Ok(parsed) => parsed
-  }
-
-  for (field, message) in updated_date_errors(fm) {
-    violations.push({
-      path: source_path,
-      line: frontmatter_field_line(source, field),
-      column: None,
-      kind: @lint.SchemaError,
-      message: field + ": " + message,
-    })
-  }
-  for v in image_alt_violations(fm.body, source_path, site) {
-    violations.push(v)
-  }
-
-  // Check for per-page template override
-  let custom_template = match extract_template(fm) {
-    Some(template_name) => {
-      let template_path = templates_dir + "/" + template_name
-      match load_template_file(template_path) {
-        Ok(Some(tpl)) => Some(tpl)
-        Ok(None) => {
-          // Template file doesn't exist, warn and fall back to default
-          violations.push({
-            path: source_path,
-            line: frontmatter_field_line(source, "template"),
-            column: None,
-            kind: @lint.TemplateSlotError,
-            message: "template file '" +
-            template_name +
-            "' not found in " +
-            templates_dir +
-            ", using default page template",
-          })
-          page_template
-        }
-        Err(msg) => {
-          // Template file exists but failed to load, warn and fall back to default
-          violations.push({
-            path: source_path,
-            line: frontmatter_field_line(source, "template"),
-            column: None,
-            kind: @lint.TemplateSlotError,
-            message: "failed to load template '" +
-            template_name +
-            "': " +
-            msg +
-            ", using default page template",
-          })
-          page_template
-        }
-      }
-    }
-    None => page_template
-  }
-
-  let schema_errors = @schema.validate(fm, note_alias_schema(schema, site.wikilink_aliases == Some(true)))
-  let mut i = 0
-  while i < schema_errors.length() {
-    let err = schema_errors[i]
-    let kind = if err.message == "required field missing" {
-      @lint.MissingRequiredFrontmatter
-    } else {
-      @lint.SchemaError
-    }
-    violations.push({
-      path: source_path,
-      line: frontmatter_field_line(source, err.field),
-      column: None,
-      kind,
-      message: err.field + ": " + err.message,
-    })
-    i = i + 1
-  }
-
-  // Validate TRef cross-references (same logic as process_document, but
-  // for lint mode we collect violations without returning early)
-  let ref_errors = @schema.validate_refs(fm, schema, slug_owner)
-  i = 0
-  while i < ref_errors.length() {
-    let err = ref_errors[i]
-    violations.push({
-      path: source_path,
-      line: frontmatter_field_line(source, err.field),
-      column: None,
-      kind: @lint.SchemaError,
-      message: err.field + ": " + err.message,
-    })
-    i = i + 1
-  }
-
-  let page_tags = match @tags.extract(fm, tags_field) {
-    Ok(values) => values
-    Err(msg) => {
-      if !schema_reports_field(schema_errors, tags_field) {
-        violations.push({
-          path: source_path,
-          line: frontmatter_field_line(source, tags_field),
-          column: None,
-          kind: @lint.SchemaError,
-          message: "tags field '" + tags_field + "': " + msg,
-        })
-      }
-      []
-    }
-  }
-
-  i = 0
-  while i < page_tags.length() {
-    let tag = page_tags[i]
-    if schema_errors.is_empty() && !known_tags.contains(tag.slug) {
-      let (line, col) = line_col_of_first(source, tag.value)
-      violations.push({
-        path: source_path,
-        line,
-        column: col,
-        kind: @lint.DanglingTagReference,
-        message: "dangling tag reference '" +
-        tag.value +
-        "' (" +
-        tag.slug +
-        ") missing from tag index",
-      })
-    }
-    i = i + 1
-  }
-
-  let raw_links = @wikilink.extract(fm.body, slug)
-  let (wikilinks, link_errors) = @wikilink.resolve(raw_links, page_index)
-  let resolved = wikilinks + resolve_markdown_source_links(fm.body, source_path, markdown_sources)
-  i = 0
-  while i < link_errors.length() {
-    let (line, col) = fragment_link_location(source, link_errors[i].link)
-    violations.push({
-      path: source_path,
-      line,
-      column: col,
-      kind: @lint.BrokenWikilink,
-      message: "[[" +
-      link_errors[i].link.target +
-      "]]: " +
-      link_errors[i].message,
-    })
-    i = i + 1
-  }
-
-  if violations.length() > 0 {
-    return { document: None, violations }
-  }
-
-  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
-  let section_offsets : Array[Int?] = []
-  let section_ranges : Array[(Int, Int)] = []
-  let passage_ranges : Array[(Int, Int, Int)] = []
-  let wikilink_blocks : Array[(String, Int, Int)] = []
-  let (markdown_result, leading_h1_end, sections) = @markdown.render_with_text_sections(
-    fm.body,
-    wl_map,
-    section_offsets~,
-    section_ranges~,
-    wikilink_blocks~,
-    alias_reserved_ids=heading_alias_reserved_ids(custom_template),
-  )
-  let slot_offsets = section_slot_offsets(
-    section_offsets,
-    Some(
-      markdown_result.html.length() -
-      rendered_body_no_h1(markdown_result.html, leading_h1_end).length(),
-    ),
-  )
-  add_backlink_slot_offsets(slot_offsets, wikilink_blocks, sections.length(),
-    markdown_result.html.length() - rendered_body_no_h1(markdown_result.html, leading_h1_end).length())
-  let slot_ranges = passage_slot_ranges(section_ranges, markdown_result.html.length() - rendered_body_no_h1(markdown_result.html, leading_h1_end).length())
-  let mut published_wikilink_blocks : Map[Int, Bool] = Map([])
-  let mut section_fragments : Map[Int, String] = Map([])
-  i = 0
-  while i < markdown_result.shortcode_errors.length() {
-    violations.push({
-      path: source_path,
-      line: None,
-      column: None,
-      kind: @lint.ShortcodeError,
-      message: @shortcode.error_text(markdown_result.shortcode_errors[i].error),
-    })
-    i = i + 1
-  }
-
-  if violations.length() > 0 {
-    return { document: None, violations }
-  }
-
-  let tag_badges = @tags.render_page_tags(page_tags)
-  let body_html = markdown_result.html + tag_badges
-  let body_no_h1 = rendered_body_no_h1(markdown_result.html, leading_h1_end) +
-    tag_badges
-  let toc_html = if extract_toc_enabled(fm) {
-    @markdown.render_table_of_contents(
-      filter_toc_entries(markdown_result.toc, extract_toc_depth(fm)),
-    )
-  } else {
-    ""
-  }
-  let excerpt = extract_excerpt_builder(fm.body)
-  let title = extract_title(fm, fallback=fallback_title)
-  let full_title = page_title_builder(title, site.title)
-  let description_value = extract_description(fm)
-  let date_value = extract_date(fm)
-  let updated_value = authored_updated(fm)
-  let weight_value = extract_weight(fm)
-  let author_value = extract_author(fm)
-  let og_image_value = extract_og_image(fm)
-  let description_text = match description_value {
-    Some(v) => v
-    None => truncate_to_builder(excerpt, 160)
-  }
-  let date_text = match date_value {
-    Some(v) => v
-    None => ""
-  }
-
-  let page_html = match custom_template {
-    Some(tpl) => {
-      let emitted : Array[(Int, Int)] = []
-      let slots = build_template_slots(
-        full_title,
-        body_html,
-        date_text,
-        description_text,
-        url,
-        site.title,
-        nav_links_html,
-        custom_css,
-        "",
-        "",
-        site.base_url,
-        page_title=Some(title),
-      )
-      slots.set(
-        @template.ReaderMetadata,
-        reader_metadata_html(date_value, updated_value, page_tags, backlink_count),
-      )
-      slots.set(@template.BodyNoH1, body_no_h1)
-      slots.set(@template.Backlinks, backlinks_html)
-      slots.set(@template.RelatedNotes, related_notes_slot(fm, schema))
-      slots.set(@template.TableOfContents, toc_html)
-      let wc = count_words_markdown(fm.body)
-      slots.set(@template.WordCount, wc.to_string())
-      slots.set(@template.ReadingTime, reading_time_str(wc))
-      slots.set(
-        @template.Author,
-        match author_value {
-          Some(v) => v
-          None => ""
-        },
-      )
-      slots.set(@template.Excerpt, excerpt)
-      // Populate Tags slot with space-separated tag links
-      let tags_html = StringBuilder()
-      let mut tag_idx = 0
-      while tag_idx < page_tags.length() {
-        let tag = page_tags[tag_idx]
-        let tag_url = @tags.tag_url(tag.slug)
-        tags_html.write_string(@html.anchor(tag_url, tag.value))
-        if tag_idx < page_tags.length() - 1 {
-          tags_html.write_string(" ")
-        }
-        tag_idx = tag_idx + 1
-      }
-      slots.set(@template.Tags, tags_html.to_string())
-      // Populate Collection slot
-      slots.set(@template.Collection, collection_name)
-      // Populate Year/Month/Day slots from date
-      let mut year_val = ""
-      let mut month_val = ""
-      let mut day_val = ""
-      if date_text.length() > 0 {
-        let date_parts : Array[String] = date_text
-          .split("-")
-          .map(fn(sv) { sv.to_owned() })
-          .collect()
-        if date_parts.length() == 3 {
-          year_val = date_parts[0]
-          month_val = date_parts[1]
-          day_val = date_parts[2]
-        }
-      }
-      slots.set(@template.Year, year_val)
-      slots.set(@template.Month, month_val)
-      slots.set(@template.Day, day_val)
-      slots.set(@template.PrevPostUrl, prev_post_url)
-      slots.set(@template.PrevPostTitle, prev_post_title)
-      slots.set(@template.NextPostUrl, next_post_url)
-      slots.set(@template.NextPostTitle, next_post_title)
-      let page_fields = frontmatter_to_strings(fm)
-      let page_field_arrays = frontmatter_to_arrays(fm)
-      match
-        @template.render_template_with_data(
-          tpl,
-          slots,
-          data_store,
-          page_fields,
-          page_field_arrays,
-          slot_offsets~,
-          rendered_offsets=emitted,
-          slot_ranges~,
-          rendered_ranges=passage_ranges,
-        ) {
-        Ok(html) => {
-          section_fragments = section_fragment_candidates(html, emitted.filter(origin => origin.0 < sections.length()))
-          published_wikilink_blocks = backlink_origin_blocks(html, emitted, sections.length())
-          html
-        }
-        Err(e) => {
-          violations.push({
-            path: source_path,
-            line: None,
-            column: None,
-            kind: @lint.TemplateSlotError,
-            message: "page template: " + template_error_text(e),
-          })
-          return { document: None, violations }
-        }
-      }
-    }
-    None => {
-      let canonical = @strutil.absolute_url(site.base_url, url)
-      let page_og_image = match og_image_value {
-        Some(img) => Some(img)
-        None => site.og_image
-      }
-      let meta : @html.PageMeta = {
-        title: full_title,
-        description: description_value,
-        lang: "en",
-        stylesheet: Some(@strutil.absolute_url(site.base_url, "/style.css")),
-        canonical_url: Some(canonical),
-        og_image: page_og_image,
-        og_type: None, // defaults to "article" for collection content pages
-        feed_url: None,
-        structured_data: blog_posting_structured_data_builder(
-          title, description_value, canonical, date_value, author_value, page_og_image,
-        ),
-      }
-      let page_body = if backlinks_html.length() > 0 {
-        toc_html + body_html + backlinks_html
-      } else {
-        toc_html + body_html
-      }
-      let emitted : Array[(Int, Int)] = []
-      let html = @html.render_page(meta, page_body, date_modified=updated_value, body_offset=fn(offset) {
-        for (key, start, end) in slot_ranges.get(@template.Content).unwrap_or([]) {
-          passage_ranges.push((key, offset + toc_html.length() + start, offset + toc_html.length() + end))
-        }
-        for (index, start) in slot_offsets.get(@template.Content).unwrap_or([]) {
-          emitted.push((index, offset + toc_html.length() + start))
-        }
-      })
-      section_fragments = section_fragment_candidates(html, emitted.filter(origin => origin.0 < sections.length()))
-      published_wikilink_blocks = backlink_origin_blocks(html, emitted, sections.length())
-      html
-    }
-  }
-  {
-    document: Some({
-      html: bind_backlink_shortcut(page_html, backlink_count, ranges=passage_ranges),
-      root_html: None,
-      title,
-      url,
-      description: description_value,
-      date: date_value,
-      updated: updated_value,
-      weight: weight_value,
-      excerpt,
-      content_html: markdown_result.html,
-      body_text: @strutil.strip_html_tags(body_html),
-      headings: markdown_result.toc,
-      sections,
-      section_fragments,
-      section_offsets,
-      passage_ranges,
-      wikilink_blocks,
-      published_wikilink_blocks,
-      resolved_links: resolved,
-      tags: page_tags,
-    }),
-    violations,
-  }
 }
 
 // ── file I/O layer ────────────────────────────────────────────────────────────
@@ -5452,6 +4999,7 @@ fn prepare_output(
   strict_wikilinks? : Bool = false,
   strict_local_links? : Bool = false,
   check_template_refs? : Bool = false,
+  check_mode? : Bool = false,
   parsed? : ParsedSources? = None,
 ) -> BuildResult {
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
@@ -5491,7 +5039,11 @@ fn prepare_output(
   let cache_store = if output.fresh_output { @cache.empty(config.output_dir) } else { cache_store }
   let messages : Array[String] = []
   messages.push(
-    "[lattice] building " + config.content_dir + " → " + config.output_dir,
+    if check_mode && !explicit_audience {
+      "[lattice] checking " + config.content_dir
+    } else {
+      "[lattice] building " + config.content_dir + " → " + config.output_dir
+    },
   )
   let diagnostics : Array[@diagnostic.Diagnostic] = []
 
@@ -5505,7 +5057,11 @@ fn prepare_output(
     Err(msg) => {
       diagnostics.push(
         build_error(
-          config.collections_path,
+          Some(
+            config.collections_path.unwrap_or(
+              config.content_dir + "/lattice.conf",
+            ),
+          ),
           None,
           None,
           "collections: " + msg,
@@ -5537,20 +5093,28 @@ fn prepare_output(
   messages.push(
     "[lattice] using " + collections.length().to_string() + " collections",
   )
-  let templates = match load_templates(config) {
-    Ok(t) => t
-    Err(msg) => {
-      diagnostics.push(
-        build_error(None, None, None, "templates: " + msg, code=Some("E006")),
-      )
-      return {
-        errors: 1,
-        diagnostics,
-        rebuilt_pages: 0,
-        unchanged_pages: 0,
-        skipped_drafts: 0,
-        redirect_count: 0,
-        messages,
+  let templates = if check_mode {
+    let loaded = load_templates_for_lint(config)
+    for v in loaded.violations {
+      diagnostics.push(@diagnostic.of_lint_violation(v))
+    }
+    loaded.templates
+  } else {
+    match load_templates(config) {
+      Ok(t) => t
+      Err(msg) => {
+        diagnostics.push(
+          build_error(None, None, None, "templates: " + msg, code=Some("E006")),
+        )
+        return {
+          errors: 1,
+          diagnostics,
+          rebuilt_pages: 0,
+          unchanged_pages: 0,
+          skipped_drafts: 0,
+          redirect_count: 0,
+          messages,
+        }
       }
     }
   }
@@ -5569,14 +5133,18 @@ fn prepare_output(
         message: "data: " + diag.message,
         note: diag.note,
       })
-      return {
-        errors: 1,
-        diagnostics,
-        rebuilt_pages: 0,
-        unchanged_pages: 0,
-        skipped_drafts: 0,
-        redirect_count: 0,
-        messages,
+      if check_mode {
+        @data.empty_store()
+      } else {
+        return {
+          errors: 1,
+          diagnostics,
+          rebuilt_pages: 0,
+          unchanged_pages: 0,
+          skipped_drafts: 0,
+          redirect_count: 0,
+          messages,
+        }
       }
     }
   }
@@ -6138,6 +5706,7 @@ fn prepare_output(
         markdown_sources~,
         fallback_title=title_fallback_for(config.site.title_fallback, src),
         parsed~,
+        check_mode~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6398,6 +5967,7 @@ fn prepare_output(
         backlink_count=backlink_count_for(backlink_index, src.slug),
         markdown_sources~,
         parsed~,
+        check_mode~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -6563,6 +6133,7 @@ fn prepare_output(
         backlink_count=backlink_count_for(backlink_index, src.slug),
         markdown_sources~,
         parsed~,
+        check_mode~,
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -7343,6 +6914,7 @@ fn prepare_output(
     }
     if error_count == 0 {
       let page_path = config.content_dir + "/404.md"
+      let error_template_path = templates_dir_for_build(config) + "/404.html"
       let has_custom_404 = match output.selected_404() { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
       let authored : Array[Bool] = []
       let fortyfour_html = match
@@ -7361,13 +6933,22 @@ fn prepare_output(
         ) {
         Ok(html) => Some(html)
         Err(msg) => {
+          let (err_path, err_code) = if msg.has_prefix("404.md frontmatter: ") {
+            (page_path, "E003")
+          } else if msg.has_prefix("404.md shortcode: ") {
+            (page_path, "E008")
+          } else if @fs.path_exists(error_template_path) {
+            (error_template_path, "E006")
+          } else {
+            (page_path, template_error_code(msg))
+          }
           diagnostics.push(
             build_error(
-              Some(page_path),
+              Some(err_path),
               None,
               None,
               "404 page: " + msg,
-              code=Some(template_error_code(msg)),
+              code=Some(err_code),
             ),
           )
           None
@@ -7407,7 +6988,7 @@ fn prepare_output(
         None => error_count = error_count + 1
       }
     }
-    if error_count == 0 && !output.fresh_output {
+    if error_count == 0 && !output.fresh_output && !check_mode {
       match
         write_manifest(
           config, all_sources_for_backlinks, resolved_targets, collections, output,
@@ -7426,7 +7007,7 @@ fn prepare_output(
         }
       }
     }
-    if error_count == 0 && !output.fresh_output {
+    if error_count == 0 && !output.fresh_output && !check_mode {
       let slot = output.files.length()
       output.write_text(
         @cache.cache_path(config.output_dir),
@@ -7458,7 +7039,7 @@ fn prepare_output(
   if @diagnostic.count_errors(diagnostics) > 0 {
     let embed_errors : Array[@lint.LintViolation] = []
     check_image_embeds(all_sources_for_backlinks, config, page_index, output,
-      embed_errors, unsupported_only=true)
+      embed_errors, unsupported_only=true, parsed~)
     for violation in embed_errors {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
     }
@@ -7713,6 +7294,17 @@ fn prepare_output(
       check_output_wikilinks(
         audit_sources, page_index, source_urls, config, output, violations, parsed~,
       )
+      if check_mode && @diagnostic.count_errors(diagnostics) == 0 {
+        add_link_suggestions(
+          audit_sources,
+          collection_sources,
+          page_index,
+          config,
+          output,
+          violations,
+          parsed~,
+        )
+      }
       // Replace build's permissive unresolved-link warnings with the precise
       // strict diagnostics. Hidden drafts are not publication candidates.
       let retained = diagnostics.filter(fn(diagnostic) {
@@ -7733,6 +7325,59 @@ fn prepare_output(
           message: violation.message,
           note: None,
         })
+      }
+    }
+    error_count = @diagnostic.count_errors(diagnostics)
+  } else if strict_wikilinks {
+    let audit_sources = if private_mode {
+      private_audit_sources(all_sources_for_backlinks, output)
+    } else {
+      public_audit_sources(all_sources_for_backlinks, output)
+    }
+    let retained = diagnostics.filter(fn(diagnostic) {
+      !(diagnostic.severity == @diagnostic.Warning &&
+        diagnostic.message.has_prefix("unresolved wikilink [["))
+    })
+    diagnostics.clear()
+    for diagnostic in retained {
+      diagnostics.push(diagnostic)
+    }
+    for collection in audit_sources {
+      for source in collection.sources {
+        if !source_is_visible(
+            source,
+            config.include_drafts,
+            allow_missing_frontmatter~,
+            parsed~,
+          ) {
+          continue
+        }
+        guard parsed_cache.parse_text(source.path, source.content) is Ok(fm) else {
+          continue
+        }
+        let (_, link_errors) = @wikilink.resolve(
+          @wikilink.extract(fm.body, source.path),
+          page_index,
+        )
+        for link_err in link_errors {
+          // Ambiguous target errors were already recorded as E004 in process_document.
+          if link_err.message.has_prefix("ambiguous target") {
+            continue
+          }
+          let (line, column) = fragment_link_location(
+            source.content,
+            link_err.link,
+          )
+          diagnostics.push({
+            severity: @diagnostic.Error,
+            code: Some("E004"),
+            path: Some(source.path),
+            line,
+            column,
+            message: "[[" + link_err.link.target + "]]: " + link_err.message,
+            note: None,
+          })
+        }
       }
     }
     error_count = @diagnostic.count_errors(diagnostics)
@@ -7764,833 +7409,79 @@ fn prepare_output(
 }
 
 ///|
+fn lint_violation_message(d : @diagnostic.Diagnostic) -> String {
+  let msg = d.message
+  match d.code {
+    Some("E002") => msg.strip_prefix("schema: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some("E003") => msg.strip_prefix("frontmatter: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some("E007") => msg.strip_prefix("data: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some("E008") => msg.strip_prefix("shortcode: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some("E009") => msg.strip_prefix("collections: ").map(v => v.to_owned()).unwrap_or(msg)
+    _ => msg
+  }
+}
+
+///|
 /// Check structural integrity without writing output files.
 ///
-/// Runs the full two-pass validation pipeline and returns every violation found.
-pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audience? = None) -> @lint.LintResult {
-  if audience is Some(_) {
-    let output = OutputPlan::new(config.output_dir, fresh_output=true, audience~)
-    let prepared = prepare_output(
-      config,
-      @cache.empty(config.output_dir),
-      output,
-      check_template_refs=true,
-    )
-    if prepared.errors == 0 {
-      output.preflight() catch {
-        @fs.IOError(message) => prepared.diagnostics.push(build_error(Some(config.output_dir), None, None, "output preflight failed: " + message))
-      }
-    }
-    let violations : Array[@lint.LintViolation] = prepared.diagnostics.filter(d => d.severity == @diagnostic.Error).map(fn(d) {
-      { path: d.path.unwrap_or(config.content_dir), line: d.line, column: d.column,
-        kind: public_diagnostic_kind(d), message: d.message, }
-    })
-    // LintResult has no warning field. Preserve private coverage advisories
-    // as messages without turning successful validation into an error.
-    for diagnostic in prepared.diagnostics {
-      if diagnostic.code == Some("private_source_coverage") {
-        prepared.messages.push("[lattice] warning: " + diagnostic.path.unwrap_or("") + ": " + diagnostic.message)
-      }
-    }
-    return { violations, messages: prepared.messages, warnings: lint_coverage_warnings(prepared.diagnostics) }
-  }
-  let messages : Array[String] = []
-  messages.push("[lattice] checking " + config.content_dir)
-  let violations : Array[@lint.LintViolation] = []
-  let warnings : Array[@lint.CoverageWarning] = []
-
-  let layout = match load_project_layout(config) {
-    Ok(parsed) => parsed
-    Err(msg) => {
-      violations.push({
-        path: match config.collections_path {
-          Some(path) => path
-          None => config.content_dir + "/lattice.conf"
-        },
-        line: None,
-        column: None,
-        kind: @lint.CollectionsError,
-        message: msg,
-      })
-      return { violations, messages, warnings }
-    }
-  }
-  let collections = layout.collections
-  for warning in lint_coverage_warnings(source_coverage_warnings(config, collections)) { warnings.push(warning) }
-  messages.push(
-    "[lattice] using " + collections.length().to_string() + " collections",
+/// Runs the same single preparation pass as build, strictly read-only.
+pub fn check(
+  config : BuildConfig,
+  local_links? : Bool = false,
+  audience? : Audience? = None,
+) -> @lint.LintResult {
+  let fresh_output = audience is Some(_)
+  let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
+  let prepared = prepare_output(
+    config,
+    @cache.empty(config.output_dir),
+    output,
+    strict_wikilinks=true,
+    strict_local_links=local_links,
+    check_template_refs=true,
+    check_mode=true,
   )
-
-  let templates_result = load_templates_for_lint(config)
-  let mut i = 0
-  while i < templates_result.violations.length() {
-    violations.push(templates_result.violations[i])
-    i = i + 1
-  }
-  let templates = templates_result.templates
-
-  let nav_links_html = build_nav_links_html(collections)
-  let custom_css = default_css()
-  let data_store = match load_data_store(config, layout.data_schemas) {
-    Ok(store) => store
-    Err(err) => {
-      violations.push({
-        path: data_dir_for_build(config),
-        line: None,
-        column: None,
-        kind: @lint.DataError,
-        message: @data.format_error(err),
-      })
-      @data.empty_store()
-    }
-  }
-
-  let collection_sources : Array[CollectionSources] = []
-  let mut source_count = 0
-  i = 0
-  while i < collections.length() {
-    let collection_def = collections[i]
-    let sources = collect_sources(collection_def.content_dir, recursive=collection_def.recursive, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), exclude=collection_def.exclude) catch {
-      @fs.IOError(msg) => {
-        violations.push({
-          path: collection_def.content_dir,
-          line: None,
-          column: None,
-          kind: @lint.IOError,
-          message: "cannot read collection directory " +
-          collection_def.name +
-          ": " +
-          msg,
-        })
-        []
-      }
-    }
-    source_count = source_count + sources.length()
-    collection_sources.push({ definition: collection_def, sources })
-    i = i + 1
-  }
-  messages.push("[lattice] found " + source_count.to_string() + " source files")
-
-  let page_index : Map[String, String] = Map([])
-  let slug_owner : Map[String, String] = Map([])
-  i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
-    let mut j = 0
-    while j < coll.sources.length() {
-      let source = coll.sources[j]
-      match slug_owner.get(source.slug) {
-        Some(owner) =>
-          violations.push({
-            path: source.path,
-            line: None,
-            column: None,
-            kind: @lint.DuplicateSlug,
-            message: "duplicate slug '" +
-            source.slug +
-            "' in collections '" +
-            owner +
-            "' and '" +
-            coll.definition.name +
-            "'",
-          })
-        None => {
-          slug_owner.set(source.slug, coll.definition.name)
-          page_index.set(
-            source.slug,
-            collection_page_url(coll.definition.name, source.slug),
-          )
-        }
-      }
-      j = j + 1
-    }
-    i = i + 1
-  }
-  register_collection_index_aliases(collection_sources, page_index)
-
-  // Collect standalone pages for validation
-  let standalone_dir = standalone_dir_for_build(config)
-  let standalone_sources : Array[SourceFile] = if @fs.path_exists(
-      standalone_dir,
-    ) {
-    collect_sources(standalone_dir, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) catch {
-      @fs.IOError(msg) => {
-        violations.push({
-          path: standalone_dir,
-          line: None,
-          column: None,
-          kind: @lint.IOError,
-          message: "cannot read standalone pages directory: " + msg,
-        })
-        []
-      }
-    }
-  } else {
-    []
-  }
-  i = 0
-  while i < standalone_sources.length() {
-    let src = standalone_sources[i]
-    match slug_owner.get(src.slug) {
-      Some(owner) =>
-        violations.push({
-          path: src.path,
-          line: None,
-          column: None,
-          kind: @lint.DuplicateSlug,
-          message: "standalone page slug '" +
-          src.slug +
-          "' conflicts with collection '" +
-          owner +
-          "'",
-        })
-      None => {
-        slug_owner.set(src.slug, "_standalone")
-        page_index.set(src.slug, standalone_page_url(src.slug))
-      }
-    }
-    i = i + 1
-  }
-
-  // Collect root-level .md files for validation
-  let root_sources : Array[SourceFile] = collect_root_sources(
-    config.content_dir,
-    slug_owner,
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
-    excluded_paths=collection_excluded_paths(collections),
-  ) catch {
-    @fs.IOError(msg) => {
-      violations.push({
-        path: config.content_dir,
-        line: None,
-        column: None,
-        kind: @lint.IOError,
-        message: "cannot read content root directory: " + msg,
-      })
-      []
-    }
-  }
-  i = 0
-  while i < root_sources.length() {
-    let src = root_sources[i]
-    match slug_owner.get(src.slug) {
-      Some(owner) =>
-        violations.push({
-          path: src.path,
-          line: None,
-          column: None,
-          kind: @lint.DuplicateSlug,
-          message: "root page slug '" +
-          src.slug +
-          "' conflicts with '" +
-          owner +
-          "'",
-        })
-      None => {
-        slug_owner.set(src.slug, "_root")
-        page_index.set(src.slug, root_page_url(src.slug))
-      }
-    }
-    i = i + 1
-  }
-
-  let tags_field = tags_field_name(config.site)
-  let page_size = page_size_for_site(config.site)
-  // Include standalone pages in backlink validation
-  let all_sources_for_backlinks : Array[CollectionSources] = []
-  i = 0
-  while i < collection_sources.length() {
-    all_sources_for_backlinks.push(collection_sources[i])
-    i = i + 1
-  }
-  if standalone_sources.length() > 0 {
-    all_sources_for_backlinks.push({
-      definition: {
-        name: "_standalone",
-        schema: standalone_default_schema(tag_field=tags_field_name(config.site)),
-        content_dir: standalone_dir,
-        template: None,
-        page_size: None,
-        recursive: false,
-        sort_order: @collections.DateDesc,
-        description: None,
-        exclude: [],
-      },
-      sources: standalone_sources,
-    })
-  }
-  if root_sources.length() > 0 {
-    all_sources_for_backlinks.push({
-      definition: {
-        name: "_root",
-        schema: standalone_default_schema(tag_field=tags_field_name(config.site)),
-        content_dir: config.content_dir,
-        template: None,
-        page_size: None,
-        recursive: false,
-        sort_order: @collections.DateDesc,
-        description: None,
-        exclude: [],
-      },
-      sources: root_sources,
-    })
-  }
-  // Share build's unconditional policy; --drafts and optional strict checks
-  // cannot override an explicit private or invalid visibility declaration.
-  let visibility_violations = publication_visibility_violations(config, all_sources_for_backlinks)
-  if visibility_violations.length() > 0 {
-    for violation in visibility_violations {
-      violations.push(violation)
-    }
-    return { violations, messages, warnings }
-  }
-  register_recursive_names(all_sources_for_backlinks, page_index)
-  register_image_assets(config, page_index, all_sources_for_backlinks)
-  if config.site.wikilink_aliases == Some(true) {
-    for violation in register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
-      violations.push(violation)
-    }
-  }
-  let tag_catalog = collect_tag_catalog(all_sources_for_backlinks, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
-  let known_tags = tag_catalog.name_by_slug
-  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config)
-  let backlink_index = build_backlink_index(
-    all_sources_for_backlinks, page_index,
-    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
-    title_fallback=config.site.title_fallback,
-    markdown_sources~,
-  )
-
-  let source_urls : Map[String, String] = Map([])
-  let graph_pages : Array[@graph.GraphPage] = []
-  let updated_dates : Map[String, String] = Map([])
-  let tag_pages_by_slug : Map[String, Array[@tags.TaggedPage]] = Map([])
-  let rendered_collections : Array[CollectionRenderResult] = []
-  i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
-    let page_template = load_collection_page_template_for_lint(
-      coll.definition,
-      templates.page,
-      violations,
-    )
-    // Cross-validate template {{page.field}} references against the collection
-    // schema. A reference to a field not declared in the schema is a structural
-    // violation: it means the template and schema disagree about the content
-    // contract, and the field will silently render as empty at build time.
-    match page_template {
-      Some(tpl) => {
-        let tpl_path = match coll.definition.template {
-          Some(path) => path
-          None => templates_dir_for_build(config) + "/page.html"
-        }
-        let schema = coll.definition.schema
-        let valid_fields : Map[String, Bool] = Map([])
-        let mut fi = 0
-        while fi < schema.fields.length() {
-          valid_fields.set(schema.fields[fi].name, true)
-          fi = fi + 1
-        }
-        let fm_refs = @template.collect_frontmatter_refs(tpl)
-        let mut ri = 0
-        while ri < fm_refs.length() {
-          let field = fm_refs[ri]
-          match valid_fields.get(field) {
-            None =>
-              violations.push({
-                path: tpl_path,
-                line: None,
-                column: None,
-                kind: @lint.TemplateSlotError,
-                message: "template references '{{page." +
-                field +
-                "}}' but field '" +
-                field +
-                "' is not declared in the '" +
-                coll.definition.name +
-                "' collection schema",
-              })
-            _ => ()
-          }
-          ri = ri + 1
-        }
-      }
-      None => ()
-    }
-    let coll_pages : Array[@graph.GraphPage] = []
-    // Build sorted pages for prev/next navigation
-    let sorted_coll_pages = build_sorted_collection_pages(
-      coll.sources,
-      coll.definition.name,
-      coll.definition.sort_order,
-      allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
-      title_fallback=config.site.title_fallback,
-    )
-    let mut j = 0
-    while j < coll.sources.length() {
-      let src = coll.sources[j]
-      let page_url = collection_page_url(coll.definition.name, src.slug)
-      source_urls.set(src.path, page_url)
-      let lint_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
-        None => ""
-      }
-      let (prev_post_url, prev_post_title, next_post_url, next_post_title) = get_adjacent_pages(
-        sorted_coll_pages,
-        src.slug,
-      )
-      let lint_outcome = process_document_for_lint(
-        src.content,
-        src.path,
-        src.slug,
-        coll.definition.name,
-        page_url,
-        page_index,
-        slug_owner,
-        known_tags,
-        tags_field,
-        coll.definition.schema,
-        config.site,
-        data_store,
-        page_template,
-        templates_dir_for_build(config),
-        nav_links_html,
-        custom_css,
-        lint_backlinks_html,
-        prev_post_url,
-        prev_post_title,
-        next_post_url,
-        next_post_title,
-        backlink_count=backlink_count_for(backlink_index, src.slug),
-        markdown_sources~,
-        fallback_title=title_fallback_for(config.site.title_fallback, src),
-      )
-      let mut k = 0
-      while k < lint_outcome.violations.length() {
-        violations.push(lint_outcome.violations[k])
-        k = k + 1
-      }
-      match lint_outcome.document {
-        Some(doc) => {
-          let page : @graph.GraphPage = {
-            slug: src.slug,
-            title: doc.title,
-            url: doc.url,
-            description: doc.description,
-            date: doc.date,
-            weight: doc.weight,
-            content_html: doc.content_html,
-            outgoing: doc.resolved_links,
-          }
-          coll_pages.push(page)
-          graph_pages.push(page)
-          if doc.updated is Some(value) {
-            updated_dates.set(doc.url, value)
-          }
-          add_tagged_page(doc, src.slug, tag_pages_by_slug)
-        }
-        None => ()
-      }
-      j = j + 1
-    }
-    rendered_collections.push({
-      name: coll.definition.name,
-      pages: coll_pages,
-      page_size: page_size_for_collection(config.site, coll.definition),
-      description: coll.definition.description,
-    })
-    i = i + 1
-  }
-
-  // Lint standalone pages
-  if standalone_sources.length() > 0 {
-    let standalone_schema = standalone_default_schema(tag_field=tags_field_name(config.site))
-    let mut si = 0
-    while si < standalone_sources.length() {
-      let src = standalone_sources[si]
-      let page_url = standalone_page_url(src.slug)
-      source_urls.set(src.path, page_url)
-      let lint_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
-        None => ""
-      }
-      let lint_outcome = process_document_for_lint(
-        src.content,
-        src.path,
-        src.slug,
-        "_standalone",
-        page_url,
-        page_index,
-        slug_owner,
-        known_tags,
-        tags_field,
-        standalone_schema,
-        config.site,
-        data_store,
-        templates.page,
-        templates_dir_for_build(config),
-        nav_links_html,
-        custom_css,
-        lint_backlinks_html,
-        "",
-        "",
-        "",
-        "",
-        backlink_count=backlink_count_for(backlink_index, src.slug),
-        markdown_sources~,
-      )
-      let mut k = 0
-      while k < lint_outcome.violations.length() {
-        violations.push(lint_outcome.violations[k])
-        k = k + 1
-      }
-      match lint_outcome.document {
-        Some(doc) => {
-          add_tagged_page(doc, src.slug, tag_pages_by_slug)
-          if doc.updated is Some(value) {
-            updated_dates.set(doc.url, value)
-          }
-          graph_pages.push({
-            slug: src.slug,
-            title: doc.title,
-            url: doc.url,
-            description: doc.description,
-            date: doc.date,
-            weight: doc.weight,
-            content_html: doc.content_html,
-            outgoing: doc.resolved_links,
-          })
-        }
-        None => ()
-      }
-      si = si + 1
-    }
-  }
-
-  // Lint root-level pages
-  if root_sources.length() > 0 {
-    let root_schema = standalone_default_schema(tag_field=tags_field_name(config.site))
-    let mut ri = 0
-    while ri < root_sources.length() {
-      let src = root_sources[ri]
-      let page_url = root_page_url(src.slug)
-      source_urls.set(src.path, page_url)
-      let lint_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
-        None => ""
-      }
-      let lint_outcome = process_document_for_lint(
-        src.content,
-        src.path,
-        src.slug,
-        "_root",
-        page_url,
-        page_index,
-        slug_owner,
-        known_tags,
-        tags_field,
-        root_schema,
-        config.site,
-        data_store,
-        templates.page,
-        templates_dir_for_build(config),
-        nav_links_html,
-        custom_css,
-        lint_backlinks_html,
-        "",
-        "",
-        "",
-        "",
-        backlink_count=backlink_count_for(backlink_index, src.slug),
-        markdown_sources~,
-      )
-      let mut k = 0
-      while k < lint_outcome.violations.length() {
-        violations.push(lint_outcome.violations[k])
-        k = k + 1
-      }
-      match lint_outcome.document {
-        Some(doc) => {
-          add_tagged_page(doc, src.slug, tag_pages_by_slug)
-          if doc.updated is Some(value) {
-            updated_dates.set(doc.url, value)
-          }
-          graph_pages.push({
-            slug: src.slug,
-            title: doc.title,
-            url: doc.url,
-            description: doc.description,
-            date: doc.date,
-            weight: doc.weight,
-            content_html: doc.content_html,
-            outgoing: doc.resolved_links,
-          })
-        }
-        None => ()
-      }
-      ri = ri + 1
-    }
-  }
-
-  i = 0
-  while i < rendered_collections.length() {
-    let coll = rendered_collections[i]
-    let feed_title = config.site.title + " (" + coll.name + ")"
-    let _feed_xml = @rss.render_feed(
-      feed_title,
-      config.site.base_url,
-      coll.pages,
-      config.site.feed_limit,
-      updated_dates~,
-    )
-    let _json_feed_xml = @rss.render_json_feed_from_pages(
-      feed_title,
-      config.site.base_url,
-      coll.pages,
-      config.site.feed_limit,
-      @strutil.absolute_url(
-        config.site.base_url,
-        "/" + coll.name + "/feed.json",
-      ),
-      updated_dates~,
-    )
-    let paginated_index_pages = paginate_with_optional_size(
-      coll.pages,
-      coll.page_size,
-      fn(page_number) { collection_index_page_url(coll.name, page_number) },
-    )
-    let mut page_idx = 0
-    while page_idx < paginated_index_pages.length() {
-      let pagination = paginated_index_pages[page_idx]
-      match
-        render_collection_index(
-          coll.name,
-          pagination,
-          config.site,
-          templates.index,
-          nav_links_html,
-          custom_css,
-          data_store,
-          coll.description,
-        ) {
-        Ok(_) => ()
-        Err(msg) =>
-          violations.push({
-            path: templates_dir_for_build(config) + "/index.html",
-            line: None,
-            column: None,
-            kind: @lint.TemplateSlotError,
-            message: coll.name +
-            " index page " +
-            pagination.page_number.to_string() +
-            ": " +
-            msg,
-          })
-      }
-      page_idx = page_idx + 1
-    }
-    i = i + 1
-  }
-
-  let tag_summaries : Array[@tags.TagSummary] = []
-  i = 0
-  while i < tag_catalog.ordered_slugs.length() {
-    let tag_slug = tag_catalog.ordered_slugs[i]
-    let tag_name = match tag_catalog.name_by_slug.get(tag_slug) {
-      Some(name) => name
-      None => tag_slug
-    }
-    let pages = match tag_pages_by_slug.get(tag_slug) {
-      Some(items) => items
-      None => []
-    }
-    let paginated_tag_pages = paginate_with_optional_size(pages, page_size, fn(
-      page_number,
-    ) {
-      tag_page_url(tag_slug, page_number)
-    })
-    let mut page_idx = 0
-    while page_idx < paginated_tag_pages.length() {
-      let pagination = paginated_tag_pages[page_idx]
-      let tag_page : @tags.TagPage = {
-        tag: tag_name,
-        slug: tag_slug,
-        pages: pagination.documents,
-      }
-      match
-        render_tag_page_html(
-          tag_page,
-          pagination,
-          config.site,
-          templates.tag_page,
-          templates.index,
-          nav_links_html,
-          custom_css,
-          data_store,
-        ) {
-        Ok(_) => ()
-        Err(msg) =>
-          violations.push({
-            path: templates_dir_for_build(config) + "/tag.html",
-            line: None,
-            column: None,
-            kind: @lint.TemplateSlotError,
-            message: "tags/" +
-            tag_slug +
-            " page " +
-            pagination.page_number.to_string() +
-            ": " +
-            msg,
-          })
-      }
-      page_idx = page_idx + 1
-    }
-    tag_summaries.push({ tag: tag_name, slug: tag_slug, count: pages.length() })
-    i = i + 1
-  }
-
-  let paginated_tags_index = paginate_with_optional_size(
-    tag_summaries,
-    page_size,
-    fn(page_number) { tags_index_page_url(page_number) },
-  )
-  i = 0
-  while i < paginated_tags_index.length() {
-    let pagination = paginated_tags_index[i]
-    let tags_index : @tags.TagIndex = { tags: pagination.documents }
-    match
-      render_tags_index_html(
-        tags_index,
-        pagination,
-        config.site,
-        templates.tag_index,
-        templates.index,
-        nav_links_html,
-        custom_css,
-        data_store,
-      ) {
-      Ok(_) => ()
-      Err(msg) =>
-        violations.push({
-          path: templates_dir_for_build(config) + "/tags.html",
-          line: None,
-          column: None,
-          kind: @lint.TemplateSlotError,
-          message: "tags index page " +
-          pagination.page_number.to_string() +
-          ": " +
-          msg,
-        })
-    }
-    i = i + 1
-  }
-
-  // Validate site-wide feed rendering
-  let all_lint_feed_pages : Array[@graph.GraphPage] = []
-  i = 0
-  while i < rendered_collections.length() {
-    let coll = rendered_collections[i]
-    let mut fi = 0
-    while fi < coll.pages.length() {
-      all_lint_feed_pages.push(coll.pages[fi])
-      fi = fi + 1
-    }
-    i = i + 1
-  }
-  let site_feed_enabled = match config.site.site_feed_enabled {
-    Some(enabled) => enabled
-    None => true
-  }
-  if site_feed_enabled && all_lint_feed_pages.length() > 0 {
-    let _site_feed_xml = @rss.render_feed(
-      config.site.title,
-      config.site.base_url,
-      all_lint_feed_pages,
-      config.site.feed_limit,
-      updated_dates~,
-    )
-    let _site_json_feed_xml = @rss.render_json_feed_from_pages(
-      config.site.title,
-      config.site.base_url,
-      all_lint_feed_pages,
-      config.site.feed_limit,
-      @strutil.absolute_url(config.site.base_url, "/feed.json"),
-      updated_dates~,
-    )
-  }
-
-  // Validate the selected dedicated 404 template through the same loader and
-  // renderer as build, including includes and data slots, without publication.
-  let error_template_path = templates_dir_for_build(config) + "/404.html"
-  if @fs.path_exists(error_template_path) {
-    match
-      render_404_page(config, templates, nav_links_html, custom_css, data_store, image_index=page_index) {
-      Ok(_) => ()
-      Err(msg) =>
-        violations.push(
-          template_violation(error_template_path, "404 page: " + msg),
+  if fresh_output && prepared.errors == 0 {
+    output.preflight() catch {
+      @fs.IOError(message) =>
+        prepared.diagnostics.push(
+          build_error(
+            Some(config.output_dir),
+            None,
+            None,
+            "output preflight failed: " + message,
+          ),
         )
     }
   }
-  let _sitemap_xml = @sitemap.render_sitemap(config.site.base_url, graph_pages, updated_dates~)
-  let static_errors : Array[@assets.AssetCopyError] = match config.site.static_allowlist {
-    None => @assets.check_static(config.content_dir, static_dir_name(config.site)).errors
-    Some(_) => {
-      let errors : Array[@assets.AssetCopyError] = []
-      match @assets.read_static_selected(
-        config.content_dir, static_dir_name(config.site), config.site.static_allowlist,
-      ) {
-        Ok(_) => ()
-        Err(err) => errors.push(err)
+  let violations : Array[@lint.LintViolation] = prepared.diagnostics
+    .filter(d => d.severity == @diagnostic.Error)
+    .map(fn(d) {
+      {
+        path: d.path.unwrap_or(config.content_dir),
+        line: d.line,
+        column: d.column,
+        kind: public_diagnostic_kind(d),
+        message: lint_violation_message(d),
       }
-      errors
-    }
-  }
-  i = 0
-  while i < static_errors.length() {
-    let asset_err = static_errors[i]
-    violations.push({
-      path: @assets.error_path(asset_err),
-      line: None,
-      column: None,
-      kind: @lint.IOError,
-      message: @assets.format_error(asset_err),
     })
-    i = i + 1
-  }
-  // Keep lint's existing diagnostics. Only a complete preparation can establish
-  // final output ownership; do not infer fragments from partial render results.
-  {
-    let output = OutputPlan::new(config.output_dir)
-    let prepared = prepare_output(
-      { ..config, force_rebuild: true, },
-      @cache.empty(config.output_dir),
-      output,
-    )
-    if prepared.errors == 0 {
-      if local_links { check_output_local_links(all_sources_for_backlinks, source_urls, config, output, violations, markdown_sources~) }
-      add_link_suggestions(
-        all_sources_for_backlinks, collection_sources, page_index, config, output, violations,
+  // Preserve private coverage advisories as messages without turning successful
+  // validation into an error.
+  for diagnostic in prepared.diagnostics {
+    if diagnostic.code == Some("private_source_coverage") {
+      prepared.messages.push(
+        "[lattice] warning: " +
+        diagnostic.path.unwrap_or("") +
+        ": " +
+        diagnostic.message,
       )
-      check_output_fragments(
-        all_sources_for_backlinks, page_index, source_urls, config, output, violations,
-      )
-    } else {
-      let include_other_errors = violations.is_empty()
-      for diagnostic in prepared.diagnostics {
-        if diagnostic.severity == @diagnostic.Error && (include_other_errors || diagnostic.message.has_prefix("image embed ")) {
-          violations.push({
-            path: diagnostic.path.unwrap_or(config.content_dir),
-            line: diagnostic.line,
-            column: diagnostic.column,
-            kind: if diagnostic.message.has_prefix("image embed ") { @lint.BrokenWikilink } else { @lint.IOError },
-            message: diagnostic.message,
-          })
-        }
-      }
     }
   }
-  { violations, messages, warnings }
+  {
+    violations,
+    messages: prepared.messages,
+    warnings: lint_coverage_warnings(prepared.diagnostics),
+  }
 }
 
 ///|
