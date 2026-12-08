@@ -88,8 +88,8 @@ for (const command of ['serve', 'dev', 'stats', 'init']) { const before = snapsh
 for (const command of ['build', 'inventory']) { const r = run(command, ['--audience', 'private']); assert.equal(r.status, 1); assert.equal(existsSync(output), false); }
 put(config, configText('', null)); rejected('no allowlist');
 put(config, configText('', [], null)); rejected('no index');
-// A private destination cannot sit in the configured publication root, even if
-// that root is unused. The CLI override must not erase the original boundary.
+// A private destination cannot overlap the configured publication root in either
+// direction (inside, equal to, or above it), even if that root is unused.
 for (const publicRoot of [join(root, 'public-unused'), join(root, 'old-release'), './relative-public', `${root}/unused/../normalized-public`]) {
   put(config, configText(`output_dir = ${publicRoot}\n`));
   for (const target of [publicRoot, join(publicRoot, 'memory'), `${publicRoot}/../${publicRoot.split('/').at(-1)}/memory`]) {
@@ -99,6 +99,19 @@ for (const publicRoot of [join(root, 'public-unused'), join(root, 'old-release')
       assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /configured publication output_dir/);
       assert.deepEqual(snapshot(root), before);
     }
+  }
+}
+for (const [publicRoot, parentTarget] of [
+  [join(root, 'nested-unused/public'), join(root, 'nested-unused')],
+  [join(root, 'old-release/public'), join(root, 'old-release')],
+]) {
+  put(config, configText(`output_dir = ${publicRoot}\n`));
+  output = parentTarget;
+  for (const command of ['check', 'inventory', 'build']) {
+    const before = snapshot(root), r = run(command, flags(command));
+    assert.equal(r.status, 1, `parent overlap ${parentTarget}: ${command}`);
+    assert.match(r.stdout + r.stderr, /configured publication output_dir/);
+    assert.deepEqual(snapshot(root), before);
   }
 }
 put(config, configText());

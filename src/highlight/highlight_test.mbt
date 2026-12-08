@@ -997,3 +997,19 @@ test "highlight render highlighted escapes ampersand in token text" {
   assert_true(html.contains("&lt;b&gt;"))
   assert_true(html.contains("&amp;"))
 }
+
+///|
+test "highlight toml negative numbers and ISO dates terminate losslessly" {
+  let src = "offset = -1\n" +
+    "temp = -3.14e-2\n" +
+    "date = 2026-03-15\n" +
+    "ts = 2026-03-15T10:20:30Z\n" +
+    "local = 2026-03-15T10:20:30+02:00\n"
+  let tokens = @highlight.tokenize_toml(src)
+  assert_eq(flatten_text(tokens), src)
+  assert_true(has_token(tokens, "-1", Number))
+  assert_true(has_token(tokens, "-3.14e-2", Number))
+  assert_true(has_token(tokens, "2026-03-15", StringLit))
+  assert_true(has_token(tokens, "2026-03-15T10:20:30Z", StringLit))
+  assert_true(has_token(tokens, "2026-03-15T10:20:30+02:00", StringLit))
+}

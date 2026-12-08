@@ -87,6 +87,17 @@ It also supports data slots of the form:
 
 Data slots read from TOML-style files under `data_dir`.
 
+## Escaping and filters
+
+Authored values from `{{page.*}}`, `{{data.*}}`, and `{{item}}`/`{{item.*}}`
+are filtered first and then HTML-escaped (`&`, `<`, `>`). Filtering before
+escaping keeps `truncate`, `upper`, and `lower` from splitting or mangling HTML
+entities. To emit trusted raw HTML from an authored slot, opt in explicitly with
+`| raw` (for example `{{data.site.footer | raw}}` or
+`{{page.summary | default "<em>None</em>" | raw}}`). Built-in HTML slots such as
+`{{content}}`, `{{body}}`, `{{nav_links}}`, and `{{head_meta}}` emit generated
+markup directly.
+
 ## Page template example
 
 The example page template is:

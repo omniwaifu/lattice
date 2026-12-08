@@ -35,19 +35,14 @@ fn published_markdown_sources(
 }
 
 ///|
-/// The page URL for an ordinary Markdown link written as a path to another
-/// Markdown source, as Obsidian and GitHub write them: `[Docker](Docker.md)` or
-/// `[Cloud](./Cloud/index.md#setup)`. The path is relative to the linking file and
-/// may be percent-encoded. The fragment is kept as written.
-///
-/// Root-relative paths, schemes, queries and links to sources this publication
-/// does not include are left as written, so they stay visible to the local link
-/// audit rather than being guessed.
-fn markdown_source_link(
+/// Resolve a relative Markdown source link against the linking file's directory,
+/// returning `(normalized_source_key, fragment)` when the target spells a
+/// relative `.md` file path. Shared by rendering and public-boundary auditing so
+/// both evaluate the exact same source target.
+fn markdown_source_path(
   target : String,
   source_path : String,
-  published_sources : Map[String, String],
-) -> String? {
+) -> (String, String?)? {
   if target == "" ||
     target.has_prefix("/") ||
     target.has_prefix("#") ||
@@ -74,8 +69,27 @@ fn markdown_source_link(
     Some(end) => source_path[:end].to_owned()
     None => "."
   }
-  guard published_sources.get(source_link_key(directory + "/" + decoded))
-    is Some(url) else {
+  Some((source_link_key(directory + "/" + decoded), fragment))
+}
+
+///|
+/// The page URL for an ordinary Markdown link written as a path to another
+/// Markdown source, as Obsidian and GitHub write them: `[Docker](Docker.md)` or
+/// `[Cloud](./Cloud/index.md#setup)`. The path is relative to the linking file and
+/// may be percent-encoded. The fragment is kept as written.
+///
+/// Root-relative paths, schemes, queries and links to sources this publication
+/// does not include are left as written, so they stay visible to the local link
+/// audit rather than being guessed.
+fn markdown_source_link(
+  target : String,
+  source_path : String,
+  published_sources : Map[String, String],
+) -> String? {
+  guard markdown_source_path(target, source_path) is Some((key, fragment)) else {
+    return None
+  }
+  guard published_sources.get(key) is Some(url) else {
     return None
   }
   match fragment {

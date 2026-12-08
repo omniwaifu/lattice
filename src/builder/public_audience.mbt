@@ -14,12 +14,13 @@ pub extend Audience with Eq::{equal, not_equal}
 priv struct PublicProjection {
   denied_names : Map[String, Bool]
   denied_paths : Map[String, Bool]
+  denied_sources : Map[String, Bool]
   selected_404 : Array[SourceFile]
 }
 
 ///|
 fn PublicProjection::new() -> PublicProjection {
-  { denied_names: Map([]), denied_paths: Map([]), selected_404: [] }
+  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), selected_404: [] }
 }
 
 ///|
@@ -66,6 +67,7 @@ fn project_public_sources(
     output.exclude_page(source.path, config.output_dir + public_url_output_path(url), reason)
     projection.denied_names.set(@wikilink.lookup_key(source.slug), true)
     projection.denied_paths.set(public_route_key(url), true)
+    projection.denied_sources.set(source_link_key(source.path), true)
     // Local Markdown source spellings are identities too, even when an
     // explicitly copied asset would otherwise satisfy the same URL.
     let relative = @path.Path(source.path).relative(base=@path.Path(config.content_dir)).to_string()
@@ -141,6 +143,7 @@ fn public_audit_sources(
 fn check_public_boundary(
   collections : Array[CollectionSources],
   page_index : Map[String, String],
+  markdown_sources : Map[String, String],
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
@@ -185,7 +188,20 @@ fn check_public_boundary(
         }
       }
       for target in @markdown.extract_link_destinations(fm.body, include_images=true) {
-        if local_link_destination(target, url, base) is Ok(Some((route, _))) && public_route_denied(projection, route) {
+        let denied_source = match markdown_source_path(target, source.path) {
+          Some((key, _)) => projection.denied_sources.contains(key)
+          None => false
+        }
+        let destination = match
+          markdown_source_link(target, source.path, markdown_sources) {
+          Some(rewritten) => base + rewritten
+          None => target
+        }
+        let denied_route = match local_link_destination(destination, url, base) {
+          Ok(Some((route, _))) => public_route_denied(projection, route)
+          _ => false
+        }
+        if denied_source || denied_route {
           diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: None, column: None, kind: @lint.PublicationVisibilityError, message: "local link '" + target + "': reference crosses the public audience boundary" }))
         }
       }

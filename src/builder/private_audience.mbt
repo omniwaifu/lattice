@@ -69,12 +69,15 @@ fn private_base_url_allowed(base : String) -> Bool {
 }
 
 ///|
-/// Reject the known publication root, not every server/sync root on the machine.
+/// Reject overlap with the known publication root in either direction, not every
+/// server/sync root on the machine.
 fn validate_private_destination(config : BuildConfig) -> Unit raise @fs.IOError {
   let public_root = config.site.output_dir.unwrap_or("./dist")
-  if fresh_path_contains(@path.Path(public_root).resolve().normalize(),
-    @path.Path(config.output_dir).resolve().normalize()) {
-    raise @fs.IOError("private output must be outside the configured publication output_dir (default ./dist): " + public_root)
+  let resolved_public = @path.Path(public_root).resolve().normalize()
+  let resolved_output = @path.Path(config.output_dir).resolve().normalize()
+  if fresh_path_contains(resolved_public, resolved_output) ||
+    fresh_path_contains(resolved_output, resolved_public) {
+    raise @fs.IOError("private output must not overlap the configured publication output_dir (default ./dist): " + public_root)
   }
   if !private_base_url_allowed(config.site.base_url) {
     raise @fs.IOError("private audience requires base_url = / or an http(s) loopback origin using 127.0.0.1 or [::1], with an optional port 1-65535 and no path")

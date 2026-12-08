@@ -868,3 +868,147 @@ test "cache I/O raises typed errors and preserves round trips" {
   }
   assert_true(unwritable)
 }
+
+///|
+fn published_files_snapshot(
+  dir : String,
+) -> Array[PublicationSnapshotEntry] raise {
+  publication_snapshot(dir).filter(entry => {
+    entry.path != ".lattice-cache" &&
+    !entry.path.has_prefix(".lattice-cache/") &&
+    entry.path != ".lattice-manifest.json"
+  })
+}
+
+///|
+fn assert_incremental_matches_clean(
+  config : @builder.BuildConfig,
+  label : String,
+) -> Unit raise {
+  let clean_dir = config.output_dir + "-clean-" + label
+  let clean_cfg : @builder.BuildConfig = {
+    ..config,
+    output_dir: clean_dir,
+    force_rebuild: true,
+  }
+  let clean = @builder.build(clean_cfg, @cache.empty(clean_dir))
+  assert_eq(clean.errors, 0, msg="clean build failed for " + label)
+  assert_eq(
+    published_files_snapshot(config.output_dir),
+    published_files_snapshot(clean_dir),
+    msg="incremental output diverged from clean build for " + label,
+  )
+}
+
+///|
+test "incremental output matches clean build after draft toggle, markdown link edit, and alias edit" {
+  let base = publication_fixture("incremental_parity")
+  let templates_dir = base.site.templates_dir.unwrap()
+  @fs.write_string_to_file(
+    templates_dir + "/page.html",
+    "<html><head><title>{{title}}</title></head><body>{{content}}{{backlinks}}</body></html>\n",
+  )
+  let config : @builder.BuildConfig = {
+    ..base,
+    site: @config.parse(
+      @fs.read_file_to_string(base.config_path) + "wikilink_aliases = true\n",
+    ).unwrap(),
+  }
+  let alpha = config.content_dir + "/posts/alpha.md"
+  let beta = config.content_dir + "/posts/beta.md"
+  let gamma = config.content_dir + "/posts/gamma.md"
+  let home = config.content_dir + "/index.md"
+
+  // 1. Seed build: alpha links to beta via a Markdown source link and to gamma via an alias;
+  // root index.md also links to beta via a relative Markdown source link.
+  @fs.write_string_to_file(
+    alpha,
+    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 1 linking [Beta](beta.md) and [[GammaAlias]].\n",
+  )
+  @fs.write_string_to_file(
+    beta,
+    "---\ntitle: Beta\ndate: 2026-01-03\n---\nBeta body.\n",
+  )
+  @fs.write_string_to_file(
+    gamma,
+    "---\ntitle: Gamma\ndate: 2026-01-04\naliases: [GammaAlias]\n---\nGamma body.\n",
+  )
+  @fs.write_string_to_file(
+    home,
+    "---\ntitle: Home\n---\nRoot links to [Beta](posts/beta.md).\n",
+  )
+  assert_eq(@builder.build(config, @cache.empty(config.output_dir)).errors, 0)
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+  )
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains("/posts/alpha/"),
+  )
+  assert_incremental_matches_clean(config, "seed")
+
+  // 2. Draft toggle: mark alpha as draft with updated V2 body, build without --drafts
+  // (must not poison cache with unwritten V2), then build with --drafts.
+  @fs.write_string_to_file(
+    alpha,
+    "---\ntitle: Alpha\ndate: 2026-01-02\ndraft: true\n---\nVersion 2 draft body linking [Beta](beta.md).\n",
+  )
+  let inc_no_drafts = publication_incremental(config)
+  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  let inc_with_drafts : @builder.BuildConfig = { ..inc_no_drafts, include_drafts: true }
+  assert_eq(@builder.build(inc_with_drafts, publication_load_cache(config)).errors, 0)
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("Version 2 draft body"),
+  )
+  assert_incremental_matches_clean(inc_with_drafts, "draft_toggle_reinclude")
+
+  // Toggle alpha back to published (V3) and remove its Markdown link to beta.
+  @fs.write_string_to_file(
+    alpha,
+    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 3 linking [[GammaAlias]] only.\n",
+  )
+  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_incremental_matches_clean(inc_no_drafts, "markdown_link_removed_collection")
+
+  // 3. Remove the root page's Markdown link to beta: beta's backlinks must clear.
+  @fs.write_string_to_file(
+    home,
+    "---\ntitle: Home\n---\nRoot has no outgoing links.\n",
+  )
+  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_false(
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("Backlinks"),
+  )
+  assert_incremental_matches_clean(inc_no_drafts, "markdown_link_removed_root")
+
+  // 4. Alias edit: move GammaAlias from gamma to beta without touching alpha.
+  @fs.write_string_to_file(
+    gamma,
+    "---\ntitle: Gamma\ndate: 2026-01-04\n---\nGamma body without alias.\n",
+  )
+  @fs.write_string_to_file(
+    beta,
+    "---\ntitle: Beta\ndate: 2026-01-03\naliases: [GammaAlias]\n---\nBeta now owns GammaAlias.\n",
+  )
+  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("href=\"/posts/beta/\""),
+  )
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+  )
+  assert_false(
+    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains("/posts/alpha/"),
+  )
+  assert_incremental_matches_clean(inc_no_drafts, "alias_moved")
+
+  // 5. Remove the aliased wikilink from alpha: beta's backlinks must clear.
+  @fs.write_string_to_file(
+    alpha,
+    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 4 with no links.\n",
+  )
+  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_false(
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+  )
+  assert_incremental_matches_clean(inc_no_drafts, "alias_link_removed")
+}

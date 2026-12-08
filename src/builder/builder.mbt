@@ -4945,9 +4945,80 @@ fn dependency_manifest_entries(
 }
 
 ///|
+///|
+fn source_output_path(
+  config : BuildConfig,
+  collection_name : String,
+  slug : String,
+) -> String {
+  if collection_name == "_standalone" {
+    standalone_output_path(config.output_dir, slug)
+  } else if collection_name == "_root" {
+    root_output_path(config.output_dir, slug)
+  } else {
+    page_output_path(config, collection_name, slug)
+  }
+}
+
+///|
+/// Resolve canonical link targets (wikilinks including aliases plus Markdown
+/// source links) for every authored source so incremental invalidation tracks
+/// the same targets that `build_backlink_index` uses, including draft referrers.
+fn resolved_link_targets_by_source(
+  all_sources : Array[CollectionSources],
+  page_index : Map[String, String],
+  allow_missing_frontmatter? : Bool = false,
+) -> Map[String, Array[String]] {
+  let canonical_by_url : Map[String, String] = Map([])
+  let slug_by_source_path : Map[String, String] = Map([])
+  for coll in all_sources {
+    for src in coll.sources {
+      let url = authored_source_url(coll.definition.name, src.slug)
+      canonical_by_url.set(url, src.slug)
+      slug_by_source_path.set(source_link_key(src.path), src.slug)
+    }
+  }
+  let targets_by_path : Map[String, Array[String]] = Map([])
+  for coll in all_sources {
+    for src in coll.sources {
+      let body = match
+        @frontmatter.parse_with_policy(src.content, allow_missing_frontmatter~) {
+        Ok(fm) => fm.body
+        Err(_) => src.content
+      }
+      let unique : Map[String, Bool] = Map([])
+      let targets : Array[String] = []
+      for raw in @wikilink.extract(body, src.slug) {
+        let key = @wikilink.lookup_key(raw.target)
+        let canonical = match page_index.get(key) {
+          Some(url) => canonical_by_url.get(url).unwrap_or(key)
+          None => key
+        }
+        if canonical != "" && !unique.contains(canonical) {
+          unique.set(canonical, true)
+          targets.push(canonical)
+        }
+      }
+      for link in @markdown.extract_links(body) {
+        let (target, _) = link
+        if markdown_source_path(target, src.path) is Some((key, _)) &&
+          slug_by_source_path.get(key) is Some(canonical) &&
+          canonical != "" &&
+          !unique.contains(canonical) {
+          unique.set(canonical, true)
+          targets.push(canonical)
+        }
+      }
+      targets_by_path.set(src.path, targets)
+    }
+  }
+  targets_by_path
+}
+
+///|
 fn build_incremental_state(
   config : BuildConfig,
-  collection_sources : Array[CollectionSources],
+  all_sources : Array[CollectionSources],
   collections : Array[@collections.CollectionDef],
   messages : Array[String],
 ) -> IncrementalState {
@@ -5011,13 +5082,15 @@ fn build_incremental_state(
   }
 
   i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
+  while i < all_sources.length() {
+    let coll = all_sources[i]
     let mut j = 0
     while j < coll.sources.length() {
       let src = coll.sources[j]
-      let out = page_output_path(config, coll.definition.name, src.slug)
-      let root_out_missing = is_root_page_for_site(config.site, src.slug) &&
+      let out = source_output_path(config, coll.definition.name, src.slug)
+      let root_out_missing = coll.definition.name != "_standalone" &&
+        coll.definition.name != "_root" &&
+        is_root_page_for_site(config.site, src.slug) &&
         !@fs.path_exists(root_page_output_path(config))
       let changed = match previous_entries.get(src.path) {
         Some(previous) =>
@@ -5041,20 +5114,21 @@ fn build_incremental_state(
 ///|
 fn source_manifest_entries(
   config : BuildConfig,
-  collection_sources : Array[CollectionSources],
+  all_sources : Array[CollectionSources],
+  resolved_targets : Map[String, Array[String]],
 ) -> Array[@manifest.ManifestEntry] {
   let entries : Array[@manifest.ManifestEntry] = []
   let mut i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
+  while i < all_sources.length() {
+    let coll = all_sources[i]
     let mut j = 0
     while j < coll.sources.length() {
       let src = coll.sources[j]
       entries.push({
         src: src.path,
         mtime: src.stamp,
-        out: page_output_path(config, coll.definition.name, src.slug),
-        targets: src.link_targets,
+        out: source_output_path(config, coll.definition.name, src.slug),
+        targets: resolved_targets.get(src.path).unwrap_or(src.link_targets),
       })
       j = j + 1
     }
@@ -5066,7 +5140,8 @@ fn source_manifest_entries(
 ///|
 fn write_manifest(
   config : BuildConfig,
-  collection_sources : Array[CollectionSources],
+  all_sources : Array[CollectionSources],
+  resolved_targets : Map[String, Array[String]],
   collections : Array[@collections.CollectionDef],
   output : OutputPlan,
 ) -> Result[Unit, String] {
@@ -5075,7 +5150,7 @@ fn write_manifest(
     Ok(entries) => entries
     Err(msg) => return Err(msg)
   }
-  let entries = source_manifest_entries(config, collection_sources)
+  let entries = source_manifest_entries(config, all_sources, resolved_targets)
   let merged : Array[@manifest.ManifestEntry] = []
   let mut i = 0
   while i < dependency_entries.length() {
@@ -5104,22 +5179,26 @@ fn write_manifest(
 ///|
 fn mark_backlink_targets_changed(
   incremental : IncrementalState,
-  collection_sources : Array[CollectionSources],
+  all_sources : Array[CollectionSources],
+  resolved_targets : Map[String, Array[String]],
 ) -> Map[String, Bool] {
   let affected : Map[String, Bool] = Map([])
   let current_sources : Map[String, Bool] = Map([])
   let mut i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
+  while i < all_sources.length() {
+    let coll = all_sources[i]
     let mut j = 0
     while j < coll.sources.length() {
       let src = coll.sources[j]
       current_sources.set(src.path, true)
       if incremental.changed_sources.contains(src.path) {
         affected.set(src.slug, true)
+        let current_targets = resolved_targets
+          .get(src.path)
+          .unwrap_or(src.link_targets)
         let mut k = 0
-        while k < src.link_targets.length() {
-          affected.set(src.link_targets[k], true)
+        while k < current_targets.length() {
+          affected.set(current_targets[k], true)
           k = k + 1
         }
         match incremental.previous_entries.get(src.path) {
@@ -5626,11 +5705,16 @@ fn prepare_output(
     title_paths~,
   )
   let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+  let resolved_targets = resolved_link_targets_by_source(
+    all_sources_for_backlinks,
+    page_index,
+    allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+  )
   let incremental = build_incremental_state(
-    config, collection_sources, collections, messages,
+    config, all_sources_for_backlinks, collections, messages,
   )
   let backlink_affected = mark_backlink_targets_changed(
-    incremental, collection_sources,
+    incremental, all_sources_for_backlinks, resolved_targets,
   )
   let next_cache_store = @cache.empty(config.output_dir)
 
@@ -5945,7 +6029,12 @@ fn prepare_output(
               }
               // Unchanged pages already have [skip] message and unchanged
               // counter incremented in the write_result assignment above.
-              @cache.remember(next_cache_store, src.slug, page_fingerprint)
+              // Never record a fingerprint for a skipped draft: its HTML was
+              // not written to disk, so caching it would cause a later
+              // `--drafts` build to skip writing the updated page.
+              if !should_skip_draft {
+                @cache.remember(next_cache_store, src.slug, page_fingerprint)
+              }
 
               // Generate redirect pages if redirect_from is specified
               let redirects_generated = if should_skip_draft {
@@ -7091,7 +7180,10 @@ fn prepare_output(
       }
     }
     if error_count == 0 && !output.fresh_output {
-      match write_manifest(config, collection_sources, collections, output) {
+      match
+        write_manifest(
+          config, all_sources_for_backlinks, resolved_targets, collections, output,
+        ) {
         Ok(_) => ()
         Err(msg) => {
           diagnostics.push(
@@ -7374,7 +7466,9 @@ fn prepare_output(
       else { public_audit_sources(all_sources_for_backlinks, output) }
     if explicit_audience { source_urls.set(config.content_dir + "/404.md", "/404.html") }
     if public_mode {
-      check_public_boundary(audit_sources, page_index, config, output, diagnostics)
+      check_public_boundary(
+        audit_sources, page_index, markdown_sources, config, output, diagnostics,
+      )
     }
     let image_errors : Array[@lint.LintViolation] = []
     check_image_embeds(all_sources_for_backlinks, config, page_index, output, image_errors)

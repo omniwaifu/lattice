@@ -328,3 +328,136 @@ test "public root discovery deduplicates raw standalone files without suppressin
   assert_true(@fs.read_file_to_string(config.output_dir + "/alpha/index.html").contains("PUBLIC_STANDALONE_SENTINEL"))
   assert_false(@fs.path_exists(config.output_dir + "/posts/alpha/index.html"))
 }
+
+///|
+test "public audience rejects relative markdown source links to private notes even with allowlisted static collision" {
+  let base = publication_fixture("audience_relative_md_private")
+  let config = {
+    ..base,
+    site: @config.parse(
+      @fs.read_file_to_string(base.config_path) +
+      "static_allowlist = [\"posts/alpha/beta.md\"]\n",
+    ).unwrap(),
+  }
+  @fs.create_dir(config.content_dir + "/static/posts")
+  @fs.create_dir(config.content_dir + "/static/posts/alpha")
+  @fs.write_string_to_file(
+    config.content_dir + "/static/posts/alpha/beta.md",
+    "Allowlisted static file at the naive URL path.",
+  )
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/beta.md",
+    public_audience_source("private", "# Evidence\nPRIVATE_SIBLING_SENTINEL"),
+  )
+  @fs.write_string_to_file(
+    config.content_dir + "/secret.md",
+    public_audience_source("private", "PRIVATE_ROOT_SENTINEL"),
+  )
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/gamma.md",
+    public_audience_source("public", "PUBLIC_SIBLING_SENTINEL"),
+  )
+  // Keep a prior published directory next to the target to confirm refused builds never touch it.
+  let prior = config.output_dir + "-existing"
+  @fs.create_dir(prior)
+  @fs.write_string_to_file(prior + "/index.html", "EXISTING_RELEASE_SENTINEL")
+  let prior_before = publication_snapshot(prior)
+
+  for body in [
+    "[sibling](beta.md)",
+    "[sibling fragment](./beta.md#evidence)",
+    "[encoded](%62eta.md)",
+    "[parent](../secret.md)",
+  ] {
+    @fs.write_string_to_file(
+      config.content_dir + "/posts/alpha.md",
+      public_audience_source("public", body),
+    )
+    let inv = @builder.inventory(
+      config,
+      fresh_output=true,
+      audience=Some(@builder.Audience::Public),
+    )
+    assert_false(inv.ready)
+    assert_true(
+      inv.diagnostics.any(d => d.code == Some("E015") && d.message.contains("public audience boundary")),
+    )
+    let chk = @builder.check(config, audience=Some(@builder.Audience::Public))
+    assert_true(
+      chk.violations.any(v => v.kind == @lint.PublicationVisibilityError && v.message.contains("public audience boundary")),
+    )
+    let built = @builder.build(
+      config,
+      @cache.empty(config.output_dir),
+      fresh_output=true,
+      audience=Some(@builder.Audience::Public),
+    )
+    assert_true(built.errors > 0)
+    assert_true(
+      built.diagnostics.any(d => d.code == Some("E015") && d.message.contains("public audience boundary")),
+    )
+    assert_false(@fs.path_exists(config.output_dir))
+    assert_eq(publication_snapshot(prior), prior_before)
+  }
+
+  // Positive control: relative link to a public sibling resolves and publishes cleanly.
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/alpha.md",
+    public_audience_source("public", "[public sibling](gamma.md)"),
+  )
+  assert_eq(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length(), 0)
+  assert_eq(
+    @builder.build(
+      config,
+      @cache.empty(config.output_dir),
+      fresh_output=true,
+      audience=Some(@builder.Audience::Public),
+    ).errors,
+    0,
+  )
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("href=\"/posts/gamma/\""),
+  )
+  assert_eq(publication_snapshot(prior), prior_before)
+}
+
+///|
+test "private audience rejects output directory above configured publication output_dir" {
+  let base = publication_fixture("audience_private_parent_overlap")
+  let parent_dir = base.output_dir + "-parent"
+  let nested_public = parent_dir + "/public"
+  let config = {
+    ..base,
+    output_dir: parent_dir,
+    site: @config.parse(
+      @fs.read_file_to_string(base.config_path) +
+      "base_url = http://127.0.0.1:8000\n" +
+      "output_dir = " + nested_public + "\n" +
+      "static_allowlist = []\n" +
+      "content_index_file = content-index.json\n",
+    ).unwrap(),
+  }
+  assert_false(@fs.path_exists(parent_dir))
+  assert_false(
+    @builder.inventory(
+      config,
+      fresh_output=true,
+      audience=Some(@builder.Audience::Private),
+    ).ready,
+  )
+  assert_true(
+    @builder.check(config, audience=Some(@builder.Audience::Private)).violations.length() >
+    0,
+  )
+  let built = @builder.build(
+    config,
+    @cache.empty(config.output_dir),
+    fresh_output=true,
+    audience=Some(@builder.Audience::Private),
+  )
+  assert_true(built.errors > 0)
+  assert_true(
+    built.diagnostics.any(d => d.message.contains("configured publication output_dir")),
+  )
+  assert_false(@fs.path_exists(parent_dir))
+}

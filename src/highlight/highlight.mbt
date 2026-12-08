@@ -1458,12 +1458,41 @@ pub fn tokenize_toml(source : String) -> Array[Token] {
         @strutil.is_digit(@strutil.char_at(source, i + 1))
       ) {
       let buf = StringBuilder()
+      let is_negative = c == '-'
+      if is_negative {
+        buf.write_char('-')
+        i = i + 1
+      }
       i = read_while(
         source,
         i,
         fn(ch) { @strutil.is_digit(ch) || ch == '_' },
         buf,
       )
+      // ISO date / datetime literals such as 2026-03-15 or 2026-03-15T10:20:30Z
+      if !is_negative &&
+        i + 1 < n &&
+        @strutil.char_at(source, i) == '-' &&
+        @strutil.is_digit(@strutil.char_at(source, i + 1)) {
+        i = read_while(
+          source,
+          i,
+          fn(ch) {
+            @strutil.is_digit(ch) ||
+            ch == '-' ||
+            ch == ':' ||
+            ch == 'T' ||
+            ch == 't' ||
+            ch == 'Z' ||
+            ch == 'z' ||
+            ch == '.' ||
+            ch == '+'
+          },
+          buf,
+        )
+        push_token(tokens, TokenKind::StringLit, buf)
+        continue
+      }
       if i < n && @strutil.char_at(source, i) == '.' {
         buf.write_char('.')
         i = i + 1
@@ -1496,18 +1525,7 @@ pub fn tokenize_toml(source : String) -> Array[Token] {
           buf,
         )
       }
-      let text = buf.to_string()
-      if text.contains("-") &&
-        (
-          text.contains("T") ||
-          text.contains(" ") ||
-          text.contains("Z") ||
-          (text.contains("+") && text.length() > 3)
-        ) {
-        push_token(tokens, TokenKind::StringLit, buf)
-      } else {
-        push_token(tokens, TokenKind::Number, buf)
-      }
+      push_token(tokens, TokenKind::Number, buf)
       continue
     }
     if c == '[' {

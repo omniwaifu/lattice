@@ -194,10 +194,25 @@ put(privateSource, secretNote(0));
 // Public references to excluded Markdown never succeed through alias/fragment,
 // Markdown syntax, or an unrelated writer claiming the same output path.
 const publicOriginal = readFileSync(publicSource, 'utf8');
-for (const body of ['[[EXCLUDED_PATH_private]]', '[[EXCLUDED_ALIAS_0#Evidence|label]]', '[private](EXCLUDED_PATH_private.md)', '[private](/notes/excluded-path-private/)', '![private](/static/withheld.bin)', '![[withheld.bin]]']) {
-  put(publicSource, note('Source', 'public', body)); reject(body);
+for (const [body, pattern] of [
+  ['[[EXCLUDED_PATH_private]]', /public audience boundary/],
+  ['[[EXCLUDED_ALIAS_0#Evidence|label]]', /public audience boundary/],
+  ['[private](EXCLUDED_PATH_private.md)', /public audience boundary/],
+  ['[private](./EXCLUDED_PATH_private.md#evidence)', /public audience boundary/],
+  ['[private](/notes/excluded-path-private/)', /public audience boundary/],
+  ['![private](/static/withheld.bin)', null],
+  ['![[withheld.bin]]', null],
+]) {
+  put(publicSource, note('Source', 'public', body)); reject(body, [], pattern);
 }
 put(publicSource, publicOriginal);
+// Relative .md links in external collections outside content_dir must also fail
+// with a public audience boundary error, even when existing releases sit nearby.
+const externalPublic = join(root, 'external/outside.md');
+const externalOriginal = readFileSync(externalPublic, 'utf8');
+put(externalPublic, note('Outside', 'public', '[private](EXCLUDED_PATH_external.md)'));
+reject('external relative markdown source link', [], /public audience boundary/);
+put(externalPublic, externalOriginal);
 for (const owner of ['static', 'redirect', 'generated']) {
   put(publicSource, publicOriginal);
   const victim = owner === 'generated' ? join(content, 'notes.md') : privateSource;
@@ -211,10 +226,10 @@ for (const owner of ['static', 'redirect', 'generated']) {
   next();
   const collisionPlan = preview([]);
   assert.ok(collisionPlan.entries.some(e => e.status === 'planned' && e.path === url.slice(1) + 'index.html'), `${owner}: missing canonical collision owner`);
-  // .md source paths also reject, but are not evidence of a route collision:
-  // ordinary site routing does not resolve source filenames to output URLs.
+  // Relative .md source paths resolve against the linking file just like rendering,
+  // so they trigger the same public audience boundary violation.
   for (const body of [`[excluded](${url})`, `[excluded](${owner === 'generated' ? '../notes.md' : 'EXCLUDED_PATH_private.md'})`, `[[${owner === 'generated' ? 'notes' : 'EXCLUDED_PATH_private'}]]`]) {
-    put(publicSource, note('Source', 'public', body)); reject(`${owner} collision: ${victim}: ${body}`, [], body.includes('.md') ? null : /public audience boundary/);
+    put(publicSource, note('Source', 'public', body)); reject(`${owner} collision: ${victim}: ${body}`, [], /public audience boundary/);
   }
   put(config, configText());
   if (owner === 'redirect') unlinkSync(join(content, 'notes/redirector.md'));

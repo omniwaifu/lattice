@@ -89,7 +89,7 @@ pub impl Show for TemplateSlot with fn output(self, logger) {
 pub(all) enum TemplatePart {
   Text(String)
   Slot(TemplateSlot, Array[Filter]) // {{slot_name | filter1 | filter2}}
-  DataSlot(String, Array[String]) // file name, key path
+  DataSlot(String, Array[String], Array[Filter]) // file name, key path, filters
   FrontmatterSlot(String, Array[Filter]) // {{page.field_name | filter1}} — key into validated frontmatter
   Include(String) // filename to include, resolved at load time
   Layout(String) // layout filename, resolved at load time
@@ -127,6 +127,7 @@ enum Filter {
   Truncate(Int) // truncate to N chars, append "..." if truncated
   DatePart(String) // extract "year"|"month"|"day" from date string
   Default(String) // fallback if slot renders empty
+  Raw // opt out of default HTML escaping on authored slots
 }
 
 ///|
@@ -271,6 +272,9 @@ fn parse_single_filter(seg : String) -> Result[Filter, String] {
     let val = @strutil.trim(@strutil.substr(seg, i, n))
     return Ok(Filter::Default(val))
   }
+  if name == "raw" {
+    return Ok(Filter::Raw)
+  }
   // Unknown filter — return error instead of silent no-op
   Err(name)
 }
@@ -329,6 +333,19 @@ fn apply_filter(value : String, filter : Filter) -> String {
       }
     DatePart(part) => extract_date_part(value, part)
     Default(fallback) => if value.is_empty() { fallback } else { value }
+    Raw => value
+  }
+}
+
+///|
+/// Apply text filters before HTML-escaping authored content. Raw HTML output
+/// requires an explicit `| raw` filter.
+fn render_authored_value(value : String, filters : Array[Filter]) -> String {
+  let filtered = apply_filters(value, filters)
+  if filters.contains(Filter::Raw) {
+    filtered
+  } else {
+    @html.escape_html_body(filtered)
   }
 }
 
@@ -700,10 +717,12 @@ fn parse_template_recursive(
       }
 
       // Check if this is a loop item slot {{item}} or {{item.field}}
-      // (but also allow filters: {{item | upper}})
+      // (with optional filters such as {{item | upper}} or {{item|raw}})
       if slot_name == "item" ||
         @strutil.starts_with(slot_name, "item.") ||
-        @strutil.starts_with(slot_name, "item |") {
+        @strutil.starts_with(slot_name, "item|") ||
+        @strutil.starts_with(slot_name, "item ") ||
+        @strutil.starts_with(slot_name, "item\t") {
         let (name_part, item_filters) = match parse_filters(slot_name) {
           Ok(pair) => pair
           Err(name) =>
@@ -713,18 +732,22 @@ fn parse_template_recursive(
               ),
             )
         }
+        if name_part == "item" {
+          parts.push(LoopItemSlot([], item_filters))
+          i = close + 2
+          text_start = i
+          continue
+        }
         if @strutil.starts_with(name_part, "item.") {
           let field = @strutil.trim(
             @strutil.substr(name_part, 5, name_part.length()),
           )
           let item_fields = split_dot_template(field)
           parts.push(LoopItemSlot(item_fields, item_filters))
-        } else {
-          parts.push(LoopItemSlot([], item_filters))
+          i = close + 2
+          text_start = i
+          continue
         }
-        i = close + 2
-        text_start = i
-        continue
       }
 
       // Check if this is a conditional block opening {{?slot}}
@@ -813,8 +836,7 @@ fn parse_template_recursive(
       }
 
       // Check if this is a closing tag (shouldn't appear here)
-      if @strutil.char_at(slot_name, 0) == '/' &&
-        @strutil.char_at(slot_name, 1) == '?' {
+      if slot_name.has_prefix("/") {
         return Err(ParseError("unexpected closing tag"))
       }
 
@@ -836,9 +858,18 @@ fn parse_template_recursive(
         }
         parts.push(Layout(filename))
       } else if @strutil.starts_with(slot_name, "data.") {
-        // Data slots don't support filters currently
-        match parse_data_slot_name(slot_name) {
-          Ok((file, key_path)) => parts.push(DataSlot(file, key_path))
+        let (name_part, data_filters) = match parse_filters(slot_name) {
+          Ok(pair) => pair
+          Err(name) =>
+            return Err(
+              UnknownFilter(
+                "unknown filter '" + name + "' in '{{" + slot_name + "}}'",
+              ),
+            )
+        }
+        match parse_data_slot_name(name_part) {
+          Ok((file, key_path)) =>
+            parts.push(DataSlot(file, key_path, data_filters))
           Err(e) => return Err(e)
         }
       } else if @strutil.starts_with(slot_name, "page.") {
@@ -1015,12 +1046,13 @@ fn render_body_parts(
               () // missing slot renders empty in conditional/each body
             }
         }
-      DataSlot(file, key_path) =>
+      DataSlot(file, key_path, filters) =>
         if strict {
           match data_store {
             Some(store) =>
               match @data.resolve_string(store, file, key_path) {
-                Ok(value) => out.write_string(value)
+                Ok(value) =>
+                  out.write_string(render_authored_value(value, filters))
                 Err(_) => {
                   let path = StringBuilder()
                   path.write_string("data.")
@@ -1048,30 +1080,27 @@ fn render_body_parts(
             }
           }
         } else {
-          // Inside conditional/each: missing data renders as empty
-          match data_store {
+          // Inside conditional/each: missing data renders as empty (or default)
+          let raw = match data_store {
             Some(store) =>
               match @data.resolve_string(store, file, key_path) {
-                Ok(v) => out.write_string(v)
-                Err(_) => ()
+                Ok(v) => v
+                Err(_) => ""
               }
-            None => ()
+            None => ""
+          }
+          let rendered = render_authored_value(raw, filters)
+          if rendered.length() > 0 {
+            out.write_string(rendered)
           }
         }
-      FrontmatterSlot(field, filters) =>
-        match page_fields.get(field) {
-          Some(value) =>
-            out.write_string(
-              apply_filters(@html.escape_html_body(value), filters),
-            )
-          None => {
-            // Missing field: apply filters to empty string so Default can kick in
-            let rendered = apply_filters("", filters)
-            if rendered.length() > 0 {
-              out.write_string(rendered)
-            }
-          }
+      FrontmatterSlot(field, filters) => {
+        let raw = page_fields.get(field).unwrap_or("")
+        let rendered = render_authored_value(raw, filters)
+        if rendered.length() > 0 {
+          out.write_string(rendered)
         }
+      }
       ConditionalBlock(slot, body_parts) =>
         // Render body only if slot is non-empty
         match slots.get(slot) {
@@ -1167,12 +1196,12 @@ fn render_body_parts(
         match loop_ctx {
           DataCtx(item) =>
             match resolve_loop_item_field(item, field_path) {
-              Some(v) => out.write_string(apply_filters(v, filters))
+              Some(v) => out.write_string(render_authored_value(v, filters))
               None => ()
             }
           StringCtx(s) =>
             if field_path.length() == 0 {
-              out.write_string(apply_filters(s, filters))
+              out.write_string(render_authored_value(s, filters))
             } // else: sub-field on string → render empty
           NoCtx => () // outside loop → render empty
         }
@@ -1309,11 +1338,11 @@ pub fn render_template_with_data(
       layout_offsets.set(Body, child_offsets)
       let layout_ranges = slot_ranges.copy()
       layout_ranges.set(Body, child_ranges)
-      // Render layout with all slots including body
-      render_parts(
+      // Render layout recursively so multi-level layout chains apply all ancestors
+      render_template_with_data(
         layout,
         layout_slots,
-        Some(data_store),
+        data_store,
         page_fields,
         page_field_arrays,
         slot_offsets=layout_offsets,
@@ -1378,7 +1407,8 @@ fn parse_template_with_layout_chain(
       match parts[i] {
         Text(s) => result.push(Text(s))
         Slot(slot, filters) => result.push(Slot(slot, filters))
-        DataSlot(file, keys) => result.push(DataSlot(file, keys))
+        DataSlot(file, keys, filters) =>
+          result.push(DataSlot(file, keys, filters))
         FrontmatterSlot(field, filters) =>
           result.push(FrontmatterSlot(field, filters))
         Layout(path) => result.push(Layout(path))
@@ -1558,9 +1588,10 @@ fn parse_template_with_layout_chain(
 /// but schema has no subtitle field" at --check time.
 pub fn collect_frontmatter_refs(tpl : Template) -> Array[String] {
   let refs : Array[String] = []
-  collect_refs_from_parts(tpl.parts, refs)
-  if tpl.layout is Some(layout_tpl) {
-    collect_refs_from_parts(layout_tpl.parts, refs)
+  let mut current : Template? = Some(tpl)
+  while current is Some(layer) {
+    collect_refs_from_parts(layer.parts, refs)
+    current = layer.layout
   }
   refs
 }
@@ -1600,7 +1631,7 @@ fn collect_refs_from_part(part : TemplatePart, refs : Array[String]) -> Unit {
     DataEachBlock(_, _, body) => collect_refs_from_parts(body, refs)
     Text(_)
     | Slot(_, _)
-    | DataSlot(_, _)
+    | DataSlot(_, _, _)
     | Include(_)
     | Layout(_)
     | LoopItemSlot(_, _) => ()
@@ -1627,6 +1658,7 @@ pub impl Show for Filter with fn to_string(self) {
     Truncate(n) => "Truncate(\{n})"
     DatePart(part) => "DatePart(\{part})"
     Default(value) => "Default(\{value})"
+    Raw => "Raw"
   }
 }
 
