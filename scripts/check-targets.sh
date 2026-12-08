@@ -6,14 +6,10 @@ bash scripts/verify-ci-toolchain.sh
 export PATH="$MOON_HOME/bin:$PATH"
 for target in wasm wasm-gc native; do
   moon -C "$MOON_HOME/lib/core" bundle --target "$target" --deny-warn
-  flags=()
-  # Native currently reports the existing JS/WASM-only env import in watch.
-  # Preserve that visible warning; JS and both WASM targets deny warnings.
-  [[ "$target" == native ]] || flags+=(--deny-warn)
   for gate in check test build; do
-    moon "$gate" --target "$target" "${flags[@]}"
+    moon "$gate" --target "$target" --deny-warn
   done
-  moon -C vendor/clap test --target "$target" "${flags[@]}" -p TheWaWaR/clap
+  moon -C vendor/clap test --target "$target" --deny-warn -p TheWaWaR/clap
 done
 node scripts/check-native-cli.mjs
 LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-filename-slugs.mjs

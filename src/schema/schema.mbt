@@ -238,11 +238,12 @@ fn type_matches(val : @frontmatter.FrontmatterValue, ft : FieldType) -> Bool {
         _ => false
       }
     TRef(_) =>
-      // TRef structural check: value must be a string (valid slug format).
+      // TRef structural check: value must be a valid slug or hierarchical
+      // recursive-collection slug (slash-separated valid slug segments).
       // Existence against the page index is validated in validate_refs()
       // during pass 2, after the complete slug index is built.
       match val {
-        @frontmatter.FStr(s) => is_valid_slug(s)
+        @frontmatter.FStr(s) => is_valid_ref_slug(s)
         _ => false
       }
   }
@@ -348,6 +349,21 @@ fn is_valid_slug(s : String) -> Bool {
     i = i + 1
   }
   ok
+}
+
+///|
+/// Check whether a string is a valid slug reference (either a single slug or
+/// slash-separated slug segments for recursive collections).
+fn is_valid_ref_slug(s : String) -> Bool {
+  if s.length() == 0 {
+    return false
+  }
+  for segment in s.split("/") {
+    if !is_valid_slug(segment.to_owned()) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -537,8 +553,8 @@ fn found_detail(
     (TArray(_), @frontmatter.FDate(d)) if as_list => "; write a list: [" + d + "]"
     (TArray(_), @frontmatter.FInt(n)) if as_list =>
       "; write a list: [" + n.to_string() + "]"
-    (TString(_, _), @frontmatter.FDate(d)) =>
-      "; quote it as \"" + d + "\" to keep it as text, or declare Date"
+    (TString(_, _), @frontmatter.FDate(_)) =>
+      "; declare Date (YYYY-MM-DD values are parsed as dates even when double-quoted)"
     (TString(_, _), @frontmatter.FInt(_) | @frontmatter.FFloat(_) | @frontmatter.FBool(_)) =>
       "; quote it to keep it as text"
     // Whole numbers beyond Int range, such as 13-digit ISBNs, parse as text.

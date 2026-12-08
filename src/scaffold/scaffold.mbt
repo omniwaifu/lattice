@@ -56,7 +56,7 @@ let tmpl_header : String =
 let tmpl_footer : String =
   #|<footer class="site-footer">
   #|  <div class="site-footer__inner">
-  #|    <p class="site-footer__text">Built with <a href="https://github.com/brickfrog/lattice">Lattice</a> — where structural violations are type errors.</p>
+  #|    <p class="site-footer__text">Built with <a href="https://github.com/0x4m4d3u5/lattice">Lattice</a> — typed content models for Markdown sites.</p>
   #|  </div>
   #|</footer>
   #|
@@ -411,7 +411,7 @@ let style_css : String =
   #|  color: var(--ink-muted);
   #|}
   #|
-  #|.prose__meta > *:!(:last-child)::after {
+  #|.prose__meta > *:not(:last-child)::after {
   #|  content: "\00b7";
   #|  margin-left: var(--space-sm);
   #|  color: var(--border-strong);
@@ -1661,9 +1661,18 @@ pub fn new_content_file(
   slug : String,
   today : String,
 ) -> Result[String, String] {
-  // Validate the slug is non-empty
+  // Validate the slug is non-empty and stays within content_dir
   if slug.length() == 0 {
     return Err("slug must not be empty")
+  }
+  if slug.contains("/") ||
+    slug.contains("\\") ||
+    slug.contains("..") ||
+    slug == "." ||
+    slug.has_prefix(".") {
+    return Err(
+      "slug must be a single path segment without separators or '..': " + slug,
+    )
   }
 
   // Build the file path

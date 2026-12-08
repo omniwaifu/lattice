@@ -451,3 +451,30 @@ test "new_content_file - happy path creates file with frontmatter and body stub"
     }
   }
 }
+
+
+///|
+test "new_content_file rejects path traversal slugs and theme CSS uses valid :not selector" {
+  let schema : @schema.Schema = {
+    name: "posts",
+    fields: [{ name: "title", field_type: @schema.TString(None, None), required: true }],
+  }
+  for bad in ["", "../../evil", "sub/note", "sub\\note", ".", "..", ".hidden"] {
+    match @scaffold.new_content_file("/tmp/lattice-scaffold-unused", schema, bad, "2026-04-29") {
+      Err(_) => ()
+      Ok(path) => fail("expected rejection for slug '" + bad + "', got: " + path)
+    }
+  }
+  let target = "/tmp/lattice-scaffold-css-check"
+  if !@fs.path_exists(target) {
+    match @scaffold.scaffold_site(target) {
+      Ok(_) => ()
+      Err(msg) => fail("scaffold_site failed: " + msg)
+    }
+  }
+  let css = @fs.read_file_to_string(target + "/content/static/style.css") catch {
+    @fs.IOError(msg) => fail("read css failed: " + msg)
+  }
+  assert_true(css.contains(".prose__meta > *:not(:last-child)::after"))
+  assert_false(css.contains(":!(:last-child)"))
+}

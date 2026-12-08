@@ -22,7 +22,7 @@ test "type errors name the value found and how to write vault mistakes" {
       "tags: expected Array[String] but got incompatible value: found the text \"#note\"; write a list: [\"#note\"]",
       // An empty Obsidian property is an empty value, not an absent field.
       "aliases: expected Array[String] but got incompatible value: found an empty value; write [] or remove the field",
-      "created: expected String but got incompatible value: found the date 2023-09-12; quote it as \"2023-09-12\" to keep it as text, or declare Date",
+      "created: expected String but got incompatible value: found the date 2023-09-12; declare Date (YYYY-MM-DD values are parsed as dates even when double-quoted)",
       "isbn: expected Int but got incompatible value: found the text \"9781234567890\"; numbers this large are read as text, so declare String",
       "rating: expected String but got incompatible value: found the number 4.5; quote it to keep it as text",
       // No list is suggested when a one-item list would still be invalid.

@@ -29,7 +29,8 @@ self.addEventListener('message', async ({ data }) => {
       const names = new Map();
       // Explicitly empty sections never participate in retrieval. Missing sections
       // are legacy page-sized passages, even when only their title can match.
-      for (const tag of entries.flatMap(entry => entry.sections?.length === 0 ? [] : entry.tags)) {
+      for (const tag of entries.flatMap(entry => entry?.sections?.length === 0 || !Array.isArray(entry?.tags) ? [] : entry.tags)) {
+        if (typeof tag !== 'string') continue;
         // Match MoonBit's ASCII-only folding; preserve the first display spelling.
         const key = tag.replace(/[A-Z]/g, letter => letter.toLowerCase());
         if (!names.has(key)) names.set(key, tag);

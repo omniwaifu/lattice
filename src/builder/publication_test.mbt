@@ -1012,3 +1012,87 @@ test "incremental output matches clean build after draft toggle, markdown link e
   )
   assert_incremental_matches_clean(inc_no_drafts, "alias_link_removed")
 }
+
+///|
+test "inline collection sort order, float arrays, subdirectory includes, and mixed archive dates" {
+  // frontmatter_to_arrays retains FFloat items.
+  let fm = @frontmatter.parse("---\nscores: [1.5, 2.25]\n---\nBody\n").unwrap()
+  let arrays = @builder.frontmatter_to_arrays(fm)
+  assert_eq(arrays.get("scores"), Some(["1.5", "2.25"]))
+
+  // Archive date sorting compares lexicographically so Date and DateTime don't invert.
+  let groups = @builder.group_pages_by_year_month([
+    {
+      slug: "early-dt",
+      title: "Early DateTime",
+      url: "/posts/early-dt/",
+      description: None,
+      date: Some("2026-05-01T08:00:00Z"),
+      weight: None,
+      content_html: "",
+      outgoing: [],
+    },
+    {
+      slug: "later-date",
+      title: "Later Date",
+      url: "/posts/later-date/",
+      description: None,
+      date: Some("2026-05-20"),
+      weight: None,
+      content_html: "",
+      outgoing: [],
+    },
+  ])
+  assert_eq(groups.length(), 1)
+  assert_eq(groups[0].pages[0].slug, "later-date")
+  assert_eq(groups[0].pages[1].slug, "early-dt")
+
+  // Inline [[collections]] honors sort = title:asc and resolves subdirectory includes.
+  let root = publication_fresh_root("inline_sort_and_subdirs")
+  for path in [
+    root + "/content",
+    root + "/content/posts",
+    root + "/content/data",
+    root + "/templates",
+    root + "/templates/partials",
+  ] {
+    @fs.create_dir(path)
+  }
+  @fs.write_string_to_file(
+    root + "/templates/partials/banner.html",
+    "<header>PARTIAL_SUBDIR_OK</header>",
+  )
+  @fs.write_string_to_file(
+    root + "/templates/page.html",
+    "<html><body>{{include: partials/banner.html}}{{content}}</body></html>",
+  )
+  @fs.write_string_to_file(
+    root + "/content/posts/zebra.md",
+    "---\ntitle: Zebra\ndate: 2026-05-20\n---\nZebra.\n",
+  )
+  @fs.write_string_to_file(
+    root + "/content/posts/apple.md",
+    "---\ntitle: Apple\ndate: 2026-05-01\n---\nApple.\n",
+  )
+  let site_cfg = "title = Inline Sort\nbase_url = /\ntemplates_dir = " +
+    root + "/templates\ndata_dir = " + root + "/content/data\n" +
+    "[[collections]]\nname = posts\ndir = " + root + "/content/posts\n" +
+    "schema = title:String,date:Date\nsort = title:asc\n"
+  let config_path = root + "/site.cfg"
+  @fs.write_string_to_file(config_path, site_cfg)
+  let cfg : @builder.BuildConfig = {
+    content_dir: root + "/content",
+    output_dir: root + "/dist",
+    config_path,
+    collections_path: None,
+    site: @config.parse(site_cfg).unwrap(),
+    include_drafts: false,
+    force_rebuild: true,
+  }
+  let res = @builder.build(cfg, @cache.empty(cfg.output_dir))
+  assert_eq(res.errors, 0)
+  let page_html = @fs.read_file_to_string(cfg.output_dir + "/posts/apple/index.html")
+  assert_true(page_html.contains("PARTIAL_SUBDIR_OK"))
+  let idx_html = @fs.read_file_to_string(cfg.output_dir + "/posts/index.html")
+  assert_true(idx_html.find("Apple").unwrap() < idx_html.find("Zebra").unwrap())
+}

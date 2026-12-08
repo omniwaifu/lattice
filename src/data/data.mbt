@@ -72,6 +72,16 @@ pub impl Show for DataError with fn output(self, logger) {
 }
 
 ///|
+///|
+fn is_data_value_boundary(s : String, pos : Int) -> Bool {
+  if pos >= s.length() {
+    return true
+  }
+  let c = @strutil.char_at(s, pos)
+  @strutil.is_whitespace(c) || c == ',' || c == ']' || c == '#'
+}
+
+///|
 fn parse_value_at_data(
   s : String,
   pos : Int,
@@ -88,9 +98,11 @@ fn parse_value_at_data(
     }
   } else if c == '[' {
     parse_array_at_data(s, i)
-  } else if @strutil.starts_with(@strutil.substr(s, i, s.length()), "true") {
+  } else if @strutil.starts_with_at(s, i, "true") &&
+    is_data_value_boundary(s, i + 4) {
     Ok((@frontmatter.FBool(true), i + 4))
-  } else if @strutil.starts_with(@strutil.substr(s, i, s.length()), "false") {
+  } else if @strutil.starts_with_at(s, i, "false") &&
+    is_data_value_boundary(s, i + 5) {
     Ok((@frontmatter.FBool(false), i + 5))
   } else {
     let mut j = i
@@ -100,6 +112,9 @@ fn parse_value_at_data(
       j = j + 1
     }
     let raw = @strutil.trim(@strutil.substr(s, i, j))
+    if raw.length() == 0 {
+      return Err("expected value")
+    }
     if raw.contains(".") {
       match @strutil.parse_float(raw) {
         Some(v) => Ok((@frontmatter.FFloat(v), j))
@@ -142,6 +157,9 @@ fn parse_array_at_data(
     let c = @strutil.char_at(s, i)
     if c == ',' {
       i = @strutil.skip_ws(s, i + 1)
+      if i < s.length() && @strutil.char_at(s, i) == ']' {
+        return Ok((@frontmatter.FArray(items), i + 1))
+      }
     } else if c == ']' {
       return Ok((@frontmatter.FArray(items), i + 1))
     } else {
@@ -173,7 +191,13 @@ fn parse_assignment_data(
   }
   let raw = @strutil.trim(@strutil.substr(line, eq + 1, line.length()))
   match parse_value_at_data(raw, 0) {
-    Ok((v, _)) => Ok((key, v))
+    Ok((v, next)) => {
+      let rest = @strutil.skip_ws(raw, next)
+      if rest < raw.length() && @strutil.char_at(raw, rest) != '#' {
+        return Err("unexpected trailing input")
+      }
+      Ok((key, v))
+    }
     Err(msg) => Err(msg)
   }
 }

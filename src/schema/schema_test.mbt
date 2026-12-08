@@ -2189,3 +2189,19 @@ test "TUrl rejects bare schemes, protocol-relative URLs, and whitespace" {
     assert_eq(@schema.validate(fm, schema).length(), 0)
   }
 }
+
+///|
+test "TRef accepts recursive collection slugs and rejects malformed paths" {
+  let schema : @schema.Schema = {
+    name: "notes",
+    fields: [{ name: "target", field_type: TRef(None), required: true }],
+  }
+  for good in ["my-post", "guides/setup", "cloud/k8s/index"] {
+    let fm = parse_frontmatter_or_fail("+++\ntarget = \"" + good + "\"\n+++\n")
+    assert_eq(@schema.validate(fm, schema).length(), 0, msg=good)
+  }
+  for bad in ["", "/guides/setup", "guides/setup/", "guides//setup", "guides/../setup", "Not A Slug"] {
+    let fm = parse_frontmatter_or_fail("+++\ntarget = \"" + bad + "\"\n+++\n")
+    assert_eq(@schema.validate(fm, schema).length(), 1, msg=bad)
+  }
+}

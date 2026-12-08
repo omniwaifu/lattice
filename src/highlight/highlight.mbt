@@ -1135,7 +1135,7 @@ pub fn tokenize_rust(source : String) -> Array[Token] {
     }
     if @strutil.starts_with_at(source, i, "r#") {
       let buf = StringBuilder()
-      let mut hash_count = 0
+      let mut hash_count = 1
       buf.write_char('r')
       buf.write_char('#')
       i = i + 2
@@ -1175,6 +1175,14 @@ pub fn tokenize_rust(source : String) -> Array[Token] {
         push_token(tokens, TokenKind::StringLit, buf)
         continue
       }
+      // Rust raw identifier (e.g. r#type, r#match) or lone r#... sequence
+      if hash_count == 1 && i < n && @strutil.is_ident_start(@strutil.char_at(source, i)) {
+        i = read_while(source, i, @strutil.is_ident_part, buf)
+        push_token(tokens, TokenKind::Identifier, buf)
+      } else {
+        push_token(tokens, TokenKind::Unknown, buf)
+      }
+      continue
     }
     if c == '"' {
       let buf = StringBuilder()

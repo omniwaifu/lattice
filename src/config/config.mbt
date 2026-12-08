@@ -565,7 +565,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
               )
           }
         } else if key == "title_fallback" {
-          match @strutil.trim(value).to_lower() {
+          match @strutil.trim(string_value).to_lower() {
             "untitled" => title_fallback = Some(UntitledTitle)
             "filename" => title_fallback = Some(FilenameTitle)
             _ =>

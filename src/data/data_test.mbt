@@ -268,3 +268,36 @@ test "data parse error on malformed assignment" {
     Err(_) => assert_true(false)
   }
 }
+
+
+///|
+test "data parser enforces boolean boundaries, trailing commas, and trailing tokens" {
+  let root = "./_tmp_data_strict_edges"
+  reset_dir(root)
+  assert_true(
+    write_file_test(
+      root + "/ok.toml",
+      "label = true_story\n" +
+      "mode = false_positive\n" +
+      "flag = true # inline comment\n" +
+      "items = [1, 2,]\n",
+    ),
+  )
+  let store = @data.load_from_dir(root, Map([])).unwrap()
+  assert_eq(@data.resolve_string(store, "ok", ["label"]).unwrap(), "true_story")
+  assert_eq(@data.resolve_string(store, "ok", ["mode"]).unwrap(), "false_positive")
+  assert_eq(@data.resolve_string(store, "ok", ["flag"]).unwrap(), "true")
+  match @data.resolve(store, "ok", ["items"]) {
+    Ok(@frontmatter.FArray(items)) => assert_eq(items.length(), 2)
+    _ => fail("expected 2-element array for trailing comma")
+  }
+
+  for bad in ["name = \"Alice\" bogus\n", "items = [1, , 2]\n"] {
+    reset_dir(root)
+    assert_true(write_file_test(root + "/bad.toml", bad))
+    match @data.load_from_dir(root, Map([])) {
+      Err(ParseError(_, _, _)) => ()
+      _ => fail("expected ParseError for: " + bad)
+    }
+  }
+}

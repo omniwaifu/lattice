@@ -727,3 +727,16 @@ test "static_dir must stay inside the content directory" {
     }
   }
 }
+
+///|
+test "title_fallback accepts both quoted and unquoted spellings" {
+  let quoted = @config.parse(
+    "title = Site\nbase_url = /\ntitle_fallback = \"filename\"\n",
+  ).unwrap()
+  assert_eq(quoted.title_fallback, Some(@config.FilenameTitle))
+
+  let unquoted = @config.parse(
+    "title = Site\nbase_url = /\ntitle_fallback = untitled\n",
+  ).unwrap()
+  assert_eq(unquoted.title_fallback, Some(@config.UntitledTitle))
+}

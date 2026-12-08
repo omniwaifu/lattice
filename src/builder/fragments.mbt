@@ -118,7 +118,9 @@ fn published_html_fragments(
         // valid fragment. Resolved heading fragments contain no whitespace.
         let decoded = @strutil.strip_html_tags(
           "x" +
-          value.replace(old="<", new="&lt;").replace(old=">", new="&gt;") +
+          value
+          .replace_all(old="<", new="&lt;")
+          .replace_all(old=">", new="&gt;") +
           "x",
         )
         let value = decoded[1:decoded.length() - 1].to_owned()

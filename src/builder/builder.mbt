@@ -295,6 +295,7 @@ pub fn frontmatter_to_arrays(
       @frontmatter.FStr(s) => s
       @frontmatter.FDate(d) => d
       @frontmatter.FInt(n) => "\{n}"
+      @frontmatter.FFloat(f) => f.to_string()
       @frontmatter.FBool(true) => "true"
       @frontmatter.FBool(false) => "false"
       _ => "" // FMap and FArray not supported as scalar
@@ -750,7 +751,7 @@ pub fn group_pages_by_year_month(
           Some(d) => d
           None => ""
         }
-        if date_j < date_k {
+        if date_j.lexical_compare(date_k) < 0 {
           let temp = groups[i].pages[j]
           groups[i].pages[j] = groups[i].pages[k]
           groups[i].pages[k] = temp
@@ -1686,11 +1687,9 @@ fn load_template_file(path : String) -> Result[@template.Template?, String] {
 
   // Create resolver that reads files relative to templates directory
   let resolver = fn(filename : String) -> Result[String, String] {
-    let include_path = if filename.contains("/") || filename.has_prefix("../") {
-      // Absolute path or parent directory reference - use as-is
+    let include_path = if @path.Path(filename).is_absolute() {
       filename
     } else {
-      // Relative path - resolve from base directory
       base_dir + "/" + filename
     }
     let result = @fs.read_file_to_string(include_path) catch {
@@ -2524,9 +2523,7 @@ fn collapse_whitespace_builder(s : String) -> String {
   let buf = StringBuilder()
   let mut wrote_non_space = false
   let mut prev_space = false
-  let mut i = 0
-  while i < s.length() {
-    let c = @strutil.char_at(s, i)
+  for c in s {
     let is_space = c == ' ' || c == '\t' || c == '\n' || c == '\r'
     if is_space {
       if wrote_non_space && !prev_space {
@@ -2538,7 +2535,6 @@ fn collapse_whitespace_builder(s : String) -> String {
       prev_space = false
       buf.write_char(c)
     }
-    i = i + 1
   }
   @strutil.trim_h(buf.to_string())
 }
@@ -3481,6 +3477,21 @@ fn load_project_layout(config : BuildConfig) -> Result[ProjectLayout, String] {
           return Err("duplicate data schema '" + name + "'")
         Err(@collections.EmptyConfig) => return Err("no collections defined")
       }
+      let sort_order = match entry.sort_order {
+        Some(raw) =>
+          match @collections.parse_sort_order(raw) {
+            Some(order) => order
+            None =>
+              return Err(
+                "collection '" +
+                entry.name +
+                "': invalid sort order '" +
+                raw +
+                "'",
+              )
+          }
+        None => @collections.DateDesc
+      }
       defs.push({
         name: entry.name,
         schema,
@@ -3488,7 +3499,7 @@ fn load_project_layout(config : BuildConfig) -> Result[ProjectLayout, String] {
         template: entry.template,
         page_size: entry.page_size,
         recursive: entry.recursive,
-        sort_order: @collections.DateDesc,
+        sort_order,
         description: entry.description,
         exclude: match entry.exclude {
           Some(value) =>

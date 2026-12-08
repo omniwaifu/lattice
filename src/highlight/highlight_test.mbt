@@ -1013,3 +1013,14 @@ test "highlight toml negative numbers and ISO dates terminate losslessly" {
   assert_true(has_token(tokens, "2026-03-15T10:20:30Z", StringLit))
   assert_true(has_token(tokens, "2026-03-15T10:20:30+02:00", StringLit))
 }
+
+///|
+test "highlight rust raw strings and raw identifiers tokenize losslessly" {
+  let src = "let r#type = r#\"hello \"world\"\"#;\nlet r#match = r##\"a \"# b\"##;\n"
+  let tokens = @highlight.tokenize_rust(src)
+  assert_eq(flatten_text(tokens), src)
+  assert_true(has_token(tokens, "r#type", Identifier))
+  assert_true(has_token(tokens, "r#match", Identifier))
+  assert_true(has_token(tokens, "r#\"hello \"world\"\"#", StringLit))
+  assert_true(has_token(tokens, "r##\"a \"# b\"##", StringLit))
+}

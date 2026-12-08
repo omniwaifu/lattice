@@ -812,7 +812,21 @@ fn load_inline_collections(
         Some(s) =>
           match @collections.parse_sort_order(s) {
             Some(order) => order
-            None => @collections.DateDesc
+            None =>
+              return Err(
+                with_path(
+                  cli_error(
+                    "collection '" +
+                    entry.name +
+                    "': invalid sort order '" +
+                    s +
+                    "'",
+                  ),
+                  None,
+                  None,
+                  None,
+                ),
+              )
           }
         None => @collections.DateDesc
       },
