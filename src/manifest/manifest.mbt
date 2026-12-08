@@ -1,4 +1,7 @@
 ///|
+pub const MANIFEST_VERSION : Int = 2
+
+///|
 pub(all) struct ManifestEntry {
   src : String
   mtime : Int64
@@ -18,79 +21,125 @@ pub(all) suberror ManifestError {
 }
 
 ///|
-fn parse_entry_manifest(
-  reader : @wire.Reader,
-) -> ManifestEntry raise @wire.WireError {
+fn json_exact_int(value : Json) -> Int raise ManifestError {
+  guard value is Number(n, ..) else {
+    raise ParseError("expected integer version")
+  }
+  if !n.is_finite() || n.floor() != n || n < -2147483648.0 || n > 2147483647.0 {
+    raise ParseError("version out of range")
+  }
+  n.to_int()
+}
+
+///|
+/// Parse an exact signed 64-bit timestamp from a decimal JSON string.
+/// Stored as a string on disk because JSON numbers pass through IEEE-754
+/// Double and cannot round-trip arbitrary 64-bit Int64 values.
+fn parse_mtime_string(value : Json) -> Int64 raise ManifestError {
+  guard value is String(raw) else {
+    raise ParseError("expected decimal string for 'mtime'")
+  }
+  @string.parse_int64(raw[:], radix=10) catch {
+    _ => raise ParseError("invalid 64-bit integer for 'mtime': " + raw)
+  }
+}
+
+///|
+fn parse_entry_manifest(value : Json) -> ManifestEntry raise ManifestError {
+  guard value is Object(fields) else {
+    raise ParseError("expected entry object")
+  }
   let mut src : String? = None
   let mut out : String? = None
   let mut mtime : Int64? = None
   let mut targets : Array[String] = []
-  reader.fields(key => {
+  for key, field in fields {
     match key {
-      "src" => src = Some(reader.string())
-      "out" => out = Some(reader.string())
-      "mtime" => mtime = Some(reader.integer(signed=true))
-      "targets" => targets = reader.array(() => reader.string())
-      _ => raise @wire.WireError("unknown entry field '" + key + "'")
+      "src" =>
+        match field {
+          String(s) => src = Some(s)
+          _ => raise ParseError("expected string for 'src'")
+        }
+      "out" =>
+        match field {
+          String(s) => out = Some(s)
+          _ => raise ParseError("expected string for 'out'")
+        }
+      "mtime" => mtime = Some(parse_mtime_string(field))
+      "targets" => {
+        guard field is Array(items) else {
+          raise ParseError("expected array for 'targets'")
+        }
+        let parsed_targets : Array[String] = []
+        for item in items {
+          match item {
+            String(t) => parsed_targets.push(t)
+            _ => raise ParseError("expected string in 'targets'")
+          }
+        }
+        targets = parsed_targets
+      }
+      _ => raise ParseError("unknown entry field '" + key + "'")
     }
-  })
-  guard src is Some(src) && out is Some(out) && mtime is Some(mtime) else {
-    raise @wire.WireError("entry missing required field")
   }
-  { src, mtime, out, targets, }
+  guard src is Some(src) && out is Some(out) && mtime is Some(mtime) else {
+    raise ParseError("entry missing required field")
+  }
+  { src, mtime, out, targets }
 }
 
 ///|
 pub fn parse(source : String) -> ManifestFile raise ManifestError {
-  let reader = @wire.Reader(source)
-  try {
-    reader.expect('{')
-    reader.key("version")
-    let version = reader.integer(signed=true).to_int()
-    reader.expect(',')
-    reader.key("entries")
-    let entries = reader.array(() => parse_entry_manifest(reader))
-    reader.expect('}')
-    reader.finish()
-    { version, entries, }
-  } catch {
-    @wire.WireError(msg) => raise ParseError(msg)
+  let root = @json.parse(source[:]) catch {
+    err => raise ParseError(err.to_string())
   }
+  guard root is Object(fields) else {
+    raise ParseError("expected root object")
+  }
+  let mut version : Int? = None
+  let mut entries : Array[ManifestEntry]? = None
+  for key, field in fields {
+    match key {
+      "version" => version = Some(json_exact_int(field))
+      "entries" => {
+        guard field is Array(items) else {
+          raise ParseError("expected array for 'entries'")
+        }
+        let parsed : Array[ManifestEntry] = []
+        for item in items {
+          parsed.push(parse_entry_manifest(item))
+        }
+        entries = Some(parsed)
+      }
+      _ => raise ParseError("unknown root field '" + key + "'")
+    }
+  }
+  guard version is Some(version) else {
+    raise ParseError("expected 'version' field")
+  }
+  guard entries is Some(entries) else {
+    raise ParseError("expected 'entries' field")
+  }
+  { version, entries }
 }
 
 ///|
 pub fn render(file : ManifestFile) -> String {
-  let buf = StringBuilder()
-  buf.write_string("{\"version\":")
-  buf.write_string(file.version.to_string())
-  buf.write_string(",\"entries\":[")
-  let mut i = 0
-  while i < file.entries.length() {
-    if i > 0 {
-      buf.write_char(',')
-    }
-    let entry = file.entries[i]
-    buf.write_string("{\"src\":")
-    @strutil.write_json_string(buf, entry.src)
-    buf.write_string(",\"mtime\":")
-    buf.write_string(entry.mtime.to_string())
-    buf.write_string(",\"out\":")
-    @strutil.write_json_string(buf, entry.out)
+  let items = file.entries.map(entry => {
+    let fields : Map[String, Json] = Map([
+      ("src", Json::string(entry.src)),
+      ("mtime", Json::string(entry.mtime.to_string())),
+      ("out", Json::string(entry.out)),
+    ])
     if entry.targets.length() > 0 {
-      buf.write_string(",\"targets\":[")
-      let mut j = 0
-      while j < entry.targets.length() {
-        if j > 0 {
-          buf.write_char(',')
-        }
-        @strutil.write_json_string(buf, entry.targets[j])
-        j = j + 1
-      }
-      buf.write_char(']')
+      fields.set("targets", Json::array(entry.targets.map(Json::string)))
     }
-    buf.write_char('}')
-    i = i + 1
-  }
-  buf.write_string("]}")
-  buf.to_string()
+    Json::object(fields)
+  })
+  Json::object(
+    Map([
+      ("version", Json::number(file.version.to_double())),
+      ("entries", Json::array(items)),
+    ]),
+  ).stringify()
 }

@@ -8,7 +8,8 @@ options(
   "native-stub": [ "watch_native.c" ],
   targets: {
     "watch_native.mbt": [ "native", "llvm" ],
-    "watch_stub.mbt": [ "js", "wasm", "wasm-gc" ],
+    "watch_js.mbt": [ "js" ],
+    "watch_stub.mbt": [ "wasm", "wasm-gc" ],
     "watch_sleep_js.mbt": [ "js" ],
     "watch_sleep_wasm.mbt": [ "wasm", "wasm-gc" ],
   },

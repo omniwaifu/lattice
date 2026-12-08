@@ -30,64 +30,98 @@ pub(all) suberror CacheError {
 }
 
 ///|
-const CACHE_VERSION : Int = 1
+pub const CACHE_VERSION : Int = 2
 
 ///|
-fn parse_entry_cache(reader : @wire.Reader) -> CacheEntry raise @wire.WireError {
+fn json_exact_uint(value : Json) -> Int raise CacheParseError {
+  guard value is Number(n, ..) else {
+    raise ParseFailure("expected integer version")
+  }
+  if !n.is_finite() || n.floor() != n || n < 0.0 || n > 2147483647.0 {
+    raise ParseFailure("version out of range")
+  }
+  n.to_int()
+}
+
+///|
+fn parse_entry_cache(value : Json) -> CacheEntry raise CacheParseError {
+  guard value is Object(fields) else {
+    raise ParseFailure("expected entry object")
+  }
   let mut slug : String? = None
   let mut fingerprint : String? = None
-  reader.fields(key => {
+  for key, field in fields {
     match key {
-      "slug" => slug = Some(reader.string())
-      "fingerprint" => fingerprint = Some(reader.string())
-      _ => raise @wire.WireError("unknown entry field '" + key + "'")
+      "slug" =>
+        match field {
+          String(s) => slug = Some(s)
+          _ => raise ParseFailure("expected string for 'slug'")
+        }
+      "fingerprint" =>
+        match field {
+          String(s) => fingerprint = Some(s)
+          _ => raise ParseFailure("expected string for 'fingerprint'")
+        }
+      _ => raise ParseFailure("unknown entry field '" + key + "'")
     }
-  })
-  guard slug is Some(slug) && fingerprint is Some(fingerprint) else {
-    raise @wire.WireError("entry missing required field")
   }
-  { slug, fingerprint, }
+  guard slug is Some(slug) && fingerprint is Some(fingerprint) else {
+    raise ParseFailure("entry missing required field")
+  }
+  { slug, fingerprint }
 }
 
 ///|
 pub fn parse(source : String) -> CacheFile raise CacheParseError {
-  let reader = @wire.Reader(source)
-  try {
-    reader.expect('{')
-    reader.key("version")
-    let version = reader.integer(signed=false).to_int()
-    reader.expect(',')
-    reader.key("entries")
-    let entries = reader.array(() => parse_entry_cache(reader))
-    reader.expect('}')
-    reader.finish()
-    { version, entries, }
-  } catch {
-    @wire.WireError(msg) => raise ParseFailure(msg)
+  let root = @json.parse(source[:]) catch {
+    err => raise ParseFailure(err.to_string())
   }
+  guard root is Object(fields) else {
+    raise ParseFailure("expected root object")
+  }
+  let mut version : Int? = None
+  let mut entries : Array[CacheEntry]? = None
+  for key, field in fields {
+    match key {
+      "version" => version = Some(json_exact_uint(field))
+      "entries" => {
+        guard field is Array(items) else {
+          raise ParseFailure("expected array for 'entries'")
+        }
+        let parsed : Array[CacheEntry] = []
+        for item in items {
+          parsed.push(parse_entry_cache(item))
+        }
+        entries = Some(parsed)
+      }
+      _ => raise ParseFailure("unknown root field '" + key + "'")
+    }
+  }
+  guard version is Some(version) else {
+    raise ParseFailure("expected 'version' field")
+  }
+  guard entries is Some(entries) else {
+    raise ParseFailure("expected 'entries' field")
+  }
+  { version, entries }
 }
 
 ///|
 pub fn render(file : CacheFile) -> String {
-  let buf = StringBuilder()
-  buf.write_string("{\"version\":")
-  buf.write_string(file.version.to_string())
-  buf.write_string(",\"entries\":[")
-  let mut i = 0
-  while i < file.entries.length() {
-    if i > 0 {
-      buf.write_char(',')
-    }
-    let entry = file.entries[i]
-    buf.write_string("{\"slug\":")
-    @strutil.write_json_string(buf, entry.slug)
-    buf.write_string(",\"fingerprint\":")
-    @strutil.write_json_string(buf, entry.fingerprint)
-    buf.write_char('}')
-    i = i + 1
-  }
-  buf.write_string("]}")
-  buf.to_string()
+  let items = file.entries.map(entry => {
+    Json::object(
+      Map([
+        ("slug", Json::string(entry.slug)),
+        ("fingerprint", Json::string(entry.fingerprint)),
+      ]),
+    )
+  })
+  Json::object(
+    Map([
+      ("version", Json::number(file.version.to_double())),
+      ("entries", Json::array(items)),
+    ]),
+  ).stringify()
 }
 
 ///|
@@ -97,16 +131,14 @@ pub fn cache_path(output_dir : String) -> String {
 
 ///|
 pub fn empty(output_dir : String) -> CacheStore {
-  { output_dir, entries: [], index_by_slug: Map([]), }
+  { output_dir, entries: [], index_by_slug: Map([]) }
 }
 
 ///|
 fn from_file(output_dir : String, file : CacheFile) -> CacheStore {
   let deduped : Array[CacheEntry] = []
   let index_by_slug : Map[String, Int] = Map([])
-  let mut i = 0
-  while i < file.entries.length() {
-    let entry = file.entries[i]
+  for entry in file.entries {
     match index_by_slug.get(entry.slug) {
       Some(at) => deduped[at] = entry
       None => {
@@ -114,7 +146,6 @@ fn from_file(output_dir : String, file : CacheFile) -> CacheStore {
         deduped.push(entry)
       }
     }
-    i = i + 1
   }
   { output_dir, entries: deduped, index_by_slug }
 }
@@ -199,20 +230,18 @@ pub fn should_skip(
 }
 
 ///|
-fn hash_string_cache(seed : Int64, source : String) -> Int64 {
+fn hash_string_cache(seed : UInt64, source : String) -> UInt64 {
   let mut hash = seed
-  let mut i = 0
-  while i < source.length() {
-    hash = hash ^ @strutil.char_at(source, i).to_int().to_int64()
-    hash = hash * 1099511628211L
-    i = i + 1
+  for i = 0; i < source.length(); i = i + 1 {
+    hash = hash ^ source[i].to_uint64()
+    hash = hash * 0x100000001b3UL
   }
   hash
 }
 
 ///|
 pub fn fingerprint_for_source(path : String, source : String) -> String {
-  let mut hash = 1469598103934665603L
+  let mut hash = 0xcbf29ce484222325UL
   hash = hash_string_cache(hash, path)
   hash = hash_string_cache(hash, "\n---\n")
   hash = hash_string_cache(hash, source)

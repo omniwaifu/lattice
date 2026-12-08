@@ -849,12 +849,12 @@ test "cache I/O raises typed errors and preserves round trips" {
     _ => false
   }
   assert_true(malformed)
-  @fs.write_string_to_file(@cache.cache_path(root), "{\"version\":2,\"entries\":[]}")
+  @fs.write_string_to_file(@cache.cache_path(root), "{\"version\":1,\"entries\":[]}")
   let unsupported = try {
     ignore(@cache.load(root))
     false
   } catch {
-    @cache.ParseError(message) => message == "unsupported cache version 2"
+    @cache.ParseError(message) => message == "unsupported cache version 1"
     _ => false
   }
   assert_true(unsupported)

@@ -50,13 +50,17 @@ This motivates the host change; it does not establish the compiler's internal bu
 
 `check-baseline.sh` retains the warning-free JS suite and CLI/publishing checks.
 `check-targets.sh` runs conventional check/test/build and vendored tests for WASM,
-WASM-GC and native, then executes the native CLI's init/check/strict-build/inventory
-workflow. JS and WASM gates deny warnings. Native keeps its existing gate policy. Portable no-host-import exports, supplied-note workers and real browser
-reader/search tests remain independent required gates. A successful native target
-check alone is never treated as native CLI execution.
+WASM-GC and native with warnings denied, then executes the native CLI's
+init/check/strict-build/inventory/serve/watch workflows. Portable no-host-import
+exports, supplied-note workers and real browser reader/search tests remain
+independent required gates. A successful native target check alone is never
+treated as native CLI execution.
 
-Native file stamps use modification times; the JS watcher hashes contents, so
-restoring identical bytes can cause one additional dependency rebuild on native.
+Both JS and native file stamps use exact Unix-millisecond modification times
+(persisted as decimal strings in manifest v2 so 64-bit timestamps round-trip
+without floating-point precision loss across targets). Restoring identical bytes
+can still trigger one additional dependency rebuild when the file's mtime
+advances.
 
 ## Source compatibility
 

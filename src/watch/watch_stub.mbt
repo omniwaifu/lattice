@@ -1,13 +1,13 @@
 ///|
 fn hash_bytes_watch(bytes : Bytes) -> Int64 {
-  let mut hash = 1469598103934665603L
+  let mut hash = 0xcbf29ce484222325UL
   let mut i = 0
   while i < bytes.length() {
-    hash = hash ^ bytes[i].to_int().to_int64()
-    hash = hash * 1099511628211L
+    hash = hash ^ bytes[i].to_uint64()
+    hash = hash * 0x100000001b3UL
     i = i + 1
   }
-  hash
+  hash.reinterpret_as_int64()
 }
 
 ///|

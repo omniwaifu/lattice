@@ -4916,12 +4916,20 @@ fn load_manifest(
       return None
     }
   }
-  Some(@manifest.parse(source)) catch {
+  let parsed = @manifest.parse(source) catch {
     @manifest.ParseError(msg) => {
       messages.push("[warn] incremental manifest parse failed: " + msg)
-      None
+      return None
     }
   }
+  if parsed.version != @manifest.MANIFEST_VERSION {
+    messages.push(
+      "[warn] unsupported incremental manifest version " +
+      parsed.version.to_string(),
+    )
+    return None
+  }
+  Some(parsed)
 }
 
 ///|
@@ -5178,7 +5186,7 @@ fn write_manifest(
     output.ensure_parent_dirs(manifest_path)
     output.write_text(
       manifest_path,
-      @manifest.render({ version: 1, entries: merged, }),
+      @manifest.render({ version: @manifest.MANIFEST_VERSION, entries: merged }),
       origin=BuildMetadata,
     )
     Ok(())
