@@ -7292,7 +7292,14 @@ fn prepare_output(
     if strict_wikilinks {
       let violations : Array[@lint.LintViolation] = []
       check_output_wikilinks(
-        audit_sources, page_index, source_urls, config, output, violations, parsed~,
+        audit_sources,
+        page_index,
+        source_urls,
+        config,
+        output,
+        violations,
+        lint_drafts=check_mode && !explicit_audience,
+        parsed~,
       )
       if check_mode && @diagnostic.count_errors(diagnostics) == 0 {
         add_link_suggestions(
@@ -7342,9 +7349,11 @@ fn prepare_output(
     for diagnostic in retained {
       diagnostics.push(diagnostic)
     }
+    let lint_drafts = check_mode && !explicit_audience
     for collection in audit_sources {
       for source in collection.sources {
-        if !source_is_visible(
+        if !lint_drafts &&
+          !source_is_visible(
             source,
             config.include_drafts,
             allow_missing_frontmatter~,

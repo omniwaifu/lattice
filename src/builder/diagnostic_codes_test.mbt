@@ -311,3 +311,39 @@ test "check --audience public matches publication blockers and leaves existing o
   assert_true(built_occupied.errors > 0)
   assert_eq(publication_snapshot(config.output_dir), before)
 }
+
+///|
+test "plain check lints broken wikilinks in excluded drafts without publishing them" {
+  let config = publication_fixture("draft_wikilink_lint")
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/draft-broken.md",
+    "---\ntitle: Draft Broken\ndate: 2026-01-03\ndraft: true\n---\nSee [[missing-note]] and [[draft-ok]].\n",
+  )
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/draft-ok.md",
+    "---\ntitle: Draft OK\ndate: 2026-01-04\ndraft: true\n---\nClean draft.\n",
+  )
+
+  let checked = @builder.check(config)
+  assert_eq(checked.violations.length(), 1)
+  assert_eq(checked.violations[0].kind, @lint.BrokenWikilink)
+  assert_true(checked.violations[0].path.has_suffix("draft-broken.md"))
+  assert_true(checked.violations[0].message.contains("[[missing-note]]"))
+  assert_false(@fs.path_exists(config.output_dir))
+
+  // Fixing the unresolved wikilink makes plain check pass even though draft-broken
+  // links to draft-ok and neither draft is in the publication plan.
+  @fs.write_string_to_file(
+    config.content_dir + "/posts/draft-broken.md",
+    "---\ntitle: Draft Broken\ndate: 2026-01-03\ndraft: true\n---\nSee [[draft-ok]].\n",
+  )
+  assert_eq(@builder.check(config).violations.length(), 0)
+  let built = @builder.build(
+    config,
+    @cache.empty(config.output_dir),
+    strict_wikilinks=true,
+  )
+  assert_eq(built.errors, 0)
+  assert_false(@fs.path_exists(config.output_dir + "/posts/draft-broken/index.html"))
+  assert_false(@fs.path_exists(config.output_dir + "/posts/draft-ok/index.html"))
+}

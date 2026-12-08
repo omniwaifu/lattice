@@ -635,10 +635,12 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
 
 /* ── public API ────────────────────────────────────────────────────────────── */
 
-/* Returns 1 on success, 0 on failure. */
+/* Returns 1 on success, 0 on failure.
+ * Port 0 is allowed here so internal harnesses (e.g. tests/browser/native-server.c)
+ * can request an OS-assigned loopback port; CLI port validation still enforces 1..65535. */
 int lattice_serve_start(int port, const char *root) {
     if (g_running) return 0; /* already running */
-    if (port < 1 || port > 65535) return 0;
+    if (port < 0 || port > 65535) return 0;
     if (!root || root[0] == '\0' || strlen(root) >= PATH_MAX_SIZE) return 0;
     strncpy(g_root, root, PATH_MAX_SIZE - 1);
     g_root[PATH_MAX_SIZE - 1] = '\0';

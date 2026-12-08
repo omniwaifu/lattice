@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, rmSync } from 'node:fs';
 import { createServer, connect } from 'node:net';
 import { request } from 'node:http';
@@ -117,6 +117,31 @@ try {
   const code = await Promise.race([occupied.exit, delay(8000).then(() => { occupied.child.kill('SIGKILL'); throw Error('occupied-port startup hung'); })]);
   assert.equal(code, 1, occupied.log);
   assert.ok(occupied.log.includes('failed to start dev server'));
+
+  // CLI must still reject --port 0 while the C backend allows 0 for OS-assigned ephemeral ports.
+  const cliZero = spawnSync(cli, ['serve', '-p', '0'], { cwd: root, encoding: 'utf8', timeout: 8000 });
+  assert.notEqual(cliZero.status, 0, 'CLI serve -p 0 must fail validation');
+
+  const cc = spawnSync('cc', ['-O1', fileURLToPath(new URL('../tests/browser/native-server.c', import.meta.url)), '-lpthread', '-o', join(root, 'native-server-ephemeral')], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(cc.status, 0, cc.stderr);
+  const ephemeral = spawn(join(root, 'native-server-ephemeral'), [join(root, 'dist')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const assignedPort = await new Promise((resolve, reject) => {
+    let buf = '';
+    const timer = setTimeout(() => { ephemeral.kill('SIGKILL'); reject(Error('ephemeral native server timed out')); }, 5000);
+    ephemeral.stdout.on('data', chunk => {
+      buf += chunk;
+      const line = buf.split('\n')[0].trim();
+      if (/^\d+$/.test(line)) { clearTimeout(timer); resolve(Number(line)); }
+    });
+    ephemeral.once('exit', c => { clearTimeout(timer); reject(Error(`ephemeral native server exited ${c}`)); });
+  });
+  assert.ok(assignedPort > 0 && assignedPort <= 65535, `expected ephemeral port, got ${assignedPort}`);
+  const ephRes = await fetch(`http://127.0.0.1:${assignedPort}/posts/one/`);
+  assert.equal(ephRes.status, 200);
+  assert.ok((await ephRes.text()).includes('Repaired native preview'));
+  ephemeral.stdin.end('\n');
+  const ephExit = await Promise.race([new Promise(r => ephemeral.once('exit', r)), delay(3000).then(() => { ephemeral.kill('SIGKILL'); return -1; })]);
+  assert.equal(ephExit, 0, 'ephemeral native server must shut down cleanly');
 } finally {
   idleSocket?.destroy();
   sse?.destroy();

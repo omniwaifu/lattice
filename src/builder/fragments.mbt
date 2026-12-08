@@ -163,6 +163,7 @@ fn check_output_wikilinks(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
+  lint_drafts? : Bool = false,
   parsed? : ParsedSources? = None,
 ) -> Unit {
   let final_paths : Map[String, Bool] = Map([])
@@ -171,7 +172,13 @@ fn check_output_wikilinks(
   }
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+      let visible = source_is_visible(
+        source,
+        config.include_drafts,
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+        parsed~,
+      )
+      if !visible && !lint_drafts {
         continue
       }
       let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
@@ -190,6 +197,11 @@ fn check_output_wikilinks(
           kind: @lint.BrokenWikilink,
           message: "[[" + error.link.target + "]]: " + error.message,
         })
+      }
+      // Excluded drafts are not published, so only lint unresolved targets
+      // above without enforcing publication-plan destination checks on them.
+      if !visible {
+        continue
       }
       for link in links {
         // Fragment validation below also rejects absent final destination files.
