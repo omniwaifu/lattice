@@ -12,6 +12,8 @@ for target in wasm wasm-gc native; do
   moon -C vendor/clap test --target "$target" --deny-warn -p TheWaWaR/clap
 done
 node scripts/check-native-cli.mjs
+LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-native-serve.mjs
+LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-native-watch.mjs
 LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-filename-slugs.mjs
 LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-tag-routes.mjs
 LATTICE_NATIVE_CLI="$PWD/_build/native/debug/build/kurisu/lattice/cmd/main/main.exe" node scripts/check-title-fallback.mjs

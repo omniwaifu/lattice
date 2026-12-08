@@ -19,32 +19,26 @@ extern "C" fn serve_is_running_ffi() -> Int = "lattice_serve_is_running"
 ///|
 fn string_to_utf8_serve(s : String) -> Bytes {
   let res : Array[Byte] = []
-  let len = s.length()
-  let mut i = 0
-  while i < len {
-    let mut c = s.code_unit_at(i).to_int()
-    if c >= 0xD800 && c <= 0xDBFF {
-      c = c - 0xD800
-      i = i + 1
-      let low = s.code_unit_at(i).to_int() - 0xDC00
-      c = (c << 10) + low + 0x10000
+  for ch in s {
+    let c = ch.to_int()
+    if c == 0 {
+      return Bytes::from_array([(0).to_byte()])
     }
     if c < 0x80 {
       res.push(c.to_byte())
     } else if c < 0x800 {
-      res.push((0xC0 + (c >> 6)).to_byte())
-      res.push((0x80 + (c & 0x3F)).to_byte())
+      res.push((0xC0 | (c >> 6)).to_byte())
+      res.push((0x80 | (c & 0x3F)).to_byte())
     } else if c < 0x10000 {
-      res.push((0xE0 + (c >> 12)).to_byte())
-      res.push((0x80 + ((c >> 6) & 0x3F)).to_byte())
-      res.push((0x80 + (c & 0x3F)).to_byte())
+      res.push((0xE0 | (c >> 12)).to_byte())
+      res.push((0x80 | ((c >> 6) & 0x3F)).to_byte())
+      res.push((0x80 | (c & 0x3F)).to_byte())
     } else {
-      res.push((0xF0 + (c >> 18)).to_byte())
-      res.push((0x80 + ((c >> 12) & 0x3F)).to_byte())
-      res.push((0x80 + ((c >> 6) & 0x3F)).to_byte())
-      res.push((0x80 + (c & 0x3F)).to_byte())
+      res.push((0xF0 | (c >> 18)).to_byte())
+      res.push((0x80 | ((c >> 12) & 0x3F)).to_byte())
+      res.push((0x80 | ((c >> 6) & 0x3F)).to_byte())
+      res.push((0x80 | (c & 0x3F)).to_byte())
     }
-    i = i + 1
   }
   res.push((0).to_byte())
   Bytes::from_array(res)

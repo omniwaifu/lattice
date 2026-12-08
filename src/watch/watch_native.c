@@ -1,6 +1,11 @@
+#if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
+
 #include <errno.h>
 #include <signal.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <time.h>
 #include <sys/stat.h>
 
@@ -31,22 +36,41 @@ int64_t lattice_watch_mtime_millis(const char *path) {
 }
 
 void lattice_watch_sleep_ms(int ms) {
-  if (ms <= 0) {
+  fflush(stdout);
+  fflush(stderr);
+  if (ms <= 0 || lattice_watch_interrupted_flag) {
     return;
   }
 #if defined(_WIN32)
-  Sleep((DWORD)ms);
+  int remaining = ms;
+  while (remaining > 0 && !lattice_watch_interrupted_flag) {
+    int chunk = remaining > 50 ? 50 : remaining;
+    Sleep((DWORD)chunk);
+    remaining -= chunk;
+  }
 #else
   struct timespec req;
   req.tv_sec = ms / 1000;
   req.tv_nsec = (long)(ms % 1000) * 1000000L;
-  while (nanosleep(&req, &req) != 0 && errno == EINTR) {
+  while (!lattice_watch_interrupted_flag &&
+         nanosleep(&req, &req) != 0 &&
+         errno == EINTR) {
   }
 #endif
 }
 
 void lattice_watch_install_sigint_handler(void) {
+  /* Watch and serve stream status lines; flush line-by-line even when piped. */
+  (void)setvbuf(stdout, NULL, _IOLBF, 0);
+#if defined(_WIN32)
   signal(SIGINT, lattice_watch_sigint_handler);
+#else
+  struct sigaction sa;
+  sa.sa_handler = lattice_watch_sigint_handler;
+  sigemptyset(&sa.sa_mask);
+  sa.sa_flags = 0; /* Do not set SA_RESTART so nanosleep wakes on SIGINT. */
+  (void)sigaction(SIGINT, &sa, NULL);
+#endif
 }
 
 int lattice_watch_interrupted(void) {

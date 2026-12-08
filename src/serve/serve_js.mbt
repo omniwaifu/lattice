@@ -16,8 +16,7 @@ extern "js" fn serve_control_js(operation : String, port : Int, root : String) -
   #|   }
   #|   if (operation === 'stop') {
   #|     if (!previous) return false;
-  #|     if (running) {
-  #|       Atomics.store(previous.status, 0, 2);
+  #|     if (Atomics.compareExchange(previous.status, 0, 1, 2) === 1) {
   #|       previous.worker.postMessage('stop');
   #|       Atomics.wait(previous.status, 0, 2, 2000);
   #|     }
@@ -134,7 +133,8 @@ extern "js" fn serve_control_js(operation : String, port : Int, root : String) -
   #|       if (message === 'stop') close(false);
   #|       else if (message === 'reload') {
   #|         for (const response of clients) {
-  #|           if (!response.write('data: reload\n\n')) { clients.delete(response); response.destroy(); }
+  #|           try { response.write('data: reload\n\n'); }
+  #|           catch { clients.delete(response); response.destroy(); }
   #|         }
   #|       }
   #|     });

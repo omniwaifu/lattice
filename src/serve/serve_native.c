@@ -8,12 +8,14 @@
  *
  * SSE endpoint: GET /__lattice_reload
  * File serving: everything else, from the root directory
- * HTML injection: live-reload <script> injected before </body>
+ * HTML injection: live-reload <script> injected before the last </body>
  */
 
 #if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
 #  define _XOPEN_SOURCE 700
 #endif
+
+#include <sys/stat.h>
 
 #ifdef _WIN32
 #  define WIN32_LEAN_AND_MEAN
@@ -22,23 +24,31 @@
 #  include <ws2tcpip.h>
 #  pragma comment(lib, "ws2_32.lib")
    typedef SOCKET sock_t;
+   typedef int sock_rw_t;
 #  define INVALID_SOCK INVALID_SOCKET
 #  define sock_close(s) closesocket(s)
-#  define sock_write(s,b,n) send(s, b, n, 0)
-#  define sock_read(s,b,n)  recv(s, b, n, 0)
+#  define sock_write(s,b,n) send(s, b, (int)(n), 0)
+#  define sock_read(s,b,n)  recv(s, b, (int)(n), 0)
+#  ifndef S_ISDIR
+#    define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#  endif
+#  ifndef S_ISREG
+#    define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
+#  endif
 #else
 #  include <arpa/inet.h>
 #  include <errno.h>
 #  include <fcntl.h>
 #  include <netinet/in.h>
+#  include <poll.h>
 #  include <pthread.h>
 #  include <signal.h>
-#  include <sys/select.h>
 #  include <sys/socket.h>
-#  include <sys/stat.h>
+#  include <sys/time.h>
 #  include <sys/types.h>
 #  include <unistd.h>
    typedef int sock_t;
+   typedef ssize_t sock_rw_t;
 #  define INVALID_SOCK (-1)
 #  define sock_close(s) close(s)
 #  ifdef MSG_NOSIGNAL
@@ -59,8 +69,9 @@
 
 #define MAX_SSE_CLIENTS  64
 #define REQ_BUF_SIZE     8192
-#define FILE_BUF_SIZE    65536
 #define PATH_MAX_SIZE    4096
+#define CTRL_CMD_STOP    'Q'
+#define CTRL_CMD_RELOAD  'R'
 
 static const char RELOAD_SCRIPT[] =
     "<script>new EventSource('/__lattice_reload')"
@@ -69,9 +80,8 @@ static const char RELOAD_SCRIPT[] =
 static const char SSE_HEADERS[] =
     "HTTP/1.1 200 OK\r\n"
     "Content-Type: text/event-stream\r\n"
-    "Cache-Control: no-cache\r\n"
+    "Cache-Control: no-store\r\n"
     "Connection: keep-alive\r\n"
-    "Access-Control-Allow-Origin: *\r\n"
     "\r\n";
 
 static const char RELOAD_EVENT[] = "data: reload\n\n";
@@ -92,6 +102,15 @@ static const char BAD_REQUEST[] =
     "\r\n"
     "Bad Request";
 
+static const char METHOD_NOT_ALLOWED[] =
+    "HTTP/1.1 405 Method Not Allowed\r\n"
+    "Allow: GET, HEAD\r\n"
+    "Content-Type: text/plain\r\n"
+    "Content-Length: 18\r\n"
+    "Connection: close\r\n"
+    "\r\n"
+    "Method Not Allowed";
+
 /* ── global server state ───────────────────────────────────────────────────── */
 
 static sock_t           g_listen_fd  = INVALID_SOCK;
@@ -102,12 +121,12 @@ static volatile int     g_running    = 0;
 
 #ifndef _WIN32
 static pthread_t        g_thread;
-static pthread_mutex_t  g_mutex      = PTHREAD_MUTEX_INITIALIZER;
-static int              g_ctrl[2]    = {-1, -1}; /* shutdown pipe */
+static int              g_ctrl[2]    = {-1, -1}; /* control pipe: 'Q'=stop, 'R'=reload */
 #else
 static HANDLE           g_thread     = NULL;
-static HANDLE           g_mutex;
+static HANDLE           g_mutex      = NULL;
 static HANDLE           g_ctrl_event = NULL;
+static volatile LONG    g_reload_pending = 0;
 #endif
 
 /* ── MIME types ────────────────────────────────────────────────────────────── */
@@ -141,18 +160,35 @@ static int is_html_mime(const char *mime) {
     return strncmp(mime, "text/html", 9) == 0;
 }
 
-/* ── socket write helper ───────────────────────────────────────────────────── */
+/* ── socket helpers ────────────────────────────────────────────────────────── */
+
+static void set_socket_timeouts(sock_t fd, int recv_ms, int send_ms) {
+#ifdef _WIN32
+    DWORD r = (DWORD)recv_ms;
+    DWORD s = (DWORD)send_ms;
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char *)&r, sizeof(r));
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, (const char *)&s, sizeof(s));
+#else
+    struct timeval rtv;
+    rtv.tv_sec = recv_ms / 1000;
+    rtv.tv_usec = (recv_ms % 1000) * 1000;
+    struct timeval stv;
+    stv.tv_sec = send_ms / 1000;
+    stv.tv_usec = (send_ms % 1000) * 1000;
+    (void)setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv));
+    (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &stv, sizeof(stv));
+#endif
+}
 
 /* Write all len bytes to fd, retrying on EINTR and short writes.
  * Returns 1 on success, 0 on write error or closed peer. */
 static int write_all(sock_t fd, const char *buf, size_t len) {
     size_t sent = 0;
     while (sent < len) {
+        sock_rw_t n = sock_write(fd, buf + sent, len - sent);
 #ifdef _WIN32
-        int n = sock_write(fd, buf + sent, (int)(len - sent));
         if (n <= 0) return 0;
 #else
-        ssize_t n = sock_write(fd, buf + sent, len - sent);
         if (n < 0) {
             if (errno == EINTR) continue;
             return 0;
@@ -173,8 +209,10 @@ static int hex_val(char c) {
     return -1;
 }
 
-/* Returns 1 on success, 0 on malformed percent-encoding, embedded NUL, or overflow. */
-static int url_decode(const char *src, char *dst, size_t dst_size) {
+/* Percent-decode a URL path segment sequence. Does not turn '+' into space
+ * because '+' is a literal character in URL paths (only space in form queries).
+ * Returns 1 on success, 0 on malformed percent-encoding, embedded NUL, or overflow. */
+static int url_decode_path(const char *src, char *dst, size_t dst_size) {
     size_t di = 0;
     for (size_t si = 0; src[si]; si++) {
         if (di + 1 >= dst_size) return 0;
@@ -186,8 +224,6 @@ static int url_decode(const char *src, char *dst, size_t dst_size) {
             if (ch == 0) return 0; /* reject embedded NUL */
             dst[di++] = (char)ch;
             si += 2;
-        } else if (src[si] == '+') {
-            dst[di++] = ' ';
         } else {
             dst[di++] = src[si];
         }
@@ -202,24 +238,30 @@ static int url_decode(const char *src, char *dst, size_t dst_size) {
 /* Verify candidate resolves via realpath() inside g_root.
  * Returns 1 if contained, 0 if missing or outside g_root. */
 static int verify_contained_realpath(const char *candidate) {
-    char real_root[PATH_MAX_SIZE];
-    char real_cand[PATH_MAX_SIZE];
-    if (!realpath(g_root, real_root)) return 0;
-    if (!realpath(candidate, real_cand)) return 0;
+    char *real_root = realpath(g_root, NULL);
+    if (!real_root) return 0;
+    char *real_cand = realpath(candidate, NULL);
+    if (!real_cand) {
+        free(real_root);
+        return 0;
+    }
     size_t rlen = strlen(real_root);
-    if (strncmp(real_cand, real_root, rlen) != 0) return 0;
-    return real_cand[rlen] == '\0' || real_cand[rlen] == '/';
+    int ok = 0;
+    if (rlen == 1 && real_root[0] == '/') {
+        ok = real_cand[0] == '/';
+    } else if (strncmp(real_cand, real_root, rlen) == 0) {
+        ok = real_cand[rlen] == '\0' || real_cand[rlen] == '/';
+    }
+    free(real_cand);
+    free(real_root);
+    return ok;
 }
 #endif
 
 /* Returns 1 if fs_path safely resolves inside root, 0 otherwise. */
 static int resolve_path(const char *url_path, char *fs_path, size_t fs_size) {
     char decoded[PATH_MAX_SIZE];
-    if (!url_decode(url_path, decoded, sizeof(decoded))) return 0;
-
-    /* strip query string */
-    char *q = strchr(decoded, '?');
-    if (q) *q = '\0';
+    if (!url_decode_path(url_path, decoded, sizeof(decoded))) return 0;
 
     /* require rooted path; reject protocol-relative // and backslashes */
     if (decoded[0] != '/' || decoded[1] == '/') return 0;
@@ -234,36 +276,56 @@ static int resolve_path(const char *url_path, char *fs_path, size_t fs_size) {
         }
     }
 
-    int written = snprintf(fs_path, fs_size, "%s%s", g_root, decoded);
+    int written;
+    if (strcmp(g_root, "/") == 0) {
+        written = snprintf(fs_path, fs_size, "%s", decoded);
+    } else {
+        written = snprintf(fs_path, fs_size, "%s%s", g_root, decoded);
+    }
     if (written < 0 || (size_t)written >= fs_size) return 0;
 
     size_t root_len = strlen(g_root);
     if (strncmp(fs_path, g_root, root_len) != 0) return 0;
-    if (fs_path[root_len] != '\0' && fs_path[root_len] != '/') return 0;
+    if (strcmp(g_root, "/") != 0 &&
+        fs_path[root_len] != '\0' &&
+        fs_path[root_len] != '/') {
+        return 0;
+    }
     return 1;
 }
 
 /* ── file-serving response ─────────────────────────────────────────────────── */
 
-static void send_file(sock_t fd, const char *fs_path) {
+static void send_file(sock_t fd, const char *fs_path, int is_head) {
     const char *mime = mime_for_path(fs_path);
     int inject = is_html_mime(mime);
     size_t script_len = inject ? strlen(RELOAD_SCRIPT) : 0;
 
     FILE *f = fopen(fs_path, "rb");
     if (!f) {
-        sock_write(fd, NOT_FOUND, strlen(NOT_FOUND));
+        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
         return;
     }
 
     /* read entire file */
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        return;
+    }
     long file_size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (file_size < 0) { fclose(f); sock_write(fd, NOT_FOUND, strlen(NOT_FOUND)); return; }
+    if (file_size < 0 || fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        return;
+    }
 
     char *body = (char *)malloc((size_t)file_size + script_len + 1);
-    if (!body) { fclose(f); sock_write(fd, NOT_FOUND, strlen(NOT_FOUND)); return; }
+    if (!body) {
+        fclose(f);
+        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        return;
+    }
 
     size_t nread = fread(body, 1, (size_t)file_size, f);
     fclose(f);
@@ -273,16 +335,17 @@ static void send_file(sock_t fd, const char *fs_path) {
     size_t inject_at   = nread; /* default: append */
 
     if (inject) {
-        /* find </body> case-insensitively */
-        for (size_t i = 0; i + 7 <= nread; i++) {
-            if (body[i]   == '<' &&
-                body[i+1] == '/' &&
-                (body[i+2]=='b'||body[i+2]=='B') &&
-                (body[i+3]=='o'||body[i+3]=='O') &&
-                (body[i+4]=='d'||body[i+4]=='D') &&
-                (body[i+5]=='y'||body[i+5]=='Y') &&
-                body[i+6] == '>') {
-                inject_at = i;
+        /* find the last </body> case-insensitively so inline scripts are untouched */
+        for (size_t i = nread; i >= 7; i--) {
+            size_t pos = i - 7;
+            if (body[pos]   == '<' &&
+                body[pos+1] == '/' &&
+                (body[pos+2]=='b'||body[pos+2]=='B') &&
+                (body[pos+3]=='o'||body[pos+3]=='O') &&
+                (body[pos+4]=='d'||body[pos+4]=='D') &&
+                (body[pos+5]=='y'||body[pos+5]=='Y') &&
+                body[pos+6] == '>') {
+                inject_at = pos;
                 break;
             }
         }
@@ -297,84 +360,106 @@ static void send_file(sock_t fd, const char *fs_path) {
         "HTTP/1.1 200 OK\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
-        "Cache-Control: no-cache\r\n"
+        "Cache-Control: no-store\r\n"
         "Connection: close\r\n"
         "\r\n",
         mime, content_len);
     if (hlen > 0 && (size_t)hlen < sizeof(header)) {
-        if (write_all(fd, header, (size_t)hlen)) {
+        if (write_all(fd, header, (size_t)hlen) && !is_head) {
             (void)write_all(fd, body, content_len);
         }
     }
     free(body);
 }
 
-/* ── request handler ───────────────────────────────────────────────────────── */
+/* ── SSE helpers (called exclusively on the server thread) ─────────────────── */
+
+static void flush_sse_reload(void) {
+    for (int i = 0; i < g_sse_count; ) {
+        if (!write_all(g_sse_fds[i], RELOAD_EVENT, strlen(RELOAD_EVENT))) {
+            sock_close(g_sse_fds[i]);
+            g_sse_fds[i] = g_sse_fds[--g_sse_count];
+        } else {
+            i++;
+        }
+    }
+}
+
+static void close_all_sse_clients(void) {
+    for (int i = 0; i < g_sse_count; i++) {
+        sock_close(g_sse_fds[i]);
+    }
+    g_sse_count = 0;
+}
+
+/* ── request handler (called exclusively on the server thread) ─────────────── */
 
 static void handle_connection(sock_t client_fd) {
+    set_socket_timeouts(client_fd, 500, 2000);
+
     char buf[REQ_BUF_SIZE];
-    ssize_t n = sock_read(client_fd, buf, sizeof(buf) - 1);
-    if (n <= 0) { sock_close(client_fd); return; }
+    sock_rw_t n = sock_read(client_fd, buf, sizeof(buf) - 1);
+    if (n <= 0) {
+        sock_close(client_fd);
+        return;
+    }
     buf[n] = '\0';
 
     /* parse first line: METHOD SP path SP HTTP/... */
     char method[16] = {0};
     char url_path[PATH_MAX_SIZE] = {0};
-    sscanf(buf, "%15s %4095s", method, url_path);
-
-    if (strcmp(method, "GET") != 0) {
-        sock_write(client_fd, BAD_REQUEST, strlen(BAD_REQUEST));
+    if (sscanf(buf, "%15s %4095s", method, url_path) != 2) {
+        (void)write_all(client_fd, BAD_REQUEST, strlen(BAD_REQUEST));
         sock_close(client_fd);
         return;
     }
 
-    /* strip query string from path for routing */
+    int is_head = strcmp(method, "HEAD") == 0;
+    if (!is_head && strcmp(method, "GET") != 0) {
+        (void)write_all(client_fd, METHOD_NOT_ALLOWED, strlen(METHOD_NOT_ALLOWED));
+        sock_close(client_fd);
+        return;
+    }
+
+    /* strip raw query string from path for routing (before percent-decoding) */
     char clean_path[PATH_MAX_SIZE];
     strncpy(clean_path, url_path, sizeof(clean_path) - 1);
-    clean_path[sizeof(clean_path)-1] = '\0';
+    clean_path[sizeof(clean_path) - 1] = '\0';
     char *q = strchr(clean_path, '?');
     if (q) *q = '\0';
 
     /* SSE reload endpoint */
     if (strcmp(clean_path, "/__lattice_reload") == 0) {
-        sock_write(client_fd, SSE_HEADERS, strlen(SSE_HEADERS));
-        /* send a keepalive comment immediately */
-        sock_write(client_fd, ": connected\n\n", 13);
-#ifndef _WIN32
-        pthread_mutex_lock(&g_mutex);
-#else
-        WaitForSingleObject(g_mutex, INFINITE);
-#endif
-        if (g_sse_count < MAX_SSE_CLIENTS) {
-            g_sse_fds[g_sse_count++] = client_fd;
-        } else {
-            /* too many clients — close */
-#ifndef _WIN32
-            pthread_mutex_unlock(&g_mutex);
-#else
-            ReleaseMutex(g_mutex);
-#endif
+        if (!write_all(client_fd, SSE_HEADERS, strlen(SSE_HEADERS))) {
             sock_close(client_fd);
             return;
         }
-#ifndef _WIN32
-        pthread_mutex_unlock(&g_mutex);
-#else
-        ReleaseMutex(g_mutex);
-#endif
-        /* do NOT close client_fd — it stays in g_sse_fds */
+        if (is_head) {
+            sock_close(client_fd);
+            return;
+        }
+        if (!write_all(client_fd, ": connected\n\n", 13)) {
+            sock_close(client_fd);
+            return;
+        }
+        if (g_sse_count < MAX_SSE_CLIENTS) {
+            set_socket_timeouts(client_fd, 1000, 1000);
+            g_sse_fds[g_sse_count++] = client_fd;
+        } else {
+            sock_close(client_fd);
+        }
         return;
     }
 
     /* static file */
     char fs_path[PATH_MAX_SIZE];
     if (!resolve_path(clean_path, fs_path, sizeof(fs_path))) {
-        sock_write(client_fd, NOT_FOUND, strlen(NOT_FOUND));
+        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
         sock_close(client_fd);
         return;
     }
 
-    /* stat to check existence and whether it's a directory */
+    /* stat to check existence and file type */
     struct stat st;
     if (stat(fs_path, &st) != 0) {
         (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
@@ -386,12 +471,12 @@ static void handle_connection(sock_t client_fd) {
         /* try index.html */
         size_t cur_len = strlen(fs_path);
         if (cur_len + 11 < PATH_MAX_SIZE) {
-            if (fs_path[cur_len-1] != '/') {
-                fs_path[cur_len]   = '/';
-                fs_path[cur_len+1] = '\0';
+            if (cur_len > 0 && fs_path[cur_len - 1] != '/') {
+                fs_path[cur_len] = '/';
+                fs_path[cur_len + 1] = '\0';
             }
             strncat(fs_path, "index.html", PATH_MAX_SIZE - strlen(fs_path) - 1);
-            if (stat(fs_path, &st) != 0 || S_ISDIR(st.st_mode)) {
+            if (stat(fs_path, &st) != 0 || !S_ISREG(st.st_mode)) {
                 (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
                 sock_close(client_fd);
                 return;
@@ -401,6 +486,10 @@ static void handle_connection(sock_t client_fd) {
             sock_close(client_fd);
             return;
         }
+    } else if (!S_ISREG(st.st_mode)) {
+        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
+        sock_close(client_fd);
+        return;
     }
 
 #ifndef _WIN32
@@ -411,7 +500,7 @@ static void handle_connection(sock_t client_fd) {
     }
 #endif
 
-    send_file(client_fd, fs_path);
+    send_file(client_fd, fs_path, is_head);
     sock_close(client_fd);
 }
 
@@ -421,82 +510,106 @@ static void handle_connection(sock_t client_fd) {
 static void *server_thread_func(void *arg) {
     (void)arg;
     while (g_running) {
-        fd_set rfds;
-        FD_ZERO(&rfds);
-        FD_SET(g_listen_fd, &rfds);
-        FD_SET(g_ctrl[0],   &rfds);
-        int max_fd = g_listen_fd > g_ctrl[0] ? (int)g_listen_fd : g_ctrl[0];
+        struct pollfd pfds[MAX_SSE_CLIENTS + 2];
+        int sse_snapshot = g_sse_count;
 
-        pthread_mutex_lock(&g_mutex);
-        for (int i = 0; i < g_sse_count; i++) {
-            FD_SET(g_sse_fds[i], &rfds);
-            if ((int)g_sse_fds[i] > max_fd) max_fd = (int)g_sse_fds[i];
+        pfds[0].fd = g_ctrl[0];
+        pfds[0].events = POLLIN;
+        pfds[0].revents = 0;
+
+        pfds[1].fd = g_listen_fd;
+        pfds[1].events = POLLIN;
+        pfds[1].revents = 0;
+
+        for (int i = 0; i < sse_snapshot; i++) {
+            pfds[2 + i].fd = g_sse_fds[i];
+            pfds[2 + i].events = POLLIN;
+            pfds[2 + i].revents = 0;
         }
-        pthread_mutex_unlock(&g_mutex);
 
-        struct timeval tv = {0, 200000}; /* 200 ms */
-        int ret = select(max_fd + 1, &rfds, NULL, NULL, &tv);
+        int ret = poll(pfds, (nfds_t)(2 + sse_snapshot), 200);
         if (ret < 0) {
             if (errno == EINTR) continue;
             break;
         }
         if (ret == 0) continue;
 
-        /* shutdown signal */
-        if (FD_ISSET(g_ctrl[0], &rfds)) break;
+        /* control commands from main thread ('Q'=stop, 'R'=reload) */
+        if (pfds[0].revents & POLLIN) {
+            char cmds[64];
+            int want_stop = 0;
+            int want_reload = 0;
+            for (;;) {
+                ssize_t r = read(g_ctrl[0], cmds, sizeof(cmds));
+                if (r <= 0) break;
+                for (ssize_t k = 0; k < r; k++) {
+                    if (cmds[k] == CTRL_CMD_STOP) want_stop = 1;
+                    else if (cmds[k] == CTRL_CMD_RELOAD) want_reload = 1;
+                }
+            }
+            if (want_stop) break;
+            if (want_reload) flush_sse_reload();
+        }
+
+        /* detect disconnected SSE clients from this poll snapshot first */
+        for (int i = 0; i < sse_snapshot; i++) {
+            short ev = pfds[2 + i].revents;
+            if (!ev) continue;
+            int dead = (ev & (POLLHUP | POLLERR | POLLNVAL)) != 0;
+            if (!dead && (ev & POLLIN)) {
+                char tmp[8];
+                ssize_t r = recv(pfds[2 + i].fd, tmp, sizeof(tmp), MSG_DONTWAIT);
+                if (r == 0 || (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+                    dead = 1;
+                }
+            }
+            if (dead) {
+                sock_t dead_fd = pfds[2 + i].fd;
+                for (int j = 0; j < g_sse_count; j++) {
+                    if (g_sse_fds[j] == dead_fd) {
+                        sock_close(g_sse_fds[j]);
+                        g_sse_fds[j] = g_sse_fds[--g_sse_count];
+                        break;
+                    }
+                }
+            }
+        }
 
         /* accept new connection */
-        if (FD_ISSET(g_listen_fd, &rfds)) {
+        if (pfds[1].revents & POLLIN) {
             sock_t cfd = accept(g_listen_fd, NULL, NULL);
             if (cfd != INVALID_SOCK) handle_connection(cfd);
         }
-
-        /* detect disconnected SSE clients */
-        pthread_mutex_lock(&g_mutex);
-        for (int i = 0; i < g_sse_count; ) {
-            if (FD_ISSET(g_sse_fds[i], &rfds)) {
-                char tmp[8];
-                ssize_t r = recv(g_sse_fds[i], tmp, sizeof(tmp), MSG_DONTWAIT);
-                if (r <= 0) {
-                    sock_close(g_sse_fds[i]);
-                    g_sse_fds[i] = g_sse_fds[--g_sse_count];
-                    continue;
-                }
-            }
-            i++;
-        }
-        pthread_mutex_unlock(&g_mutex);
     }
+    close_all_sse_clients();
     return NULL;
 }
 #else
 static DWORD WINAPI server_thread_func(LPVOID arg) {
     (void)arg;
     while (g_running) {
-        /* Windows: use select with 200ms timeout */
+        if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) {
+            if (!g_running) break;
+            if (InterlockedExchange(&g_reload_pending, 0) != 0) {
+                flush_sse_reload();
+            }
+        }
+
         fd_set rfds;
         FD_ZERO(&rfds);
         FD_SET(g_listen_fd, &rfds);
-
-        WaitForSingleObject(g_mutex, INFINITE);
         for (int i = 0; i < g_sse_count; i++) FD_SET(g_sse_fds[i], &rfds);
-        ReleaseMutex(g_mutex);
 
-        struct timeval tv = {0, 200000};
+        struct timeval tv = {0, 100000};
         int ret = select(0, &rfds, NULL, NULL, &tv);
-        if (ret <= 0) {
-            if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) break;
-            continue;
+        if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) {
+            if (!g_running) break;
+            if (InterlockedExchange(&g_reload_pending, 0) != 0) {
+                flush_sse_reload();
+            }
         }
+        if (ret <= 0) continue;
 
-        if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) break;
-
-        if (FD_ISSET(g_listen_fd, &rfds)) {
-            sock_t cfd = accept(g_listen_fd, NULL, NULL);
-            if (cfd != INVALID_SOCK) handle_connection(cfd);
-        }
-
-        WaitForSingleObject(g_mutex, INFINITE);
         for (int i = 0; i < g_sse_count; ) {
             if (FD_ISSET(g_sse_fds[i], &rfds)) {
                 char tmp[8];
@@ -509,8 +622,13 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
             }
             i++;
         }
-        ReleaseMutex(g_mutex);
+
+        if (FD_ISSET(g_listen_fd, &rfds)) {
+            sock_t cfd = accept(g_listen_fd, NULL, NULL);
+            if (cfd != INVALID_SOCK) handle_connection(cfd);
+        }
     }
+    close_all_sse_clients();
     return 0;
 }
 #endif
@@ -520,31 +638,46 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
 /* Returns 1 on success, 0 on failure. */
 int lattice_serve_start(int port, const char *root) {
     if (g_running) return 0; /* already running */
-    if (!root || strlen(root) >= PATH_MAX_SIZE) return 0;
+    if (port < 1 || port > 65535) return 0;
+    if (!root || root[0] == '\0' || strlen(root) >= PATH_MAX_SIZE) return 0;
     strncpy(g_root, root, PATH_MAX_SIZE - 1);
     g_root[PATH_MAX_SIZE - 1] = '\0';
 
-    /* strip trailing slash */
+    /* strip trailing slash while preserving "/" */
     size_t rlen = strlen(g_root);
-    while (rlen > 0 && (g_root[rlen-1] == '/' || g_root[rlen-1] == '\\')) {
+    while (rlen > 1 && (g_root[rlen - 1] == '/' || g_root[rlen - 1] == '\\')) {
         g_root[--rlen] = '\0';
     }
 
 #ifdef _WIN32
     WSADATA wsa;
-    WSAStartup(MAKEWORD(2,2), &wsa);
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 0;
     g_mutex = CreateMutex(NULL, FALSE, NULL);
     g_ctrl_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (!g_mutex || !g_ctrl_event) {
+        if (g_mutex) { CloseHandle(g_mutex); g_mutex = NULL; }
+        if (g_ctrl_event) { CloseHandle(g_ctrl_event); g_ctrl_event = NULL; }
+        WSACleanup();
+        return 0;
+    }
+    g_reload_pending = 0;
 #else
     signal(SIGPIPE, SIG_IGN);
 #endif
 
     g_listen_fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (g_listen_fd == INVALID_SOCK) return 0;
+    if (g_listen_fd == INVALID_SOCK) {
+#ifdef _WIN32
+        CloseHandle(g_mutex); g_mutex = NULL;
+        CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
+        WSACleanup();
+#endif
+        return 0;
+    }
 
     int one = 1;
-    setsockopt((int)g_listen_fd, SOL_SOCKET, SO_REUSEADDR,
-               (const char *)&one, sizeof(one));
+    (void)setsockopt(g_listen_fd, SOL_SOCKET, SO_REUSEADDR,
+                     (const char *)&one, sizeof(one));
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -552,14 +685,15 @@ int lattice_serve_start(int port, const char *root) {
     addr.sin_port        = htons((uint16_t)port);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    if (bind(g_listen_fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+    if (bind(g_listen_fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
+        listen(g_listen_fd, 16) != 0) {
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
-        return 0;
-    }
-    if (listen(g_listen_fd, 16) != 0) {
-        sock_close(g_listen_fd);
-        g_listen_fd = INVALID_SOCK;
+#ifdef _WIN32
+        CloseHandle(g_mutex); g_mutex = NULL;
+        CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
+        WSACleanup();
+#endif
         return 0;
     }
 
@@ -568,6 +702,10 @@ int lattice_serve_start(int port, const char *root) {
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
         return 0;
+    }
+    for (int k = 0; k < 2; k++) {
+        int fl = fcntl(g_ctrl[k], F_GETFL, 0);
+        if (fl >= 0) (void)fcntl(g_ctrl[k], F_SETFL, fl | O_NONBLOCK);
     }
 #endif
 
@@ -579,7 +717,8 @@ int lattice_serve_start(int port, const char *root) {
         g_running = 0;
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
-        close(g_ctrl[0]); close(g_ctrl[1]);
+        close(g_ctrl[0]); g_ctrl[0] = -1;
+        close(g_ctrl[1]); g_ctrl[1] = -1;
         return 0;
     }
 #else
@@ -588,37 +727,28 @@ int lattice_serve_start(int port, const char *root) {
         g_running = 0;
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
+        CloseHandle(g_mutex); g_mutex = NULL;
+        CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
+        WSACleanup();
         return 0;
     }
 #endif
     return 1;
 }
 
-/* Send SSE reload event to all connected clients. */
+/* Send SSE reload event to all connected clients via the server thread. */
 void lattice_serve_broadcast_reload(void) {
+    if (!g_running) return;
 #ifndef _WIN32
-    pthread_mutex_lock(&g_mutex);
-    for (int i = 0; i < g_sse_count; ) {
-        if (!write_all(g_sse_fds[i], RELOAD_EVENT, strlen(RELOAD_EVENT))) {
-            sock_close(g_sse_fds[i]);
-            g_sse_fds[i] = g_sse_fds[--g_sse_count];
-        } else {
-            i++;
-        }
+    if (g_ctrl[1] >= 0) {
+        char b = CTRL_CMD_RELOAD;
+        (void)write(g_ctrl[1], &b, 1);
     }
-    pthread_mutex_unlock(&g_mutex);
 #else
-    WaitForSingleObject(g_mutex, INFINITE);
-    for (int i = 0; i < g_sse_count; ) {
-        int n = send(g_sse_fds[i], RELOAD_EVENT, (int)strlen(RELOAD_EVENT), 0);
-        if (n <= 0) {
-            closesocket(g_sse_fds[i]);
-            g_sse_fds[i] = g_sse_fds[--g_sse_count];
-        } else {
-            i++;
-        }
+    if (g_ctrl_event) {
+        InterlockedExchange(&g_reload_pending, 1);
+        SetEvent(g_ctrl_event);
     }
-    ReleaseMutex(g_mutex);
 #endif
 }
 
@@ -627,29 +757,22 @@ void lattice_serve_stop(void) {
     if (!g_running) return;
     g_running = 0;
 #ifndef _WIN32
-    /* wake the select() in server_thread_func */
-    char b = 1;
-    (void)write(g_ctrl[1], &b, 1);
+    if (g_ctrl[1] >= 0) {
+        char b = CTRL_CMD_STOP;
+        (void)write(g_ctrl[1], &b, 1);
+    }
     pthread_join(g_thread, NULL);
     close(g_ctrl[0]); g_ctrl[0] = -1;
     close(g_ctrl[1]); g_ctrl[1] = -1;
-    pthread_mutex_lock(&g_mutex);
-    for (int i = 0; i < g_sse_count; i++) sock_close(g_sse_fds[i]);
-    g_sse_count = 0;
-    pthread_mutex_unlock(&g_mutex);
     sock_close(g_listen_fd);
     g_listen_fd = INVALID_SOCK;
 #else
     SetEvent(g_ctrl_event);
     WaitForSingleObject(g_thread, 5000);
     CloseHandle(g_thread); g_thread = NULL;
-    WaitForSingleObject(g_mutex, INFINITE);
-    for (int i = 0; i < g_sse_count; i++) closesocket(g_sse_fds[i]);
-    g_sse_count = 0;
-    ReleaseMutex(g_mutex);
     closesocket(g_listen_fd); g_listen_fd = INVALID_SOCK;
-    CloseHandle(g_mutex);
-    CloseHandle(g_ctrl_event);
+    CloseHandle(g_mutex); g_mutex = NULL;
+    CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
     WSACleanup();
 #endif
 }
