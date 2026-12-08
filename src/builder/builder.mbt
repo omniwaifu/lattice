@@ -1851,15 +1851,58 @@ fn build_error(
   line : Int?,
   column : Int?,
   message : String,
+  code? : String? = None,
 ) -> @diagnostic.Diagnostic {
   {
     severity: @diagnostic.Error,
-    code: None,
+    code,
     path,
     line,
     column,
     message,
     note: None,
+  }
+}
+
+///|
+fn template_error_code(message : String) -> String {
+  if message.contains("missing data slot") {
+    "E007"
+  } else {
+    "E006"
+  }
+}
+
+///|
+fn check_template_frontmatter_refs(
+  page_template : @template.Template?,
+  template_path : String,
+  definition : @collections.CollectionDef,
+  diagnostics : Array[@diagnostic.Diagnostic],
+) -> Unit {
+  guard page_template is Some(tpl) else { return }
+  let valid_fields : Map[String, Bool] = Map([])
+  for field in definition.schema.fields {
+    valid_fields.set(field.name, true)
+  }
+  for field in @template.collect_frontmatter_refs(tpl) {
+    if !valid_fields.contains(field) {
+      diagnostics.push(
+        @diagnostic.of_lint_violation({
+          path: template_path,
+          line: None,
+          column: None,
+          kind: @lint.TemplateSlotError,
+          message: "template references '{{page." +
+          field +
+          "}}' but field '" +
+          field +
+          "' is not declared in the '" +
+          definition.name +
+          "' collection schema",
+        }),
+      )
+    }
   }
 }
 
@@ -2438,18 +2481,25 @@ fn asset_error_text(err : @assets.AssetCopyError) -> String {
 fn data_error_diagnostic(err : @data.DataError) -> @diagnostic.Diagnostic {
   match err {
     @data.FileNotFound(path) =>
-      build_error(Some(path), None, None, "data directory not found")
+      build_error(
+        Some(path),
+        None,
+        None,
+        "data directory not found",
+        code=Some("E011"),
+      )
     @data.ParseError(path, line, msg) =>
-      build_error(Some(path), Some(line), None, msg)
+      build_error(Some(path), Some(line), None, msg, code=Some("E007"))
     @data.ValidationError(file, key, msg) => {
       let key_message = if key.length() == 0 {
         "data." + file
       } else {
         "data." + file + "." + key
       }
-      build_error(None, None, None, key_message + ": " + msg)
+      build_error(None, None, None, key_message + ": " + msg, code=Some("E007"))
     }
-    @data.IOError(path, msg) => build_error(Some(path), None, None, msg)
+    @data.IOError(path, msg) =>
+      build_error(Some(path), None, None, msg, code=Some("E011"))
   }
 }
 
@@ -3631,6 +3681,7 @@ fn process_document(
           line,
           None,
           "frontmatter: " + message,
+          code=Some("E003"),
         ),
       )
       return { document: None, diagnostics }
@@ -3697,7 +3748,11 @@ fn process_document(
       let err = schema_errors[i]
       diagnostics.push({
         severity: @diagnostic.Error,
-        code: None,
+        code: if err.message == "required field missing" {
+          Some("E001")
+        } else {
+          Some("E002")
+        },
         path: Some(source_path),
         line: frontmatter_field_line(source, err.field),
         column: None,
@@ -3717,10 +3772,15 @@ fn process_document(
   }
   for (field, message) in updated_date_errors(fm) {
     has_schema_errors = true
-    diagnostics.push(build_error(
-      Some(source_path), frontmatter_field_line(source, field), None,
-      field + ": " + message,
-    ))
+    diagnostics.push(
+      build_error(
+        Some(source_path),
+        frontmatter_field_line(source, field),
+        None,
+        field + ": " + message,
+        code=Some("E002"),
+      ),
+    )
   }
   // Step 2a: validate TRef cross-references against the page slug index.
   // Runs even when schema errors exist — TRef checks are independent of
@@ -3734,7 +3794,7 @@ fn process_document(
       let err = ref_errors[i]
       diagnostics.push({
         severity: @diagnostic.Error,
-        code: None,
+        code: Some("E002"),
         path: Some(source_path),
         line: frontmatter_field_line(source, err.field),
         column: None,
@@ -3755,6 +3815,7 @@ fn process_document(
             frontmatter_field_line(source, tags_field),
             None,
             "tags field '" + tags_field + "': " + msg,
+            code=Some("E002"),
           ),
         )
       }
@@ -3777,6 +3838,7 @@ fn process_document(
           "' (" +
           tag.slug +
           ") missing from tag index",
+          code=Some("E005"),
         ),
       )
       // Accumulate and continue — don't abort for the first dangling tag,
@@ -3902,6 +3964,7 @@ fn process_document(
           None,
           "shortcode: " +
           @shortcode.error_text(markdown_result.shortcode_errors[si].error),
+          code=Some("E008"),
         ),
       )
       si = si + 1
@@ -4111,7 +4174,15 @@ fn process_document(
     ) {
     Ok(html) => html
     Err(msg) => {
-      diagnostics.push(build_error(Some(source_path), None, None, msg))
+      diagnostics.push(
+        build_error(
+          Some(source_path),
+          None,
+          None,
+          msg,
+          code=Some(template_error_code(msg)),
+        ),
+      )
       return { document: None, diagnostics }
     }
   }
@@ -4138,7 +4209,15 @@ fn process_document(
         }
       }
       Err(msg) => {
-        diagnostics.push(build_error(Some(source_path), None, None, msg))
+        diagnostics.push(
+          build_error(
+            Some(source_path),
+            None,
+            None,
+            msg,
+            code=Some(template_error_code(msg)),
+          ),
+        )
         return { document: None, diagnostics }
       }
     }
@@ -5304,6 +5383,7 @@ fn prepare_output(
   output : OutputPlan,
   strict_wikilinks? : Bool = false,
   strict_local_links? : Bool = false,
+  check_template_refs? : Bool = false,
 ) -> BuildResult {
   let public_mode = output.audience == Some(Public)
   let private_mode = output.audience == Some(Private)
@@ -5349,7 +5429,13 @@ fn prepare_output(
     Ok(parsed) => parsed
     Err(msg) => {
       diagnostics.push(
-        build_error(config.collections_path, None, None, "collections: " + msg),
+        build_error(
+          config.collections_path,
+          None,
+          None,
+          "collections: " + msg,
+          code=Some("E009"),
+        ),
       )
       return {
         errors: 1,
@@ -5379,7 +5465,9 @@ fn prepare_output(
   let templates = match load_templates(config) {
     Ok(t) => t
     Err(msg) => {
-      diagnostics.push(build_error(None, None, None, "templates: " + msg))
+      diagnostics.push(
+        build_error(None, None, None, "templates: " + msg, code=Some("E006")),
+      )
       return {
         errors: 1,
         diagnostics,
@@ -5488,6 +5576,7 @@ fn prepare_output(
               "' and '" +
               coll.definition.name +
               "'",
+              code=Some("E010"),
             ),
           )
         // Accumulate error and continue — don't abort the entire build
@@ -5548,6 +5637,7 @@ fn prepare_output(
             "' conflicts with collection '" +
             owner +
             "'",
+            code=Some("E010"),
           ),
         )
       // Accumulate error and continue — don't abort the entire build
@@ -5602,6 +5692,7 @@ fn prepare_output(
             None,
             None,
             "root page slug '" + src.slug + "' conflicts with '" + owner + "'",
+            code=Some("E010"),
           ),
         )
       // Accumulate error and continue — don't abort the entire build
@@ -5839,6 +5930,7 @@ fn prepare_output(
             None,
             None,
             coll.definition.name + ": " + msg,
+            code=Some("E006"),
           ),
         )
         error_count = error_count + coll.sources.length()
@@ -5851,6 +5943,18 @@ fn prepare_output(
         i = i + 1
         continue
       }
+    }
+    if check_template_refs {
+      let tpl_path = match coll.definition.template {
+        Some(path) => path
+        None => templates_dir_for_build(config) + "/page.html"
+      }
+      check_template_frontmatter_refs(
+        page_template,
+        tpl_path,
+        coll.definition,
+        diagnostics,
+      )
     }
     let collection_root = config.output_dir + "/" + coll.definition.name
     let collection_dir_ok = try {
@@ -6625,6 +6729,7 @@ fn prepare_output(
                 pagination.page_number.to_string() +
                 ": " +
                 msg,
+                code=Some(template_error_code(msg)),
               ),
             )
             None
@@ -6721,6 +6826,7 @@ fn prepare_output(
             None,
             None,
             "archive generation failed for collection '" + coll.name + "'",
+            code=Some("E006"),
           ),
         )
       }
@@ -7159,7 +7265,13 @@ fn prepare_output(
         Ok(html) => Some(html)
         Err(msg) => {
           diagnostics.push(
-            build_error(Some(page_path), None, None, "404 page: " + msg),
+            build_error(
+              Some(page_path),
+              None,
+              None,
+              "404 page: " + msg,
+              code=Some(template_error_code(msg)),
+            ),
           )
           None
         }
@@ -7372,6 +7484,7 @@ fn prepare_output(
                 pagination.page_number.to_string() +
                 ": " +
                 msg,
+                code=Some(template_error_code(msg)),
               ),
             )
         }
@@ -7424,6 +7537,7 @@ fn prepare_output(
               None,
               None,
               "tags index page " + pagination.page_number.to_string() + ": " + msg,
+              code=Some(template_error_code(msg)),
             ),
           )
       }
@@ -7559,7 +7673,12 @@ fn prepare_output(
 pub fn check(config : BuildConfig, local_links? : Bool = false, audience? : Audience? = None) -> @lint.LintResult {
   if audience is Some(_) {
     let output = OutputPlan::new(config.output_dir, fresh_output=true, audience~)
-    let prepared = prepare_output(config, @cache.empty(config.output_dir), output)
+    let prepared = prepare_output(
+      config,
+      @cache.empty(config.output_dir),
+      output,
+      check_template_refs=true,
+    )
     if prepared.errors == 0 {
       output.preflight() catch {
         @fs.IOError(message) => prepared.diagnostics.push(build_error(Some(config.output_dir), None, None, "output preflight failed: " + message))
