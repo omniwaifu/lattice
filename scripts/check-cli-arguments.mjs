@@ -41,9 +41,18 @@ refused(['stats', 'content', 'extra', ...site], "unexpected argument 'extra'");
 refused(['init', 'first', 'second'], "unexpected argument 'second': lattice init takes one <name>");
 refused(['new', 'posts', 'extra', '--name', 'draft', ...site], "unexpected argument 'extra': lattice new takes one <collection>");
 refused(['explain', 'E004', 'E014'], "unexpected argument 'E014'");
+for (const port of ['', 'abc', '8080x', '0', '65536', '4294975376']) {
+  refused(['serve', '-p', port], 'invalid port');
+}
+for (const command of ['check', 'build']) {
+  for (const interval of ['', 'abc', '0', '2147483648']) {
+    refused([command, '--watch-interval', interval], 'invalid watch interval');
+  }
+}
 // The supported spellings still work and write only where asked.
 const help = run(['build', '--help']);
 assert.equal(help.status, 0, help.stdout + help.stderr); assert.match(help.stdout, /output-dir/);
+assert.match(help.stdout, /\[CONTENT-DIR\](?!\.\.\.)/);
 const built = run(['build', 'content', '-o', 'out', ...site]);
 assert.equal(built.status, 0, built.stdout + built.stderr);
 assert.ok(existsSync(join(root, 'out/posts/note/index.html')));

@@ -115,7 +115,8 @@ sandbox enabled, including worker rendering/search, wiki authoring/navigation,
 no-JS pages and preview servers.
 
 Broad verification exposed an unintended change to flat enumeration tie order;
-sorting now applies only to recursive discovery. The failing tag-membership and
+that release limited sorting to recursive discovery. Current flat discovery uses
+explicit lexical filename order across targets, as described in [tags](tags.md). The failing tag-membership and
 wiki-navigation fixtures pass after that correction. Older public-alias and
 private-coverage expectations were updated to the new explicit contracts and
 rerun successfully; local diagnostics may show unscanned paths, but emitted

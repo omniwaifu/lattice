@@ -1,8 +1,8 @@
 # lattice
 
 Lattice is a MoonBit static site generator and structural checker for Markdown
-vaults. It validates typed frontmatter and wikilinks, then builds a site from
-the selected content. Validation happens at runtime, not at MoonBit compile time.
+vaults. It validates typed frontmatter and wikilinks during `check` and `build`,
+then publishes the selected content on a successful build.
 
 ```text
 lattice check     [content-dir] [-o <dir>] [options]
@@ -11,11 +11,15 @@ lattice build     [content-dir] [-o <dir>] [options]
 lattice serve     [content-dir] [-o <dir>] [options]
 ```
 
-Use `check` to validate without writing output and `inventory` to preview
-planned files. Each command takes one content directory; set the output with
-`-o <dir>`. Extra arguments and unknown options are errors, not ignored. Use `build --audience public` to project explicitly public
-content from a mixed vault. A separate `build --audience private -o <fresh-dir>`
-is a local plaintext memory export, not a privacy or encryption layer.
+Use `check` to validate sources and preflight the destination without writing
+output. It reports preparation warnings as well as validation errors. Use
+`inventory` to preview planned files and exclusions. Each command accepts up to
+one content directory. Set the output directory with `-o <dir>`.
+
+Use `build --audience public --fresh-output -o <new-dir>` to publish explicitly
+public notes from a mixed vault. The `private` audience prepares a local
+plaintext export. Both modes require an explicit static allowlist, and the
+private export also requires a configured content index.
 
 See the [main README](https://github.com/0x4m4d3u5/lattice#readme) for setup,
 the full CLI reference and publication guarantees.

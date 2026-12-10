@@ -26,11 +26,12 @@ test "missing headers are opt-in and preserve body bytes after a leading BOM" {
 }
 
 ///|
-test "recognized headers never fall back and retain duplicate semantics" {
+test "recognized headers never fall back, including duplicate keys" {
   for
     source in [
       "---", "+++", "---\nbody", "+++\nbody", "---broken\nbody", "+++broken\nbody",
       "---\nbad metadata\n---\n", "+++\nbad metadata\n+++\n", "---\nvisibility: private\nvisibility: public\n---\n",
+      "---\ntitle: First\ntitle: Second\n---\nBody", "+++\ntitle = First\ntitle = Second\n+++\nBody",
     ] {
     let strict = @frontmatter.parse(source)
     let optional = @frontmatter.parse_with_policy(
@@ -42,16 +43,7 @@ test "recognized headers never fall back and retain duplicate semantics" {
       _ => fail("recognized invalid headers must remain errors")
     }
   }
-  for
-    source in [
-      "---\ntitle: First\ntitle: Second\n---\nBody", "+++\ntitle = First\ntitle = Second\n+++\nBody",
-    ] {
-    let fm = @frontmatter.parse_with_policy(
-      source,
-      allow_missing_frontmatter=true,
-    ).unwrap()
-    assert_true(fm.fields.get("title") is Some(@frontmatter.FStr("Second")))
-  }
+
 }
 
 ///|

@@ -19,6 +19,7 @@
 
 #ifdef _WIN32
 #  define WIN32_LEAN_AND_MEAN
+#  define FD_SETSIZE 128
 #  include <windows.h>
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
@@ -47,6 +48,7 @@
 #  include <sys/time.h>
 #  include <sys/types.h>
 #  include <unistd.h>
+#  include <time.h>
    typedef int sock_t;
    typedef ssize_t sock_rw_t;
 #  define INVALID_SOCK (-1)
@@ -68,6 +70,8 @@
 /* ── constants ─────────────────────────────────────────────────────────────── */
 
 #define MAX_SSE_CLIENTS  64
+#define MAX_PENDING      32
+#define REQUEST_TIMEOUT_MS 5000
 #define REQ_BUF_SIZE     8192
 #define PATH_MAX_SIZE    4096
 #define CTRL_CMD_STOP    'Q'
@@ -117,17 +121,41 @@ static sock_t           g_listen_fd  = INVALID_SOCK;
 static sock_t           g_sse_fds[MAX_SSE_CLIENTS];
 static int              g_sse_count  = 0;
 static char             g_root[PATH_MAX_SIZE];
-static volatile int     g_running    = 0;
 
 #ifndef _WIN32
+static int              g_running    = 0;
+static pthread_mutex_t  g_state_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t        g_thread;
 static int              g_ctrl[2]    = {-1, -1}; /* control pipe: 'Q'=stop, 'R'=reload */
 #else
 static HANDLE           g_thread     = NULL;
-static HANDLE           g_mutex      = NULL;
+static volatile LONG    g_running    = 0;
 static HANDLE           g_ctrl_event = NULL;
 static volatile LONG    g_reload_pending = 0;
 #endif
+
+/* Only the control thread starts/stops the server. The server thread also
+ * observes the stop flag, including between writes to slow connections. */
+static int server_running(void) {
+#ifdef _WIN32
+    return InterlockedCompareExchange(&g_running, 0, 0) != 0;
+#else
+    pthread_mutex_lock(&g_state_lock);
+    int running = g_running;
+    pthread_mutex_unlock(&g_state_lock);
+    return running;
+#endif
+}
+
+static void set_running(int running) {
+#ifdef _WIN32
+    InterlockedExchange(&g_running, running);
+#else
+    pthread_mutex_lock(&g_state_lock);
+    g_running = running;
+    pthread_mutex_unlock(&g_state_lock);
+#endif
+}
 
 /* ── MIME types ────────────────────────────────────────────────────────────── */
 
@@ -162,6 +190,17 @@ static int is_html_mime(const char *mime) {
 
 /* ── socket helpers ────────────────────────────────────────────────────────── */
 
+static int set_nonblocking(sock_t fd, int enabled) {
+#ifdef _WIN32
+    u_long mode = enabled ? 1 : 0;
+    return ioctlsocket(fd, FIONBIO, &mode) == 0;
+#else
+    int flags = fcntl(fd, F_GETFL, 0);
+    return flags >= 0 &&
+           fcntl(fd, F_SETFL, enabled ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
+#endif
+}
+
 static void set_socket_timeouts(sock_t fd, int recv_ms, int send_ms) {
 #ifdef _WIN32
     DWORD r = (DWORD)recv_ms;
@@ -185,6 +224,7 @@ static void set_socket_timeouts(sock_t fd, int recv_ms, int send_ms) {
 static int write_all(sock_t fd, const char *buf, size_t len) {
     size_t sent = 0;
     while (sent < len) {
+        if (!server_running()) return 0;
         sock_rw_t n = sock_write(fd, buf + sent, len - sent);
 #ifdef _WIN32
         if (n <= 0) return 0;
@@ -277,16 +317,16 @@ static int resolve_path(const char *url_path, char *fs_path, size_t fs_size) {
     }
 
     int written;
-    if (strcmp(g_root, "/") == 0) {
-        written = snprintf(fs_path, fs_size, "%s", decoded);
-    } else {
-        written = snprintf(fs_path, fs_size, "%s%s", g_root, decoded);
-    }
+    size_t root_len = strlen(g_root);
+    int ends_with_sep = g_root[root_len - 1] == '/';
+#ifdef _WIN32
+    ends_with_sep = ends_with_sep || g_root[root_len - 1] == '\\';
+#endif
+    written = snprintf(fs_path, fs_size, "%s%s", g_root, decoded + ends_with_sep);
     if (written < 0 || (size_t)written >= fs_size) return 0;
 
-    size_t root_len = strlen(g_root);
     if (strncmp(fs_path, g_root, root_len) != 0) return 0;
-    if (strcmp(g_root, "/") != 0 &&
+    if (!ends_with_sep &&
         fs_path[root_len] != '\0' &&
         fs_path[root_len] != '/') {
         return 0;
@@ -296,34 +336,39 @@ static int resolve_path(const char *url_path, char *fs_path, size_t fs_size) {
 
 /* ── file-serving response ─────────────────────────────────────────────────── */
 
-static void send_file(sock_t fd, const char *fs_path, int is_head) {
+static void send_plain_404(sock_t fd, int is_head) {
+    size_t header_len = (size_t)(strstr(NOT_FOUND, "\r\n\r\n") + 4 - NOT_FOUND);
+    write_all(fd, NOT_FOUND, is_head ? header_len : strlen(NOT_FOUND));
+}
+
+static void send_file(sock_t fd, const char *fs_path, int is_head, const char *status) {
     const char *mime = mime_for_path(fs_path);
     int inject = is_html_mime(mime);
     size_t script_len = inject ? strlen(RELOAD_SCRIPT) : 0;
 
     FILE *f = fopen(fs_path, "rb");
     if (!f) {
-        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_plain_404(fd, is_head);
         return;
     }
 
     /* read entire file */
     if (fseek(f, 0, SEEK_END) != 0) {
         fclose(f);
-        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_plain_404(fd, is_head);
         return;
     }
     long file_size = ftell(f);
     if (file_size < 0 || fseek(f, 0, SEEK_SET) != 0) {
         fclose(f);
-        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_plain_404(fd, is_head);
         return;
     }
 
     char *body = (char *)malloc((size_t)file_size + script_len + 1);
     if (!body) {
         fclose(f);
-        (void)write_all(fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_plain_404(fd, is_head);
         return;
     }
 
@@ -343,10 +388,13 @@ static void send_file(sock_t fd, const char *fs_path, int is_head) {
                 (body[pos+2]=='b'||body[pos+2]=='B') &&
                 (body[pos+3]=='o'||body[pos+3]=='O') &&
                 (body[pos+4]=='d'||body[pos+4]=='D') &&
-                (body[pos+5]=='y'||body[pos+5]=='Y') &&
-                body[pos+6] == '>') {
-                inject_at = pos;
-                break;
+                (body[pos+5]=='y'||body[pos+5]=='Y')) {
+                size_t end = pos + 6;
+                while (end < nread && strchr(" \t\r\n\f", body[end]) && body[end]) end++;
+                if (end < nread && body[end] == '>') {
+                    inject_at = pos;
+                    break;
+                }
             }
         }
         /* shift body[inject_at..] right by script_len */
@@ -357,13 +405,13 @@ static void send_file(sock_t fd, const char *fs_path, int is_head) {
 
     char header[512];
     int hlen = snprintf(header, sizeof(header),
-        "HTTP/1.1 200 OK\r\n"
+        "HTTP/1.1 %s\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
         "Cache-Control: no-store\r\n"
         "Connection: close\r\n"
         "\r\n",
-        mime, content_len);
+        status, mime, content_len);
     if (hlen > 0 && (size_t)hlen < sizeof(header)) {
         if (write_all(fd, header, (size_t)hlen) && !is_head) {
             (void)write_all(fd, body, content_len);
@@ -394,17 +442,38 @@ static void close_all_sse_clients(void) {
 
 /* ── request handler (called exclusively on the server thread) ─────────────── */
 
-static void handle_connection(sock_t client_fd) {
-    set_socket_timeouts(client_fd, 500, 2000);
-
-    char buf[REQ_BUF_SIZE];
-    sock_rw_t n = sock_read(client_fd, buf, sizeof(buf) - 1);
-    if (n <= 0) {
-        sock_close(client_fd);
-        return;
+static int is_contained(const char *path) {
+#ifdef _WIN32
+    // Reject reparse points inside the output root, including junctions.
+    char part[PATH_MAX_SIZE];
+    size_t len = strlen(path);
+    memcpy(part, path, len + 1);
+    for (size_t i = strlen(g_root); i <= len; i++) {
+        if (part[i] != '/' && part[i] != '\0') continue;
+        char saved = part[i];
+        part[i] = '\0';
+        DWORD attrs = GetFileAttributesA(part);
+        part[i] = saved;
+        if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     }
-    buf[n] = '\0';
+    return 1;
+#else
+    return verify_contained_realpath(path);
+#endif
+}
 
+static void send_not_found(sock_t fd, int is_head) {
+    char fallback[PATH_MAX_SIZE];
+    struct stat st;
+    if (resolve_path("/404.html", fallback, sizeof(fallback)) &&
+        stat(fallback, &st) == 0 && S_ISREG(st.st_mode) && is_contained(fallback)) {
+        send_file(fd, fallback, is_head, "404 Not Found");
+    } else {
+        send_plain_404(fd, is_head);
+    }
+}
+
+static void handle_request(sock_t client_fd, const char *buf) {
     /* parse first line: METHOD SP path SP HTTP/... */
     char method[16] = {0};
     char url_path[PATH_MAX_SIZE] = {0};
@@ -454,7 +523,7 @@ static void handle_connection(sock_t client_fd) {
     /* static file */
     char fs_path[PATH_MAX_SIZE];
     if (!resolve_path(clean_path, fs_path, sizeof(fs_path))) {
-        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_not_found(client_fd, is_head);
         sock_close(client_fd);
         return;
     }
@@ -462,46 +531,122 @@ static void handle_connection(sock_t client_fd) {
     /* stat to check existence and file type */
     struct stat st;
     if (stat(fs_path, &st) != 0) {
-        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
+        send_not_found(client_fd, is_head);
         sock_close(client_fd);
         return;
     }
 
+    if (!is_contained(fs_path)) {
+        send_not_found(client_fd, is_head);
+        sock_close(client_fd);
+        return;
+    }
     if (S_ISDIR(st.st_mode)) {
-        /* try index.html */
-        size_t cur_len = strlen(fs_path);
-        if (cur_len + 11 < PATH_MAX_SIZE) {
-            if (cur_len > 0 && fs_path[cur_len - 1] != '/') {
-                fs_path[cur_len] = '/';
-                fs_path[cur_len + 1] = '\0';
-            }
-            strncat(fs_path, "index.html", PATH_MAX_SIZE - strlen(fs_path) - 1);
-            if (stat(fs_path, &st) != 0 || !S_ISREG(st.st_mode)) {
-                (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
-                sock_close(client_fd);
-                return;
-            }
-        } else {
-            (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
+        size_t len = strlen(fs_path);
+        if (fs_path[len - 1] != '/' && fs_path[len - 1] != '\\') {
+            char header[PATH_MAX_SIZE + 128];
+            int n = snprintf(header, sizeof(header),
+                "HTTP/1.1 301 Moved Permanently\r\nLocation: %s/%s\r\n"
+                "Content-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                clean_path, q ? url_path + (q - clean_path) : "");
+            if (n > 0 && (size_t)n < sizeof(header)) write_all(client_fd, header, (size_t)n);
             sock_close(client_fd);
             return;
         }
-    } else if (!S_ISREG(st.st_mode)) {
-        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
-        sock_close(client_fd);
-        return;
+        if (len + sizeof("index.html") > sizeof(fs_path)) {
+            send_not_found(client_fd, is_head);
+            sock_close(client_fd);
+            return;
+        }
+        memcpy(fs_path + len, "index.html", sizeof("index.html"));
+        if (stat(fs_path, &st) != 0 || !is_contained(fs_path)) {
+            send_not_found(client_fd, is_head);
+            sock_close(client_fd);
+            return;
+        }
     }
-
-#ifndef _WIN32
-    if (!verify_contained_realpath(fs_path)) {
-        (void)write_all(client_fd, NOT_FOUND, strlen(NOT_FOUND));
-        sock_close(client_fd);
-        return;
-    }
-#endif
-
-    send_file(client_fd, fs_path, is_head);
+    if (S_ISREG(st.st_mode)) send_file(client_fd, fs_path, is_head, "200 OK");
+    else send_not_found(client_fd, is_head);
     sock_close(client_fd);
+}
+
+/* Keep incomplete request headers in the readiness loop alongside SSE clients.
+ * Only the server thread owns these slots and transfers a completed socket to
+ * handle_request, which either closes it or retains it as an SSE connection. */
+typedef struct {
+    sock_t fd;
+    size_t used;
+    uint64_t deadline;
+    char bytes[REQ_BUF_SIZE];
+} pending_request;
+
+static pending_request pending[MAX_PENDING];
+static int pending_count;
+
+static uint64_t monotonic_ms(void) {
+#ifdef _WIN32
+    return GetTickCount64();
+#else
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+#endif
+}
+
+static void accept_request(void) {
+    sock_t fd = accept(g_listen_fd, NULL, NULL);
+    if (fd == INVALID_SOCK) return;
+    if (pending_count == MAX_PENDING || !set_nonblocking(fd, 1)) {
+        sock_close(fd);
+        return;
+    }
+    set_socket_timeouts(fd, 500, 2000);
+    pending_request *r = &pending[pending_count++];
+    r->fd = fd;
+    r->used = 0;
+    r->deadline = monotonic_ms() + REQUEST_TIMEOUT_MS;
+}
+
+static void service_pending(int i, int readable, uint64_t now) {
+    pending_request *r = &pending[i];
+    if (now >= r->deadline) {
+        sock_close(r->fd);
+    } else if (readable) {
+        sock_rw_t n = sock_read(r->fd, r->bytes + r->used, sizeof(r->bytes) - 1 - r->used);
+        if (n > 0) {
+            size_t previous = r->used;
+            r->used += (size_t)n;
+            r->bytes[r->used] = '\0';
+            // The delimiter may straddle two reads.
+            if (strstr(r->bytes + (previous > 3 ? previous - 3 : 0), "\r\n\r\n")) {
+                if (set_nonblocking(r->fd, 0)) handle_request(r->fd, r->bytes);
+                else sock_close(r->fd);
+            } else if (r->used < sizeof(r->bytes) - 1) {
+                return;
+            } else {
+                write_all(r->fd, BAD_REQUEST, strlen(BAD_REQUEST));
+                sock_close(r->fd);
+            }
+        } else {
+            if (n < 0) {
+#ifdef _WIN32
+                int err = WSAGetLastError();
+                if (err == WSAEWOULDBLOCK || err == WSAEINTR) return;
+#else
+                if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return;
+#endif
+            }
+            sock_close(r->fd);
+        }
+    } else {
+        return;
+    }
+    --pending_count;
+    if (i != pending_count) pending[i] = pending[pending_count];
+}
+
+static void close_all_pending(void) {
+    while (pending_count > 0) sock_close(pending[--pending_count].fd);
 }
 
 /* ── server thread ─────────────────────────────────────────────────────────── */
@@ -509,8 +654,8 @@ static void handle_connection(sock_t client_fd) {
 #ifndef _WIN32
 static void *server_thread_func(void *arg) {
     (void)arg;
-    while (g_running) {
-        struct pollfd pfds[MAX_SSE_CLIENTS + 2];
+    while (server_running()) {
+        struct pollfd pfds[MAX_SSE_CLIENTS + MAX_PENDING + 2];
         int sse_snapshot = g_sse_count;
 
         pfds[0].fd = g_ctrl[0];
@@ -527,12 +672,15 @@ static void *server_thread_func(void *arg) {
             pfds[2 + i].revents = 0;
         }
 
-        int ret = poll(pfds, (nfds_t)(2 + sse_snapshot), 200);
+        int pending_base = 2 + sse_snapshot;
+        for (int i = 0; i < pending_count; i++) {
+            pfds[pending_base + i] = (struct pollfd){ .fd = pending[i].fd, .events = POLLIN };
+        }
+        int ret = poll(pfds, (nfds_t)(pending_base + pending_count), 200);
         if (ret < 0) {
             if (errno == EINTR) continue;
             break;
         }
-        if (ret == 0) continue;
 
         /* control commands from main thread ('Q'=stop, 'R'=reload) */
         if (pfds[0].revents & POLLIN) {
@@ -575,21 +723,25 @@ static void *server_thread_func(void *arg) {
             }
         }
 
+        uint64_t now = monotonic_ms();
+        for (int i = pending_count - 1; i >= 0; i--) {
+            service_pending(i, pfds[pending_base + i].revents != 0, now);
+        }
         /* accept new connection */
         if (pfds[1].revents & POLLIN) {
-            sock_t cfd = accept(g_listen_fd, NULL, NULL);
-            if (cfd != INVALID_SOCK) handle_connection(cfd);
+            accept_request();
         }
     }
+    close_all_pending();
     close_all_sse_clients();
     return NULL;
 }
 #else
 static DWORD WINAPI server_thread_func(LPVOID arg) {
     (void)arg;
-    while (g_running) {
+    while (server_running()) {
         if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) {
-            if (!g_running) break;
+            if (!server_running()) break;
             if (InterlockedExchange(&g_reload_pending, 0) != 0) {
                 flush_sse_reload();
             }
@@ -600,15 +752,17 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
         FD_SET(g_listen_fd, &rfds);
         for (int i = 0; i < g_sse_count; i++) FD_SET(g_sse_fds[i], &rfds);
 
+        for (int i = 0; i < pending_count; i++) FD_SET(pending[i].fd, &rfds);
+
         struct timeval tv = {0, 100000};
         int ret = select(0, &rfds, NULL, NULL, &tv);
         if (WaitForSingleObject(g_ctrl_event, 0) == WAIT_OBJECT_0) {
-            if (!g_running) break;
+            if (!server_running()) break;
             if (InterlockedExchange(&g_reload_pending, 0) != 0) {
                 flush_sse_reload();
             }
         }
-        if (ret <= 0) continue;
+        if (ret < 0) continue;
 
         for (int i = 0; i < g_sse_count; ) {
             if (FD_ISSET(g_sse_fds[i], &rfds)) {
@@ -623,11 +777,15 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
             i++;
         }
 
+        uint64_t now = monotonic_ms();
+        for (int i = pending_count - 1; i >= 0; i--) {
+            service_pending(i, FD_ISSET(pending[i].fd, &rfds), now);
+        }
         if (FD_ISSET(g_listen_fd, &rfds)) {
-            sock_t cfd = accept(g_listen_fd, NULL, NULL);
-            if (cfd != INVALID_SOCK) handle_connection(cfd);
+            accept_request();
         }
     }
+    close_all_pending();
     close_all_sse_clients();
     return 0;
 }
@@ -639,26 +797,30 @@ static DWORD WINAPI server_thread_func(LPVOID arg) {
  * Port 0 is allowed here so internal harnesses (e.g. tests/browser/native-server.c)
  * can request an OS-assigned loopback port; CLI port validation still enforces 1..65535. */
 int lattice_serve_start(int port, const char *root) {
-    if (g_running) return 0; /* already running */
+    if (server_running()) return 0; /* already running */
     if (port < 0 || port > 65535) return 0;
     if (!root || root[0] == '\0' || strlen(root) >= PATH_MAX_SIZE) return 0;
     strncpy(g_root, root, PATH_MAX_SIZE - 1);
     g_root[PATH_MAX_SIZE - 1] = '\0';
 
-    /* strip trailing slash while preserving "/" */
+    struct stat root_stat;
+    if (stat(g_root, &root_stat) == 0 && !S_ISDIR(root_stat.st_mode)) return 0;
+
+    /* Strip trailing separators while preserving filesystem roots. */
     size_t rlen = strlen(g_root);
-    while (rlen > 1 && (g_root[rlen - 1] == '/' || g_root[rlen - 1] == '\\')) {
+    size_t min_root = 1;
+#ifdef _WIN32
+    if (rlen >= 3 && g_root[1] == ':' && (g_root[2] == '/' || g_root[2] == '\\')) min_root = 3;
+#endif
+    while (rlen > min_root && (g_root[rlen - 1] == '/' || g_root[rlen - 1] == '\\')) {
         g_root[--rlen] = '\0';
     }
 
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 0;
-    g_mutex = CreateMutex(NULL, FALSE, NULL);
     g_ctrl_event = CreateEvent(NULL, FALSE, FALSE, NULL);
-    if (!g_mutex || !g_ctrl_event) {
-        if (g_mutex) { CloseHandle(g_mutex); g_mutex = NULL; }
-        if (g_ctrl_event) { CloseHandle(g_ctrl_event); g_ctrl_event = NULL; }
+    if (!g_ctrl_event) {
         WSACleanup();
         return 0;
     }
@@ -670,7 +832,6 @@ int lattice_serve_start(int port, const char *root) {
     g_listen_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (g_listen_fd == INVALID_SOCK) {
 #ifdef _WIN32
-        CloseHandle(g_mutex); g_mutex = NULL;
         CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
         WSACleanup();
 #endif
@@ -678,8 +839,14 @@ int lattice_serve_start(int port, const char *root) {
     }
 
     int one = 1;
+#ifdef _WIN32
+    /* SO_REUSEADDR on Winsock allows a second listener to bind this port. */
+    (void)setsockopt(g_listen_fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE,
+                     (const char *)&one, sizeof(one));
+#else
     (void)setsockopt(g_listen_fd, SOL_SOCKET, SO_REUSEADDR,
                      (const char *)&one, sizeof(one));
+#endif
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -687,12 +854,12 @@ int lattice_serve_start(int port, const char *root) {
     addr.sin_port        = htons((uint16_t)port);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-    if (bind(g_listen_fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
+    if (!set_nonblocking(g_listen_fd, 1) ||
+        bind(g_listen_fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 ||
         listen(g_listen_fd, 16) != 0) {
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
 #ifdef _WIN32
-        CloseHandle(g_mutex); g_mutex = NULL;
         CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
         WSACleanup();
 #endif
@@ -712,11 +879,11 @@ int lattice_serve_start(int port, const char *root) {
 #endif
 
     g_sse_count = 0;
-    g_running   = 1;
+    set_running(1);
 
 #ifndef _WIN32
     if (pthread_create(&g_thread, NULL, server_thread_func, NULL) != 0) {
-        g_running = 0;
+        set_running(0);
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
         close(g_ctrl[0]); g_ctrl[0] = -1;
@@ -726,10 +893,9 @@ int lattice_serve_start(int port, const char *root) {
 #else
     g_thread = CreateThread(NULL, 0, server_thread_func, NULL, 0, NULL);
     if (!g_thread) {
-        g_running = 0;
+        set_running(0);
         sock_close(g_listen_fd);
         g_listen_fd = INVALID_SOCK;
-        CloseHandle(g_mutex); g_mutex = NULL;
         CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
         WSACleanup();
         return 0;
@@ -740,7 +906,7 @@ int lattice_serve_start(int port, const char *root) {
 
 /* Send SSE reload event to all connected clients via the server thread. */
 void lattice_serve_broadcast_reload(void) {
-    if (!g_running) return;
+    if (!server_running()) return;
 #ifndef _WIN32
     if (g_ctrl[1] >= 0) {
         char b = CTRL_CMD_RELOAD;
@@ -756,8 +922,8 @@ void lattice_serve_broadcast_reload(void) {
 
 /* Stop the server and release resources. */
 void lattice_serve_stop(void) {
-    if (!g_running) return;
-    g_running = 0;
+    if (!server_running()) return;
+    set_running(0);
 #ifndef _WIN32
     if (g_ctrl[1] >= 0) {
         char b = CTRL_CMD_STOP;
@@ -770,10 +936,10 @@ void lattice_serve_stop(void) {
     g_listen_fd = INVALID_SOCK;
 #else
     SetEvent(g_ctrl_event);
-    WaitForSingleObject(g_thread, 5000);
+    /* Keep sockets and control handles alive until their owner has exited. */
+    WaitForSingleObject(g_thread, INFINITE);
     CloseHandle(g_thread); g_thread = NULL;
     closesocket(g_listen_fd); g_listen_fd = INVALID_SOCK;
-    CloseHandle(g_mutex); g_mutex = NULL;
     CloseHandle(g_ctrl_event); g_ctrl_event = NULL;
     WSACleanup();
 #endif
@@ -781,5 +947,5 @@ void lattice_serve_stop(void) {
 
 /* Returns 1 if server is currently running. */
 int lattice_serve_is_running(void) {
-    return g_running;
+    return server_running();
 }

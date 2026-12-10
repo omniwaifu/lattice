@@ -1,6 +1,7 @@
 ///|
 test "TOML literal title and tags reach publication and search across rebuilds" {
   let config = publication_fixture("toml_literal_metadata")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,tags:Optional[Array[String]]\ndir = " +

@@ -49,7 +49,7 @@ pub fn render_note() -> Int {
     return -11
   }
   if @markdown.render("~~~x\"\u000conmouseover=\"this.dataset.latticeProbe='executed'\nhello\n~~~", Map([])) !=
-    "<pre><code class=\"language-x&quot;\u000conmouseover=&quot;this.dataset.latticeProbe='executed'\">hello</code></pre>\n" {
+    "<pre><code class=\"language-x&quot;\u000conmouseover=&quot;this.dataset.latticeProbe=&#39;executed&#39;\">hello</code></pre>\n" {
     return -12
   }
   if @markdown.render("_alpha_beta_gamma_delta_", Map([])) !=
@@ -176,12 +176,8 @@ pub fn validate_note() -> Int {
     Err(_) => ()
     Ok(_) => return -20
   }
-  let missing = match @frontmatter.parse("---\nvalues: [1,,2]\n---\n") {
-    Ok(fm) => fm
-    Err(_) => return -21
-  }
-  guard missing.fields.get("values") is Some(@frontmatter.FStr("[1,,2]")) else {
-    return -22
+  if @frontmatter.parse("---\nvalues: [1,,2]\n---\n") is Ok(_) {
+    return -21
   }
   let literal = match @frontmatter.parse("+++\ntitle = 'Research, notes'\ntags = ['C:\\notes', '2026-01-02']\n+++\n") {
     Ok(fm) => fm
@@ -316,7 +312,7 @@ pub fn template_note() -> Int {
   }
   if without_h1 == "<h1 id=\"later\">Later</h1>\n" &&
     unicode_truncated == "🌱..." && unicode_intact == "🌱" &&
-    quoted_fallback == "READ \"A|B\"" &&
+    quoted_fallback == "READ &quot;A|B&quot;" &&
     local_date == "29" && invalid_date == "Undated" &&
     absent == "<article><h1>Garden &amp; Tools</h1><p>A note.</p></article>" &&
     present ==

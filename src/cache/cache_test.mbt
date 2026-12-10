@@ -1,5 +1,5 @@
 ///|
-test "cache v2 render and parse roundtrip including unicode and control chars" {
+test "cache render and parse roundtrip including unicode and control chars" {
   let source = @cache.render({
     version: @cache.CACHE_VERSION,
     entries: [
@@ -56,12 +56,14 @@ test "cache v2 rejects version overflow, floats, and invalid JSON" {
 }
 
 ///|
-test "render_store includes cache v2 version without writing output" {
-  let output_dir = "_tmp_cache_render_missing_9x7z"
+test "render_store includes cache v3 version without writing output" {
+  let root = @fixtures.new_root("cache_render")
+  defer @fixtures.remove_tree(root)
+  let output_dir = root + "/missing"
   assert_true(!@fs.path_exists(output_dir))
   assert_eq(
     @cache.render_store(@cache.empty(output_dir)),
-    "{\"version\":2,\"entries\":[]}",
+    "{\"version\":3,\"entries\":[]}",
   )
   assert_true(!@fs.path_exists(output_dir))
 }

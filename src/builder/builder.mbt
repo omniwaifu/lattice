@@ -484,7 +484,7 @@ fn extract_link_targets(
   let targets : Array[String] = []
   let parsed_fm = match (parsed, path) {
     (Some(cache), Some(source_path)) => cache.parse_text(source_path, source)
-    _ => @frontmatter.parse_with_policy(source, allow_missing_frontmatter~)
+    _ => @frontmatter.parse_detailed(source, allow_missing_frontmatter~)
   }
   let body = match parsed_fm {
     Ok(fm) => fm.body
@@ -660,14 +660,6 @@ priv struct ProcessedDocument {
   published_wikilink_blocks : Map[Int, Bool]
   resolved_links : Array[@wikilink.ResolvedWikilink]
   tags : Array[@tags.TagRef]
-}
-
-///|
-/// Tracks which page declared a given redirect source path.
-/// Used to detect duplicate redirect_from declarations across pages.
-priv struct RedirectSource {
-  redirect_path : String
-  page_url : String
 }
 
 ///|
@@ -1411,146 +1403,13 @@ pub fn render_redirect_page(canonical_url : String) -> String {
 }
 
 ///|
-/// Extract redirect_from paths from raw content string.
-/// Returns array of redirect path strings if present, empty otherwise.
-fn extract_redirect_paths(
-  raw_content : String,
-  allow_missing_frontmatter? : Bool = false,
-  path? : String? = None,
-  parsed? : ParsedSources? = None,
-) -> Array[String] {
-  let parsed_fm = match (parsed, path) {
-    (Some(cache), Some(source_path)) => cache.parse_text(source_path, raw_content)
-    _ => @frontmatter.parse_with_policy(raw_content, allow_missing_frontmatter~)
-  }
-  match parsed_fm {
-    Ok(fm) =>
-      match fm.fields.get("redirect_from") {
-        Some(@frontmatter.FArray(urls)) => {
-          let paths : Array[String] = []
-          let mut k = 0
-          while k < urls.length() {
-            match urls[k] {
-              @frontmatter.FStr(s) => paths.push(s)
-              _ => ()
-            }
-            k = k + 1
-          }
-          paths
-        }
-        _ => []
-      }
-    Err(_) => []
-  }
-}
-
-///|
-/// Emit redirect stubs for a single page's redirect_from paths.
-/// Returns the number of redirect pages written.
-/// Records each redirect source in `redirect_sources` for duplicate detection.
-fn emit_redirects_for_page(
-  raw_content : String,
-  page_url : String,
-  output_dir : String,
-  base_url : String,
-  redirect_sources : Array[RedirectSource],
-  diagnostics : Array[@diagnostic.Diagnostic],
-  output : OutputPlan,
-  allow_missing_frontmatter? : Bool = false,
-  source_path? : String? = None,
-  parsed? : ParsedSources? = None,
-) -> Int {
-  let paths = extract_redirect_paths(
-    raw_content,
-    allow_missing_frontmatter~,
-    path=source_path,
-    parsed~,
-  )
-  if paths.length() == 0 {
-    return 0
-  }
-  let canonical = @strutil.absolute_url(base_url, page_url)
-  let redirect_html = render_redirect_page(canonical)
-  let mut written = 0
-  let mut k = 0
-  while k < paths.length() {
-    let redirect_url = paths[k]
-    // Track redirect source for duplicate detection
-    redirect_sources.push({ redirect_path: redirect_url, page_url, })
-    let redirect_out_path = output_dir +
-      "/" +
-      redirect_url_to_output_path(redirect_url)
-    try {
-      // Ensure parent directory exists
-      let redirect_dir = if redirect_out_path.contains("/") {
-        let mut last_slash = 0
-        let mut idx = 0
-        while idx < redirect_out_path.length() {
-          if @strutil.char_at(redirect_out_path, idx) == '/' {
-            last_slash = idx
-          }
-          idx = idx + 1
-        }
-        @strutil.substr(redirect_out_path, 0, last_slash)
-      } else {
-        "."
-      }
-      output.ensure_dir(redirect_dir)
-      output.write_text(redirect_out_path, redirect_html)
-      written = written + 1
-    } catch {
-      @fs.IOError(msg) =>
-        diagnostics.push(
-          build_error(
-            Some(redirect_out_path),
-            None,
-            None,
-            "redirect write failed: " + msg,
-          ),
-        )
-    }
-    k = k + 1
-  }
-  written
-}
-
-///|
-/// Check for duplicate redirect_from declarations and emit warnings.
-/// Two pages declaring redirect_from to the same source path would silently
-/// overwrite each other — this makes the conflict visible.
-fn warn_duplicate_redirects(
-  redirect_sources : Array[RedirectSource],
-  diagnostics : Array[@diagnostic.Diagnostic],
-) -> Unit {
-  if redirect_sources.length() < 2 {
-    return
-  }
-  // Group redirect paths by first occurrence, detect collisions
-  let seen : Map[String, String] = Map([])
-  let mut i = 0
-  while i < redirect_sources.length() {
-    let src = redirect_sources[i]
-    match seen.get(src.redirect_path) {
-      Some(first_url) =>
-        if first_url != src.page_url {
-          diagnostics.push(
-            build_warning(
-              None,
-              None,
-              None,
-              "duplicate redirect source " +
-              src.redirect_path +
-              " — defined by both " +
-              first_url +
-              " and " +
-              src.page_url,
-            ),
-          )
-        }
-      None => seen.set(src.redirect_path, src.page_url)
-    }
-    i = i + 1
-  }
+/// Schema validation separately diagnoses a malformed redirect declaration.
+fn extract_redirect_paths(fm : @frontmatter.Frontmatter) -> Array[String] {
+  guard fm.fields.get("redirect_from") is Some(@frontmatter.FArray(values)) else { return [] }
+  values.filter_map(value => match value {
+    @frontmatter.FStr(path) => Some(path)
+    _ => None
+  })
 }
 
 ///|
@@ -1673,35 +1532,33 @@ fn templates_dir_for_build(config : BuildConfig) -> String {
 }
 
 ///|
-fn load_template_file(path : String) -> Result[@template.Template?, String] {
-  if !@fs.path_exists(path) {
+fn TemplateInputs::load_file(
+  self : TemplateInputs,
+  path : String,
+  relative? : Bool = false,
+) -> Result[@template.Template?, String] {
+  // Configured collection templates can specify an exact file. Page metadata
+  // instead selects a file below the configured templates directory.
+  let (root, name) = if relative {
+    (self.directory, path)
+  } else {
+    (@path.Path(path).dirname().to_string(), @path.Path(path).basename().to_owned())
+  }
+  let file = match self.resolve(root, name) {
+    Ok(file) => file
+    Err(msg) => return Err(msg)
+  }
+  if !@fs.path_exists(file) {
     return Ok(None)
   }
-  let source = @fs.read_file_to_string(path) catch {
-    @fs.IOError(msg) => return Err("cannot read template " + path + ": " + msg)
+  let source = @fs.read_file_to_string(file) catch {
+    @fs.IOError(msg) => return Err("cannot read template " + file + ": " + msg)
   }
-
-  // Extract directory from path for resolving includes
-  let base_dir = if path.contains("/") {
-    let mut last_slash = 0
-    let mut i = 0
-    while i < path.length() {
-      if @strutil.char_at(path, i) == '/' {
-        last_slash = i
-      }
-      i = i + 1
-    }
-    @strutil.substr(path, 0, last_slash)
-  } else {
-    "."
-  }
-
-  // Create resolver that reads files relative to templates directory
+  let base_dir = @path.Path(file).dirname().to_string()
   let resolver = fn(filename : String) -> Result[String, String] {
-    let include_path = if @path.Path(filename).is_absolute() {
-      filename
-    } else {
-      base_dir + "/" + filename
+    let include_path = match self.resolve(base_dir, filename) {
+      Ok(file) => file
+      Err(msg) => return Err(msg)
     }
     let result = @fs.read_file_to_string(include_path) catch {
       @fs.IOError(msg) =>
@@ -1717,8 +1574,8 @@ fn load_template_file(path : String) -> Result[@template.Template?, String] {
 }
 
 ///|
-fn load_templates(config : BuildConfig) -> Result[BuildTemplates, String] {
-  let base = templates_dir_for_build(config)
+fn TemplateInputs::load_defaults(self : TemplateInputs) -> Result[BuildTemplates, String] {
+  let base = self.directory
   if !@fs.path_exists(base) {
     return Ok({
       page: None,
@@ -1728,23 +1585,23 @@ fn load_templates(config : BuildConfig) -> Result[BuildTemplates, String] {
       archive: None,
     })
   }
-  let page = match load_template_file(base + "/page.html") {
+  let page = match self.load_file(base + "/page.html") {
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
-  let index = match load_template_file(base + "/index.html") {
+  let index = match self.load_file(base + "/index.html") {
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
-  let tag_page = match load_template_file(base + "/tag.html") {
+  let tag_page = match self.load_file(base + "/tag.html") {
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
-  let tag_index = match load_template_file(base + "/tags.html") {
+  let tag_index = match self.load_file(base + "/tags.html") {
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
-  let archive = match load_template_file(base + "/archive.html") {
+  let archive = match self.load_file(base + "/archive.html") {
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
@@ -1752,13 +1609,14 @@ fn load_templates(config : BuildConfig) -> Result[BuildTemplates, String] {
 }
 
 ///|
-fn load_collection_page_template(
+fn TemplateInputs::load_collection(
+  self : TemplateInputs,
   collection : @collections.CollectionDef,
   default_template : @template.Template?,
 ) -> Result[@template.Template?, String] {
   match collection.template {
     Some(path) =>
-      match load_template_file(path) {
+      match self.load_file(path) {
         Ok(Some(tpl)) => Ok(Some(tpl))
         Ok(None) => Err("missing template " + path)
         Err(msg) => Err(msg)
@@ -1806,67 +1664,17 @@ fn line_col_of_first(source : String, pattern : String) -> (Int?, Int?) {
 }
 
 ///|
-fn frontmatter_field_line(source : String, field : String) -> Int? {
-  let prefix = source.strip_prefix("\ufeff").unwrap_or(source[:])
-  let (delimiter, separator) = if prefix.has_prefix("---") {
-    ("---", ":")
-  } else if prefix.has_prefix("+++") {
-    ("+++", "=")
-  } else {
-    return None
-  }
-  let mut line_number = 0
-  let mut found : Int? = None
-  for raw_line in source.split("\n") {
-    line_number = line_number + 1
-    if line_number == 1 {
-      continue
-    }
-    let line = raw_line.trim(chars=" \t\r\n")
-    if line.to_owned() == delimiter {
-      break
-    }
-    if line.has_prefix("#") {
-      continue
-    }
-    if line.split_once(separator) is Some((raw_key, _)) {
-      let key = raw_key.trim(chars=" \t\r\n").to_owned()
-      if key == field ||
-        (field == "visibility" && (key == "\"visibility\"" || key == "'visibility'")) {
-        // Other fields retain last-assignment-wins; visibility also accepts
-        // quoted key spellings and rejects duplicates in the parser.
-        found = Some(line_number)
-      }
-    }
-  }
-  found
-}
-
-///|
-// Parser line numbers are relative to the header contents, after its fence.
-// Convert both the location and displayed message to document coordinates.
-fn frontmatter_document_error(msg : String) -> (Int?, String) {
-  if msg.split_once(": ") is Some((prefix, detail)) &&
-    prefix.strip_prefix("line ") is Some(number) &&
-    @strutil.parse_positive_int(number.to_owned()) is Some(relative) {
-    let line = relative + 1
-    (Some(line), "line " + line.to_string() + ": " + detail.to_owned())
-  } else {
-    (None, msg)
-  }
-}
-
-///|
 fn build_error(
   path : String?,
   line : Int?,
   column : Int?,
   message : String,
-  code? : String? = None,
+  kind~ : @lint.ViolationType,
 ) -> @diagnostic.Diagnostic {
   {
     severity: @diagnostic.Error,
-    code,
+    kind: Some(kind),
+    code: Some(@diagnostic.code_for_violation(kind)),
     path,
     line,
     column,
@@ -1876,11 +1684,15 @@ fn build_error(
 }
 
 ///|
-fn template_error_code(message : String) -> String {
-  if message.contains("missing data slot") {
-    "E007"
-  } else {
-    "E006"
+fn build_io_error(path : String?, line : Int?, column : Int?, message : String) -> @diagnostic.Diagnostic {
+  build_error(path, line, column, message, kind=@lint.IOError)
+}
+
+///|
+fn template_error_kind(error : @template.TemplateError) -> @lint.ViolationType {
+  match error {
+    @template.MissingDataSlot(_) => @lint.DataError
+    _ => @lint.TemplateSlotError
   }
 }
 
@@ -1897,7 +1709,7 @@ fn check_template_frontmatter_refs(
     valid_fields.set(field.name, true)
   }
   for field in @template.collect_frontmatter_refs(tpl) {
-    if !valid_fields.contains(field) {
+    if !valid_fields.contains(field) && @schema.reserved_field_type(field) is None {
       diagnostics.push(
         @diagnostic.of_lint_violation({
           path: template_path,
@@ -1918,15 +1730,29 @@ fn check_template_frontmatter_refs(
 }
 
 ///|
+priv enum BuildWarning {
+  Advisory(@lint.ViolationType)
+  DuplicateRedirect
+  GenerationSkipped
+}
+
+///|
 fn build_warning(
   path : String?,
   line : Int?,
   column : Int?,
   message : String,
+  warning? : BuildWarning = Advisory(@lint.IOError),
 ) -> @diagnostic.Diagnostic {
+  let (kind, code) = match warning {
+    Advisory(kind) => (Some(kind), @diagnostic.code_for_violation(kind))
+    DuplicateRedirect => (None, "W001")
+    GenerationSkipped => (None, "W002")
+  }
   {
     severity: @diagnostic.Warning,
-    code: None,
+    kind,
+    code: Some(code),
     path,
     line,
     column,
@@ -1967,9 +1793,9 @@ fn template_violation(path : String, message : String) -> @lint.LintViolation {
 }
 
 ///|
-fn load_templates_for_lint(config : BuildConfig) -> TemplateLoadResult {
+fn TemplateInputs::lint_defaults(self : TemplateInputs) -> TemplateLoadResult {
   let violations : Array[@lint.LintViolation] = []
-  let base = templates_dir_for_build(config)
+  let base = self.directory
   if !@fs.path_exists(base) {
     return {
       templates: {
@@ -1990,27 +1816,27 @@ fn load_templates_for_lint(config : BuildConfig) -> TemplateLoadResult {
   let mut archive : @template.Template? = None
 
   let page_path = base + "/page.html"
-  match load_template_file(page_path) {
+  match self.load_file(page_path) {
     Ok(t) => page = t
     Err(msg) => violations.push(template_violation(page_path, msg))
   }
   let index_path = base + "/index.html"
-  match load_template_file(index_path) {
+  match self.load_file(index_path) {
     Ok(t) => index = t
     Err(msg) => violations.push(template_violation(index_path, msg))
   }
   let tag_path = base + "/tag.html"
-  match load_template_file(tag_path) {
+  match self.load_file(tag_path) {
     Ok(t) => tag_page = t
     Err(msg) => violations.push(template_violation(tag_path, msg))
   }
   let tags_path = base + "/tags.html"
-  match load_template_file(tags_path) {
+  match self.load_file(tags_path) {
     Ok(t) => tag_index = t
     Err(msg) => violations.push(template_violation(tags_path, msg))
   }
   let archive_path = base + "/archive.html"
-  match load_template_file(archive_path) {
+  match self.load_file(archive_path) {
     Ok(t) => archive = t
     Err(msg) => violations.push(template_violation(archive_path, msg))
   }
@@ -2048,7 +1874,7 @@ fn build_template_slots(
   // no backlinks; authored pages replace this.
   slots.set(@template.Backlinks, "")
   slots.set(@template.Title, title)
-  slots.set(@template.PageTitle, @html.escape_html_body(page_title.unwrap_or(title)))
+  slots.set(@template.PageTitle, page_title.unwrap_or(title))
   slots.set(@template.Content, content)
   slots.set(@template.BodyNoH1, @html.strip_leading_h1(content))
   let canonical = @strutil.absolute_url(base_url, url)
@@ -2380,7 +2206,8 @@ fn collect_root_sources(
   excluded_paths? : Array[String] = [],
   parsed? : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
-  let entries = @fs.read_dir(content_dir)
+  let entries = @fs.read_dir(content_dir).to_owned()
+  entries.sort_by(compare_code_units)
   let sources : Array[SourceFile] = []
   let mut i = 0
   while i < entries.length() {
@@ -2481,20 +2308,20 @@ fn data_error_diagnostic(err : @data.DataError) -> @diagnostic.Diagnostic {
         None,
         None,
         "data directory not found",
-        code=Some("E011"),
+        kind=@lint.IOError,
       )
     @data.ParseError(path, line, msg) =>
-      build_error(Some(path), Some(line), None, msg, code=Some("E007"))
+      build_error(Some(path), Some(line), None, msg, kind=@lint.DataError)
     @data.ValidationError(file, key, msg) => {
       let key_message = if key.length() == 0 {
         "data." + file
       } else {
         "data." + file + "." + key
       }
-      build_error(None, None, None, key_message + ": " + msg, code=Some("E007"))
+      build_error(None, None, None, key_message + ": " + msg, kind=@lint.DataError)
     }
     @data.IOError(path, msg) =>
-      build_error(Some(path), None, None, msg, code=Some("E011"))
+      build_error(Some(path), None, None, msg, kind=@lint.IOError)
   }
 }
 
@@ -2502,7 +2329,7 @@ fn data_error_diagnostic(err : @data.DataError) -> @diagnostic.Diagnostic {
 fn asset_error_diagnostic(
   err : @assets.AssetCopyError,
 ) -> @diagnostic.Diagnostic {
-  build_error(Some(@assets.error_path(err)), None, None, asset_error_text(err))
+  build_io_error(Some(@assets.error_path(err)), None, None, asset_error_text(err))
 }
 
 ///|
@@ -2554,16 +2381,6 @@ fn inject_nav_before_main_close(body : String, nav : String) -> String {
 }
 
 ///|
-fn is_block_starter_builder(line : String) -> Bool {
-  @markdown.is_heading_line(line) ||
-  @markdown.is_hrule(line) ||
-  @markdown.is_fence_start(line) ||
-  @markdown.is_unordered_item(line) ||
-  @markdown.is_ordered_item(line) ||
-  @markdown.is_blockquote_line(line)
-}
-
-///|
 fn collapse_whitespace_builder(s : String) -> String {
   let buf = StringBuilder()
   let mut wrote_non_space = false
@@ -2586,59 +2403,10 @@ fn collapse_whitespace_builder(s : String) -> String {
 
 ///|
 fn extract_excerpt_builder(markdown_body : String) -> String {
-  let lines = @strutil.split_lines(markdown_body)
-  let mut i = 0
-  while i < lines.length() {
-    let line = lines[i]
-    if @markdown.is_blank(line) {
-      i = i + 1
-    } else if is_block_starter_builder(line) {
-      if @markdown.is_fence_start(line) {
-        let fence_char = @markdown.fence_char_of(line)
-        let width = line.iter().take_while(c => c == fence_char).count()
-        i = i + 1
-        while i < lines.length() &&
-              !@markdown.is_fence_end_with_width(lines[i], fence_char, width) {
-          i = i + 1
-        }
-        if i < lines.length() {
-          i = i + 1
-        }
-      } else if @markdown.is_blockquote_line(line) {
-        while i < lines.length() && @markdown.is_blockquote_line(lines[i]) {
-          i = i + 1
-        }
-      } else if @markdown.is_unordered_item(line) {
-        while i < lines.length() && @markdown.is_unordered_item(lines[i]) {
-          i = i + 1
-        }
-      } else if @markdown.is_ordered_item(line) {
-        while i < lines.length() && @markdown.is_ordered_item(lines[i]) {
-          i = i + 1
-        }
-      } else {
-        i = i + 1
-      }
-    } else {
-      let paragraph_lines : Array[String] = []
-      while i < lines.length() &&
-            !@markdown.is_blank(lines[i]) &&
-            !is_block_starter_builder(lines[i]) {
-        paragraph_lines.push(lines[i])
-        i = i + 1
-      }
-      let paragraph_text = @strutil.join_lines(paragraph_lines)
-      let inlines = @markdown.parse_inlines(
-        paragraph_text,
-        0,
-        paragraph_text.length(),
-      )
-      let plain_text = collapse_whitespace_builder(
-        @markdown.plain_text_inlines(inlines),
-      )
-      if plain_text.length() > 0 {
-        return plain_text
-      }
+  for block in @markdown.parse_blocks(@strutil.split_lines(markdown_body)) {
+    if block is @markdown.Paragraph(inlines) {
+      let excerpt = collapse_whitespace_builder(@markdown.plain_text_inlines(inlines))
+      if !excerpt.is_empty() { return excerpt }
     }
   }
   ""
@@ -2873,7 +2641,7 @@ fn render_tag_page_html(
   custom_css : String,
   data_store : @data.DataStore,
   empty_destination? : String? = None,
-) -> Result[String, String] {
+) -> Result[String, @template.TemplateError] {
   let nav = render_pagination_nav(
     pagination.page_number,
     pagination.total_pages,
@@ -2941,7 +2709,7 @@ fn render_tag_page_html(
           Map([]),
         ) {
         Ok(html) => Ok(html)
-        Err(e) => Err("tag page template: " + template_error_text(e))
+        Err(e) => Err(e)
       }
     }
     None => {
@@ -2976,7 +2744,7 @@ fn render_tags_index_html(
   custom_css : String,
   data_store : @data.DataStore,
   empty_destination? : String? = None,
-) -> Result[String, String] {
+) -> Result[String, @template.TemplateError] {
   let nav = render_pagination_nav(
     pagination.page_number,
     pagination.total_pages,
@@ -3038,7 +2806,7 @@ fn render_tags_index_html(
           Map([]),
         ) {
         Ok(html) => Ok(html)
-        Err(e) => Err("tags index template: " + template_error_text(e))
+        Err(e) => Err(e)
       }
     }
     None => {
@@ -3076,6 +2844,7 @@ fn render_tags_index_html(
 fn render_404_page(
   config : BuildConfig,
   templates : BuildTemplates,
+  template_inputs : TemplateInputs,
   nav_links_html : String,
   custom_css : String,
   data_store : @data.DataStore,
@@ -3085,15 +2854,15 @@ fn render_404_page(
   private_export? : Bool = false,
   markdown_sources? : Map[String, String] = Map([]),
   parsed? : ParsedSources? = None,
-) -> Result[String, String] {
+) -> Result[String, @diagnostic.Diagnostic] {
   let page_path = config.content_dir + "/404.md"
   // Template priority: 404.html → page.html → default. Its IDs are known before
   // the body renders; a load error is still reported after the body's own errors.
-  let error_template_result = match
-    load_template_file(templates_dir_for_build(config) + "/404.html") {
-    Ok(Some(tpl)) => Ok(Some(tpl))
-    Ok(None) => Ok(templates.page)
-    Err(msg) => Err(msg)
+  let template_dir = template_inputs.directory
+  let (template_path, error_template_result) = match template_inputs.load_file(template_dir + "/404.html") {
+    Ok(Some(tpl)) => (template_dir + "/404.html", Ok(Some(tpl)))
+    Ok(None) => (template_dir + "/page.html", Ok(templates.page))
+    Err(msg) => (template_dir + "/404.html", Err(msg))
   }
   let has_custom_404 = match selected_404 { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
   let url = "/404.html"
@@ -3102,16 +2871,23 @@ fn render_404_page(
     let source = match selected_404 {
       Some(sources) => sources[0].content
       None => @fs.read_file_to_string(page_path) catch {
-        @fs.IOError(msg) => return Err("cannot read 404.md: " + msg)
+        @fs.IOError(msg) => return Err(build_io_error(Some(page_path), None, None, "cannot read 404.md: " + msg))
       }
     }
     // Guard the exact rendered snapshot, or the compatibility-mode reread.
     if publication_visibility_violation(page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), private_export~, parsed~) is Some(violation) {
-      return Err(violation.message)
+      return Err(@diagnostic.of_lint_violation(violation))
     }
     match parse_frontmatter_cached(parsed, page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
-      Err(e) => return Err("404.md frontmatter: " + e)
+      Err(e) => {
+        let (line, detail) = e.location(offset=1)
+        return Err(build_error(Some(page_path), line, None, "404.md frontmatter: " + detail, kind=@lint.FrontmatterError))
+      }
       Ok(fm) => {
+        for err in @schema.validate_reserved(fm) {
+          return Err(build_error(Some(page_path), fm.field_line(err.field),
+            None, "schema: " + err.field + ": " + err.message, kind=@lint.SchemaError))
+        }
         let resolved = if selected_404 is Some(_) {
           @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index).0
         } else { [] }
@@ -3130,10 +2906,10 @@ fn render_404_page(
             },
           )
         if markdown_result.shortcode_errors.length() > 0 {
-          return Err(
+          return Err(build_error(Some(page_path), None, None,
             "404.md shortcode error: " +
-            @shortcode.error_text(markdown_result.shortcode_errors[0].error),
-          )
+            @shortcode.error_text(markdown_result.shortcode_errors[0].error), kind=@lint.ShortcodeError,
+          ))
         }
         let description = match extract_description(fm) {
           Some(d) => d
@@ -3162,7 +2938,7 @@ fn render_404_page(
 
   let error_template = match error_template_result {
     Ok(tpl) => tpl
-    Err(msg) => return Err(msg)
+    Err(msg) => return Err(build_error(Some(template_path), None, None, msg, kind=@lint.TemplateSlotError))
   }
   match error_template {
     Some(tpl) => {
@@ -3204,7 +2980,7 @@ fn render_404_page(
           Map([]),
         ) {
         Ok(html) => Ok(html)
-        Err(e) => Err("404 page template: " + template_error_text(e))
+        Err(e) => Err(build_error(Some(template_path), None, None, "404 page template: " + template_error_text(e), kind=template_error_kind(e)))
       }
     }
     None => {
@@ -3239,7 +3015,7 @@ fn render_collection_index(
   data_store : @data.DataStore,
   collection_description : String?,
   feed_enabled? : Bool = true,
-) -> Result[String, String] {
+) -> Result[String, @template.TemplateError] {
   let pages = pagination.documents
   let title_by_slug : Map[String, String] = Map([])
   let title_by_url : Map[String, String] = Map([])
@@ -3407,7 +3183,7 @@ fn render_collection_index(
           return Ok(@html.inject_head_markup(html, combined_markup))
         }
         Err(e) =>
-          return Err("collection index template: " + template_error_text(e))
+          return Err(e)
       }
     }
     None => ()
@@ -3654,7 +3430,7 @@ fn process_document(
   site : @config.SiteConfig,
   data_store : @data.DataStore,
   page_template : @template.Template?,
-  templates_dir : String,
+  template_inputs : TemplateInputs,
   nav_links_html : String,
   custom_css : String,
   backlinks_html : String,
@@ -3673,14 +3449,14 @@ fn process_document(
   // Step 1: parse frontmatter
   let fm = match parse_frontmatter_cached(parsed, source_path, source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
     Err(e) => {
-      let (line, message) = frontmatter_document_error(e)
+      let (line, message) = e.location(offset=1)
       diagnostics.push(
         build_error(
           Some(source_path),
           line,
           None,
           "frontmatter: " + message,
-          code=Some("E003"),
+          kind=@lint.FrontmatterError,
         ),
       )
       return { document: None, diagnostics }
@@ -3691,65 +3467,45 @@ fn process_document(
   // Step 1b: check for per-page template override
   let custom_template = match extract_template(fm) {
     Some(template_name) => {
-      let template_path = templates_dir + "/" + template_name
-      match load_template_file(template_path) {
+      match template_inputs.load_file(template_name, relative=true) {
         Ok(Some(tpl)) => Some(tpl)
         Ok(None) => {
           let message = "template file '" +
             template_name +
             "' not found in " +
-            templates_dir +
+            template_inputs.directory +
             ", using default page template"
           if check_mode {
             has_schema_errors = true
             diagnostics.push(
               build_error(
                 Some(source_path),
-                frontmatter_field_line(source, "template"),
+                fm.field_line("template"),
                 None,
                 message,
-                code=Some("E006"),
+                kind=@lint.TemplateSlotError,
               ),
             )
           } else {
             diagnostics.push(
               build_warning(
                 Some(source_path),
-                frontmatter_field_line(source, "template"),
+                fm.field_line("template"),
                 None,
                 message,
+                warning=Advisory(@lint.TemplateSlotError),
               ),
             )
           }
           page_template
         }
         Err(msg) => {
-          let message = "failed to load template '" +
-            template_name +
-            "': " +
-            msg +
-            ", using default page template"
-          if check_mode {
-            has_schema_errors = true
-            diagnostics.push(
-              build_error(
-                Some(source_path),
-                frontmatter_field_line(source, "template"),
-                None,
-                message,
-                code=Some("E006"),
-              ),
-            )
-          } else {
-            diagnostics.push(
-              build_warning(
-                Some(source_path),
-                frontmatter_field_line(source, "template"),
-                None,
-                message,
-              ),
-            )
-          }
+          has_schema_errors = true
+          diagnostics.push(build_error(
+            Some(source_path), fm.field_line("template"), None,
+            "failed to load template '" + template_name + "': " + msg,
+            kind=@lint.TemplateSlotError,
+          ))
           page_template
         }
       }
@@ -3771,22 +3527,20 @@ fn process_document(
     let note = missing_required_fields_note(schema)
     while i < schema_errors.length() {
       let err = schema_errors[i]
+      let kind = if err.missing { @lint.MissingRequiredFrontmatter } else { @lint.SchemaError }
       diagnostics.push({
         severity: @diagnostic.Error,
-        code: if err.message == "required field missing" {
-          Some("E001")
-        } else {
-          Some("E002")
-        },
+        kind: Some(kind),
+        code: Some(@diagnostic.code_for_violation(kind)),
         path: Some(source_path),
-        line: frontmatter_field_line(source, err.field),
+        line: fm.field_line(err.field),
         column: None,
-        message: if err.message == "required field missing" {
+        message: if err.missing {
           "missing required field '" + err.field + "'"
         } else {
           "schema: " + err.field + ": " + err.message
         },
-        note: if err.message == "required field missing" {
+        note: if err.missing {
           note
         } else {
           None
@@ -3800,10 +3554,10 @@ fn process_document(
     diagnostics.push(
       build_error(
         Some(source_path),
-        frontmatter_field_line(source, field),
+        fm.field_line(field),
         None,
         field + ": " + message,
-        code=Some("E002"),
+        kind=@lint.SchemaError,
       ),
     )
   }
@@ -3819,9 +3573,10 @@ fn process_document(
       let err = ref_errors[i]
       diagnostics.push({
         severity: @diagnostic.Error,
+        kind: Some(@lint.SchemaError),
         code: Some("E002"),
         path: Some(source_path),
-        line: frontmatter_field_line(source, err.field),
+        line: fm.field_line(err.field),
         column: None,
         message: "schema: " + err.field + ": " + err.message,
         note: None,
@@ -3837,10 +3592,10 @@ fn process_document(
         diagnostics.push(
           build_error(
             Some(source_path),
-            frontmatter_field_line(source, tags_field),
+            fm.field_line(tags_field),
             None,
             "tags field '" + tags_field + "': " + msg,
-            code=Some("E002"),
+            kind=@lint.SchemaError,
           ),
         )
       }
@@ -3863,7 +3618,7 @@ fn process_document(
           "' (" +
           tag.slug +
           ") missing from tag index",
-          code=Some("E005"),
+          kind=@lint.DanglingTagReference,
         ),
       )
       // Accumulate and continue — don't abort for the first dangling tag,
@@ -3883,7 +3638,7 @@ fn process_document(
     while i < link_errors.length() {
       let marker = "[[" + link_errors[i].link.target + "]]"
       let (line, col) = fragment_link_location(source, link_errors[i].link)
-      if link_errors[i].message.has_prefix("ambiguous target") {
+      if link_errors[i].ambiguous {
         diagnostics.push(@diagnostic.of_lint_violation({
           path: source_path, line, column: col, kind: @lint.BrokenWikilink,
           message: marker + ": " + link_errors[i].message,
@@ -3900,6 +3655,7 @@ fn process_document(
           "unresolved wikilink [[" +
           link_errors[i].link.target +
           "]] rendered as plain text",
+          warning=Advisory(@lint.BrokenWikilink),
         ),
       )
       i = i + 1
@@ -3989,7 +3745,7 @@ fn process_document(
           None,
           "shortcode: " +
           @shortcode.error_text(markdown_result.shortcode_errors[si].error),
-          code=Some("E008"),
+          kind=@lint.ShortcodeError,
         ),
       )
       si = si + 1
@@ -4033,7 +3789,7 @@ fn process_document(
     structured_data : Array[@html.StructuredData],
     // A root alias can share the canonical URL; only the primary render owns origins.
     record_origins : Bool,
-  ) -> Result[String, String] {
+  ) -> Result[String, @template.TemplateError] {
     match custom_template {
       Some(tpl) => {
         let emitted : Array[(Int, Int)] = []
@@ -4140,7 +3896,7 @@ fn process_document(
             }
             Ok(published)
           }
-          Err(e) => Err("page template: " + template_error_text(e))
+          Err(e) => Err(e)
         }
       }
       None => {
@@ -4204,8 +3960,8 @@ fn process_document(
           Some(source_path),
           None,
           None,
-          msg,
-          code=Some(template_error_code(msg)),
+          template_error_text(msg),
+          kind=template_error_kind(msg),
         ),
       )
       return { document: None, diagnostics }
@@ -4239,8 +3995,8 @@ fn process_document(
             Some(source_path),
             None,
             None,
-            msg,
-            code=Some(template_error_code(msg)),
+            template_error_text(msg),
+            kind=template_error_kind(msg),
           ),
         )
         return { document: None, diagnostics }
@@ -4491,8 +4247,10 @@ fn collect_sources_with_cache(
     // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
     if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
     let entries = @fs.read_dir(content_dir + "/" + relative).to_owned()
-    // Flat mode preserves its existing enumeration/tie order.
-    if recursive { entries.sort() }
+    // Keep recursive discovery's established order. In flat mode use lexical
+    // filename order on every host so equal sort keys and first-seen tags
+    // have the same owner and pagination as the JS CLI.
+    if recursive { entries.sort() } else { entries.sort_by(compare_code_units) }
     for filename in entries {
       let name = relative + filename
       let path = content_dir + "/" + name
@@ -4971,7 +4729,7 @@ pub fn build(
   } catch {
     @fs.IOError(msg) => {
       result.diagnostics.push(
-        build_error(
+        build_io_error(
           Some(config.output_dir),
           None,
           None,
@@ -5065,7 +4823,7 @@ fn prepare_output(
           None,
           None,
           "collections: " + msg,
-          code=Some("E009"),
+          kind=@lint.CollectionsError,
         ),
       )
       return {
@@ -5093,31 +4851,6 @@ fn prepare_output(
   messages.push(
     "[lattice] using " + collections.length().to_string() + " collections",
   )
-  let templates = if check_mode {
-    let loaded = load_templates_for_lint(config)
-    for v in loaded.violations {
-      diagnostics.push(@diagnostic.of_lint_violation(v))
-    }
-    loaded.templates
-  } else {
-    match load_templates(config) {
-      Ok(t) => t
-      Err(msg) => {
-        diagnostics.push(
-          build_error(None, None, None, "templates: " + msg, code=Some("E006")),
-        )
-        return {
-          errors: 1,
-          diagnostics,
-          rebuilt_pages: 0,
-          unchanged_pages: 0,
-          skipped_drafts: 0,
-          redirect_count: 0,
-          messages,
-        }
-      }
-    }
-  }
   let nav_links_html = build_nav_links_html(collections)
   let custom_css = default_css()
   let data_store = match load_data_store(config, layout.data_schemas) {
@@ -5125,6 +4858,7 @@ fn prepare_output(
     Err(err) => {
       let diag = data_error_diagnostic(err)
       diagnostics.push({
+        kind: diag.kind,
         severity: diag.severity,
         code: diag.code,
         path: diag.path,
@@ -5170,7 +4904,7 @@ fn prepare_output(
     ) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
-          build_error(
+          build_io_error(
             Some(collection_def.content_dir),
             None,
             None,
@@ -5190,6 +4924,9 @@ fn prepare_output(
       for source in sources { collected_source_paths.set(public_source_path_key(source.path), true) }
     }
     for name in excluded {
+      if output.public_projection is Some(projection) {
+        projection.denied_templates.set(template_source_key(collection_def.content_dir + "/" + name), true)
+      }
       output.exclude_page(
         collection_def.content_dir + "/" + name,
         page_output_path(config, collection_def.name, @slug.path_to_slug(name)),
@@ -5226,7 +4963,7 @@ fn prepare_output(
               "' and '" +
               coll.definition.name +
               "'",
-              code=Some("E010"),
+              kind=@lint.DuplicateSlug,
             ),
           )
         // Accumulate error and continue — don't abort the entire build
@@ -5258,7 +4995,7 @@ fn prepare_output(
     ) catch {
       @fs.IOError(msg) => {
         diagnostics.push(
-          build_error(
+          build_io_error(
             Some(standalone_dir),
             None,
             None,
@@ -5291,7 +5028,7 @@ fn prepare_output(
             "' conflicts with collection '" +
             owner +
             "'",
-            code=Some("E010"),
+            kind=@lint.DuplicateSlug,
           ),
         )
       // Accumulate error and continue — don't abort the entire build
@@ -5323,7 +5060,7 @@ fn prepare_output(
   ) catch {
     @fs.IOError(msg) => {
       diagnostics.push(
-        build_error(
+        build_io_error(
           Some(config.content_dir),
           None,
           None,
@@ -5347,7 +5084,7 @@ fn prepare_output(
             None,
             None,
             "root page slug '" + src.slug + "' conflicts with '" + owner + "'",
-            code=Some("E010"),
+            kind=@lint.DuplicateSlug,
           ),
         )
       // Accumulate error and continue — don't abort the entire build
@@ -5426,6 +5163,36 @@ fn prepare_output(
       messages,
     }
   }
+  // Classify every Markdown source, including 404.md, before opening templates.
+  let template_inputs : TemplateInputs = {
+    directory: templates_dir_for_build(config),
+    excluded_sources: output.public_projection.map(projection => projection.denied_templates),
+  }
+  let templates = if check_mode {
+    let loaded = template_inputs.lint_defaults()
+    for v in loaded.violations {
+      diagnostics.push(@diagnostic.of_lint_violation(v))
+    }
+    loaded.templates
+  } else {
+    match template_inputs.load_defaults() {
+      Ok(t) => t
+      Err(msg) => {
+        diagnostics.push(
+          build_error(None, None, None, "templates: " + msg, kind=@lint.TemplateSlotError),
+        )
+        return {
+          errors: 1,
+          diagnostics,
+          rebuilt_pages: 0,
+          unchanged_pages: 0,
+          skipped_drafts: 0,
+          redirect_count: 0,
+          messages,
+        }
+      }
+    }
+  }
   register_recursive_names(all_sources_for_backlinks, page_index)
   register_image_assets(config, page_index, all_sources_for_backlinks, selected_404=output.selected_404(), parsed~)
   let alias_violations = if config.site.wikilink_aliases == Some(true) {
@@ -5493,7 +5260,7 @@ fn prepare_output(
   } catch {
     @fs.IOError(msg) => {
       diagnostics.push(
-        build_error(
+        build_io_error(
           Some(config.output_dir),
           None,
           None,
@@ -5548,7 +5315,6 @@ fn prepare_output(
   let mut unchanged = 0
   let mut skipped_drafts = 0
   let mut redirect_count = 0
-  let redirect_sources : Array[RedirectSource] = []
   let graph_pages : Array[@graph.GraphPage] = []
   let backlink_documents : Map[String, ProcessedDocument] = Map([])
   let backlink_sources : Map[String, (String, String, String)] = Map([])
@@ -5579,7 +5345,7 @@ fn prepare_output(
     let coll = collection_sources[i]
     let coll_pages : Array[@graph.GraphPage] = []
     let page_template = match
-      load_collection_page_template(coll.definition, templates.page) {
+      template_inputs.load_collection(coll.definition, templates.page) {
       Ok(tpl) => tpl
       Err(msg) => {
         diagnostics.push(
@@ -5588,7 +5354,7 @@ fn prepare_output(
             None,
             None,
             coll.definition.name + ": " + msg,
-            code=Some("E006"),
+            kind=@lint.TemplateSlotError,
           ),
         )
         error_count = error_count + coll.sources.length()
@@ -5621,7 +5387,7 @@ fn prepare_output(
     } catch {
       @fs.IOError(msg) => {
         diagnostics.push(
-          build_error(
+          build_io_error(
             Some(collection_root),
             None,
             None,
@@ -5633,7 +5399,7 @@ fn prepare_output(
     }
     if !collection_dir_ok {
       diagnostics.push(
-        build_error(
+        build_io_error(
           Some(collection_root),
           None,
           None,
@@ -5693,7 +5459,7 @@ fn prepare_output(
         config.site,
         data_store,
         page_template,
-        templates_dir_for_build(config),
+        template_inputs,
         nav_links_html,
         custom_css,
         page_backlinks_html,
@@ -5786,7 +5552,7 @@ fn prepare_output(
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
-                  build_error(
+                  build_io_error(
                     Some(out_path),
                     None,
                     None,
@@ -5815,25 +5581,6 @@ fn prepare_output(
               if !should_skip_draft {
                 @cache.remember(next_cache_store, src.slug, page_fingerprint)
               }
-
-              // Generate redirect pages if redirect_from is specified
-              let redirects_generated = if should_skip_draft {
-                0
-              } else {
-                emit_redirects_for_page(
-                  src.content,
-                  doc.url,
-                  config.output_dir,
-                  config.site.base_url,
-                  redirect_sources,
-                  diagnostics,
-                  output,
-                  allow_missing_frontmatter~,
-                  source_path=Some(src.path),
-                  parsed~,
-                )
-              }
-              redirect_count = redirect_count + redirects_generated
 
               // Only include non-draft posts in indexes
               if !should_skip_draft {
@@ -5955,7 +5702,7 @@ fn prepare_output(
         config.site,
         data_store,
         templates.page,
-        templates_dir_for_build(config),
+        template_inputs,
         nav_links_html,
         custom_css,
         page_backlinks_html,
@@ -5999,7 +5746,7 @@ fn prepare_output(
           } catch {
             @fs.IOError(msg) => {
               diagnostics.push(
-                build_error(
+                build_io_error(
                   Some(out_path),
                   None,
                   None,
@@ -6011,20 +5758,6 @@ fn prepare_output(
           }
           if write_ok {
             rebuilt = rebuilt + 1
-            // Emit redirect stubs if redirect_from is specified
-            redirect_count = redirect_count +
-              emit_redirects_for_page(
-                src.content,
-                doc.url,
-                config.output_dir,
-                config.site.base_url,
-                redirect_sources,
-                diagnostics,
-                output,
-                allow_missing_frontmatter~,
-                source_path=Some(src.path),
-                parsed~,
-              )
             // Add to graph for sitemap and search
             let page : @graph.GraphPage = {
               slug: src.slug,
@@ -6121,7 +5854,7 @@ fn prepare_output(
         config.site,
         data_store,
         templates.page,
-        templates_dir_for_build(config),
+        template_inputs,
         nav_links_html,
         custom_css,
         page_backlinks_html,
@@ -6166,7 +5899,7 @@ fn prepare_output(
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
-                  build_error(
+                  build_io_error(
                     Some(out_path),
                     None,
                     None,
@@ -6187,7 +5920,7 @@ fn prepare_output(
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
-                  build_error(
+                  build_io_error(
                     Some(out_path),
                     None,
                     None,
@@ -6200,20 +5933,6 @@ fn prepare_output(
           }
           if write_ok {
             rebuilt = rebuilt + 1
-            // Emit redirect stubs if redirect_from is specified
-            redirect_count = redirect_count +
-              emit_redirects_for_page(
-                src.content,
-                doc.url,
-                config.output_dir,
-                config.site.base_url,
-                redirect_sources,
-                diagnostics,
-                output,
-                allow_missing_frontmatter~,
-                source_path=Some(src.path),
-                parsed~,
-              )
             let page : @graph.GraphPage = {
               slug: src.slug,
               title: doc.title,
@@ -6281,9 +6000,6 @@ fn prepare_output(
     }
   }
 
-  // Check for duplicate redirect_from declarations across all pages
-  warn_duplicate_redirects(redirect_sources, diagnostics)
-
   if error_count == 0 {
     let all_feed_pages : Array[@graph.GraphPage] = []
     i = 0
@@ -6309,7 +6025,7 @@ fn prepare_output(
         } catch {
           @fs.IOError(msg) => {
             diagnostics.push(
-              build_error(
+              build_io_error(
                 Some(coll_dir + "/feed.xml"),
                 None,
                 None,
@@ -6343,7 +6059,7 @@ fn prepare_output(
         } catch {
           @fs.IOError(msg) => {
             diagnostics.push(
-              build_error(
+              build_io_error(
                 Some(coll_dir + "/feed.json"),
                 None,
                 None,
@@ -6395,8 +6111,8 @@ fn prepare_output(
                 " index page " +
                 pagination.page_number.to_string() +
                 ": " +
-                msg,
-                code=Some(template_error_code(msg)),
+                template_error_text(msg),
+                kind=template_error_kind(msg),
               ),
             )
             None
@@ -6440,7 +6156,7 @@ fn prepare_output(
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
-                  build_error(
+                  build_io_error(
                     Some(
                       if pagination.page_number == 1 {
                         coll_dir + "/index.html"
@@ -6493,7 +6209,7 @@ fn prepare_output(
             None,
             None,
             "archive generation failed for collection '" + coll.name + "'",
-            code=Some("E006"),
+            kind=@lint.TemplateSlotError,
           ),
         )
       }
@@ -6509,7 +6225,7 @@ fn prepare_output(
       } catch {
         @fs.IOError(msg) => {
           diagnostics.push(
-            build_error(
+            build_io_error(
               Some(tags_root),
               None,
               None,
@@ -6541,7 +6257,7 @@ fn prepare_output(
           } catch {
             @fs.IOError(msg) => {
               diagnostics.push(
-                build_error(
+                build_io_error(
                   Some(tag_dir),
                   None,
                   None,
@@ -6576,7 +6292,7 @@ fn prepare_output(
               } catch {
                 @fs.IOError(msg) => {
                   diagnostics.push(
-                    build_error(
+                    build_io_error(
                       Some(
                         if pagination.page_number == 1 {
                           tag_dir + "/index.html"
@@ -6641,7 +6357,7 @@ fn prepare_output(
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
-                  build_error(
+                  build_io_error(
                     Some(
                       if pagination.page_number == 1 {
                         tags_root + "/index.html"
@@ -6696,7 +6412,7 @@ fn prepare_output(
         } catch {
           @fs.IOError(msg) => {
             diagnostics.push(
-              build_error(
+              build_io_error(
                 Some(config.output_dir + "/feed.xml"),
                 None,
                 None,
@@ -6732,7 +6448,7 @@ fn prepare_output(
         } catch {
           @fs.IOError(msg) => {
             diagnostics.push(
-              build_error(
+              build_io_error(
                 Some(config.output_dir + "/feed.json"),
                 None,
                 None,
@@ -6762,7 +6478,7 @@ fn prepare_output(
       } catch {
         @fs.IOError(msg) => {
           diagnostics.push(
-            build_error(
+            build_io_error(
               Some(config.output_dir + "/sitemap.xml"),
               None,
               None,
@@ -6794,7 +6510,7 @@ fn prepare_output(
         } catch {
           @fs.IOError(msg) => {
             diagnostics.push(
-              build_error(
+              build_io_error(
                 Some(config.output_dir + "/robots.txt"),
                 None,
                 None,
@@ -6824,7 +6540,7 @@ fn prepare_output(
       } catch {
         @fs.IOError(msg) => {
           diagnostics.push(
-            build_error(
+            build_io_error(
               Some(
                 config.output_dir + "/" + search_index_file_name(config.site),
               ),
@@ -6856,7 +6572,7 @@ fn prepare_output(
           } catch {
             @fs.IOError(msg) => {
               diagnostics.push(
-                build_error(
+                build_io_error(
                   Some(config.output_dir + "/" + fname),
                   None,
                   None,
@@ -6884,7 +6600,7 @@ fn prepare_output(
       } catch {
         @fs.IOError(msg) => {
           diagnostics.push(
-            build_error(
+            build_io_error(
               Some(config.output_dir + "/graph.json"),
               None,
               None,
@@ -6914,13 +6630,13 @@ fn prepare_output(
     }
     if error_count == 0 {
       let page_path = config.content_dir + "/404.md"
-      let error_template_path = templates_dir_for_build(config) + "/404.html"
       let has_custom_404 = match output.selected_404() { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
       let authored : Array[Bool] = []
       let fortyfour_html = match
         render_404_page(
           config,
           templates,
+          template_inputs,
           nav_links_html,
           custom_css,
           data_store,
@@ -6932,25 +6648,8 @@ fn prepare_output(
           parsed~,
         ) {
         Ok(html) => Some(html)
-        Err(msg) => {
-          let (err_path, err_code) = if msg.has_prefix("404.md frontmatter: ") {
-            (page_path, "E003")
-          } else if msg.has_prefix("404.md shortcode: ") {
-            (page_path, "E008")
-          } else if @fs.path_exists(error_template_path) {
-            (error_template_path, "E006")
-          } else {
-            (page_path, template_error_code(msg))
-          }
-          diagnostics.push(
-            build_error(
-              Some(err_path),
-              None,
-              None,
-              "404 page: " + msg,
-              code=Some(err_code),
-            ),
-          )
+        Err(diagnostic) => {
+          diagnostics.push(diagnostic)
           None
         }
       }
@@ -6975,7 +6674,7 @@ fn prepare_output(
           } catch {
             @fs.IOError(msg) => {
               diagnostics.push(
-                build_error(
+                build_io_error(
                   Some(config.output_dir + "/404.html"),
                   None,
                   None,
@@ -6988,7 +6687,7 @@ fn prepare_output(
         None => error_count = error_count + 1
       }
     }
-    if error_count == 0 && !output.fresh_output && !check_mode {
+    if error_count == 0 && !output.fresh_output {
       match
         write_manifest(
           config, all_sources_for_backlinks, resolved_targets, collections, output,
@@ -6996,7 +6695,7 @@ fn prepare_output(
         Ok(_) => ()
         Err(msg) => {
           diagnostics.push(
-            build_error(
+            build_io_error(
               Some(manifest_path_for_build(config)),
               None,
               None,
@@ -7007,7 +6706,7 @@ fn prepare_output(
         }
       }
     }
-    if error_count == 0 && !output.fresh_output && !check_mode {
+    if error_count == 0 && !output.fresh_output {
       let slot = output.files.length()
       output.write_text(
         @cache.cache_path(config.output_dir),
@@ -7016,7 +6715,7 @@ fn prepare_output(
       ) catch {
         @fs.IOError(msg) => {
           diagnostics.push(
-            build_error(Some(config.output_dir), None, None, "cache: " + msg),
+            build_io_error(Some(config.output_dir), None, None, "cache: " + msg),
           )
           error_count = error_count + 1
         }
@@ -7030,6 +6729,7 @@ fn prepare_output(
         None,
         None,
         "skipped collection feeds/indexes, tags, sitemap, and search index generation due to collection validation errors",
+        warning=GenerationSkipped,
       ),
     )
   }
@@ -7161,8 +6861,8 @@ fn prepare_output(
                 " page " +
                 pagination.page_number.to_string() +
                 ": " +
-                msg,
-                code=Some(template_error_code(msg)),
+                template_error_text(msg),
+                kind=template_error_kind(msg),
               ),
             )
         }
@@ -7214,8 +6914,8 @@ fn prepare_output(
               Some(path),
               None,
               None,
-              "tags index page " + pagination.page_number.to_string() + ": " + msg,
-              code=Some(template_error_code(msg)),
+              "tags index page " + pagination.page_number.to_string() + ": " + template_error_text(msg),
+              kind=template_error_kind(msg),
             ),
           )
       }
@@ -7243,7 +6943,7 @@ fn prepare_output(
       if private_mode {
         for i = 0; i < output.files.length(); i = i + 1 {
           if i != slot && output.files[i].0 == path && !dropped_slots.contains(i) {
-            diagnostics.push(build_error(Some(path), None, None, "private content index collides with another output writer; choose a distinct content_index_file"))
+            diagnostics.push(build_error(Some(path), None, None, "private content index collides with another output writer; choose a distinct content_index_file", kind=@lint.OutputConflict))
           }
         }
       }
@@ -7273,14 +6973,13 @@ fn prepare_output(
       output.files[slot] = (path, Text(@cache.render_store(next_cache_store)))
     }
     output.prune_files(dropped_slots)
+    redirect_count = plan_redirects(
+      config, output, all_sources_for_backlinks, source_urls, source_output_marks, parsed_cache,
+      diagnostics,
+    )
     let audit_sources = if private_mode { private_audit_sources(all_sources_for_backlinks, output) }
       else { public_audit_sources(all_sources_for_backlinks, output) }
     if explicit_audience { source_urls.set(config.content_dir + "/404.md", "/404.html") }
-    if public_mode {
-      check_public_boundary(
-        audit_sources, page_index, markdown_sources, config, output, diagnostics, parsed~,
-      )
-    }
     let image_errors : Array[@lint.LintViolation] = []
     check_image_embeds(all_sources_for_backlinks, config, page_index, output, image_errors, parsed~)
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
@@ -7316,7 +7015,7 @@ fn prepare_output(
       // strict diagnostics. Hidden drafts are not publication candidates.
       let retained = diagnostics.filter(fn(diagnostic) {
         !(diagnostic.severity == @diagnostic.Warning &&
-          diagnostic.message.has_prefix("unresolved wikilink [["))
+          diagnostic.kind == Some(@lint.BrokenWikilink))
       })
       diagnostics.clear()
       for diagnostic in retained {
@@ -7325,6 +7024,7 @@ fn prepare_output(
       for violation in violations {
         diagnostics.push({
           severity: @diagnostic.Error,
+          kind: Some(@lint.BrokenWikilink),
           code: Some("E004"),
           path: Some(violation.path),
           line: violation.line,
@@ -7343,7 +7043,7 @@ fn prepare_output(
     }
     let retained = diagnostics.filter(fn(diagnostic) {
       !(diagnostic.severity == @diagnostic.Warning &&
-        diagnostic.message.has_prefix("unresolved wikilink [["))
+        diagnostic.kind == Some(@lint.BrokenWikilink))
     })
     diagnostics.clear()
     for diagnostic in retained {
@@ -7370,7 +7070,7 @@ fn prepare_output(
         )
         for link_err in link_errors {
           // Ambiguous target errors were already recorded as E004 in process_document.
-          if link_err.message.has_prefix("ambiguous target") {
+          if link_err.ambiguous {
             continue
           }
           let (line, column) = fragment_link_location(
@@ -7379,6 +7079,7 @@ fn prepare_output(
           )
           diagnostics.push({
             severity: @diagnostic.Error,
+            kind: Some(@lint.BrokenWikilink),
             code: Some("E004"),
             path: Some(source.path),
             line,
@@ -7389,6 +7090,15 @@ fn prepare_output(
         }
       }
     }
+    error_count = @diagnostic.count_errors(diagnostics)
+  }
+  // Excluded references are source diagnostics even if a schema error
+  // prevents the final output plan (for example, a Ref to a private page).
+  if public_mode {
+    check_public_boundary(
+      public_audit_sources(all_sources_for_backlinks, output), page_index,
+      markdown_sources, config, output, diagnostics, parsed~,
+    )
     error_count = @diagnostic.count_errors(diagnostics)
   }
   if error_count > 0 {
@@ -7420,12 +7130,12 @@ fn prepare_output(
 ///|
 fn lint_violation_message(d : @diagnostic.Diagnostic) -> String {
   let msg = d.message
-  match d.code {
-    Some("E002") => msg.strip_prefix("schema: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some("E003") => msg.strip_prefix("frontmatter: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some("E007") => msg.strip_prefix("data: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some("E008") => msg.strip_prefix("shortcode: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some("E009") => msg.strip_prefix("collections: ").map(v => v.to_owned()).unwrap_or(msg)
+  match d.kind {
+    Some(@lint.SchemaError) => msg.strip_prefix("schema: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.FrontmatterError) => msg.strip_prefix("frontmatter: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.DataError) => msg.strip_prefix("data: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.ShortcodeError) => msg.strip_prefix("shortcode: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.CollectionsError) => msg.strip_prefix("collections: ").map(v => v.to_owned()).unwrap_or(msg)
     _ => msg
   }
 }
@@ -7450,11 +7160,11 @@ pub fn check(
     check_template_refs=true,
     check_mode=true,
   )
-  if fresh_output && prepared.errors == 0 {
+  if prepared.errors == 0 {
     output.preflight() catch {
       @fs.IOError(message) =>
         prepared.diagnostics.push(
-          build_error(
+          build_io_error(
             Some(config.output_dir),
             None,
             None,
@@ -7470,15 +7180,16 @@ pub fn check(
         path: d.path.unwrap_or(config.content_dir),
         line: d.line,
         column: d.column,
-        kind: public_diagnostic_kind(d),
+        kind: d.kind.unwrap(),
         message: lint_violation_message(d),
       }
     })
+  let messages = ["[lattice] checking " + config.content_dir]
   // Preserve private coverage advisories as messages without turning successful
   // validation into an error.
   for diagnostic in prepared.diagnostics {
     if diagnostic.code == Some("private_source_coverage") {
-      prepared.messages.push(
+      messages.push(
         "[lattice] warning: " +
         diagnostic.path.unwrap_or("") +
         ": " +
@@ -7488,8 +7199,8 @@ pub fn check(
   }
   {
     violations,
-    messages: prepared.messages,
-    warnings: lint_coverage_warnings(prepared.diagnostics),
+    messages,
+    warnings: lint_warnings(prepared.diagnostics),
   }
 }
 
@@ -7540,7 +7251,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     Ok(parsed) => parsed
     Err(msg) => {
       errors.push(
-        build_error(config.collections_path, None, None, "collections: " + msg),
+        build_error(config.collections_path, None, None, "collections: " + msg, kind=@lint.CollectionsError),
       )
       return {
         collection_stats: [],
@@ -7578,7 +7289,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     ) catch {
       @fs.IOError(msg) => {
         errors.push(
-          build_error(
+          build_io_error(
             Some(collection_def.content_dir),
             None,
             None,
@@ -7633,7 +7344,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     collect_sources_with_cache(standalone_dir, allow_missing_frontmatter~, parsed~) catch {
       @fs.IOError(msg) => {
         errors.push(
-          build_error(
+          build_io_error(
             Some(standalone_dir),
             None,
             None,
@@ -7686,7 +7397,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   ) catch {
     @fs.IOError(msg) => {
       errors.push(
-        build_error(
+        build_io_error(
           Some(config.content_dir),
           None,
           None,

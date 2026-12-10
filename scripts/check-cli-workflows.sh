@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run each portable CLI fixture with the JS or native executable selected by the caller.
+set -u
+cd "$(dirname "$0")/.."
+status=0
+for fixture in \
+  check-getting-started \
+  check-cli-json \
+  check-scaffold-publication \
+  check-cli-arguments \
+  check-input-boundaries \
+  check-piped-json \
+  check-watch-pages \
+  check-new-content \
+  check-fresh-output \
+  check-static-allowlist \
+  check-optional-frontmatter \
+  check-private-audience \
+  check-public-audience \
+  check-publication-visibility \
+  check-strict-build \
+  check-obsidian-callouts \
+  check-wikilink-headings \
+  check-wikilink-fragments \
+  check-navigation-overwrites \
+  check-page-tags \
+  check-tag-final-plan \
+  check-graph-edge-identity \
+  check-passage-fragments \
+  check-section-search \
+  check-publication-inventory \
+  check-link-suggestions \
+  check-image-embeds \
+  check-note-aliases \
+  check-filename-slugs \
+  check-tag-routes \
+  check-title-fallback \
+  check-collection-exclude \
+  check-inventory-diff \
+  check-reader-metadata \
+  check-contextual-backlinks \
+  check-local-links \
+  check-markdown-source-links \
+  check-link-graph-agreement \
+  check-heading-aliases \
+  check-related-notes \
+  check-inventory-fragments \
+  check-publication-pairing \
+  check-passage-retention \
+  check-private-coverage \
+  check-recursive-collections \
+  check-vault-acceptance
+do
+  node "scripts/$fixture.mjs" || status=1
+done
+exit "$status"

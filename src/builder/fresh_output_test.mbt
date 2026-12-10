@@ -1,6 +1,7 @@
 ///|
 test "fresh output prepares all pages ignores cache and omits metadata" {
   let config = publication_incremental(publication_fixture("fresh_success"))
+  defer publication_cleanup(config)
   let old = { ..config, output_dir: config.output_dir + "-old", }
   assert_eq(@builder.build(old, @cache.empty(old.output_dir)).errors, 0)
   let old_snapshot = publication_snapshot(old.output_dir)
@@ -34,6 +35,7 @@ test "fresh output prepares all pages ignores cache and omits metadata" {
 test "fresh output refuses populated empty and file destinations unchanged" {
   for kind in ["populated", "empty", "file"] {
     let config = publication_fixture("fresh_existing_" + kind)
+    defer publication_cleanup(config)
     if kind == "populated" {
       assert_eq(
         @builder.build(config, @cache.empty(config.output_dir)).errors,
@@ -62,6 +64,7 @@ test "fresh output refuses populated empty and file destinations unchanged" {
 ///|
 test "fresh output rejects lexical overlap including external collection roots" {
   let base = publication_fixture("fresh_overlap")
+  defer publication_cleanup(base)
   let root = @path.Path(base.output_dir).dirname().to_string()
   for
     destination in [
@@ -99,6 +102,7 @@ test "fresh output rejects lexical overlap including external collection roots" 
 ///|
 test "fresh preparation failure does not create target or affect old publication" {
   let config = publication_fixture("fresh_failure")
+  defer publication_cleanup(config)
   assert_eq(@builder.build(config, @cache.empty(config.output_dir)).errors, 0)
   let before = publication_snapshot(config.output_dir)
   @fs.write_string_to_file(

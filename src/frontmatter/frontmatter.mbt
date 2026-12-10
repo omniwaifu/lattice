@@ -23,6 +23,13 @@ pub(all) enum FrontmatterValue {
 pub struct Frontmatter {
   fields : Map[String, FrontmatterValue]
   body : String
+  priv field_lines : Map[String, Int]
+}
+
+///|
+/// One-based source line including the opening fence.
+pub fn Frontmatter::field_line(self : Frontmatter, name : String) -> Int? {
+  self.field_lines.get(name)
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -128,7 +135,41 @@ fn parse_int_str(s : String) -> Result[Int, String] {
 }
 
 ///|
-/// Parse a `"..."` string starting at `pos`. Returns (value, next_pos).
+/// Decode JSON-style double-quoted strings. YAML also accepts two-digit
+/// hexadecimal escapes; convert those to JSON Unicode escapes before decoding.
+fn parse_double_quoted(s : String, pos : Int, yaml : Bool) -> Result[(String, Int), String] {
+  let json = StringBuilder()
+  let mut start = pos
+  let mut i = pos + 1
+  while i < s.length() {
+    match @strutil.char_at(s, i) {
+      '"' => {
+        json.write_string(@strutil.substr(s, start, i + 1))
+        let parsed = @json.parse(json.to_string()) catch {
+          _ => return Err("invalid escape or control character in double-quoted string")
+        }
+        guard parsed is String(value) else { return Err("expected quoted string") }
+        return Ok((value, i + 1))
+      }
+      '\t' => {
+        json.write_string(@strutil.substr(s, start, i))
+        json.write_string("\\t")
+        i = i + 1
+        start = i
+      }
+      '\\' => {
+        if yaml && i + 1 < s.length() && @strutil.char_at(s, i + 1) == 'x' {
+          json.write_string(@strutil.substr(s, start, i))
+          json.write_string("\\u00")
+          start = i + 2
+        }
+        i = i + 2
+      }
+      _ => i = i + 1
+    }
+  }
+  Err("unterminated double-quoted string")
+}
 
 ///|
 /// Parse a single value at `pos` in `s`. Returns (value, next_pos).
@@ -148,7 +189,7 @@ fn parse_value_at(
   }
   let c = @strutil.char_at(s, i)
   if c == '"' {
-    match @strutil.parse_quoted(s, i) {
+    match parse_double_quoted(s, i, yaml_plain) {
       Ok((v, next)) =>
         if @strutil.is_valid_iso8601_date(v) {
           Ok((FDate(v), next))
@@ -190,6 +231,10 @@ fn parse_value_at(
       }
     }
     Err("unterminated single-quoted string")
+  } else if c == '{' {
+    Err("inline maps are not supported")
+  } else if yaml_plain && (c == '!' || c == '&' || c == '*') {
+    Err("YAML tags, anchors and aliases are not supported")
   } else if c == '[' {
     parse_array_at(s, i, yaml_plain)
   } else if @strutil.is_digit(c) || c == '-' || c == '+' {
@@ -268,6 +313,11 @@ fn parse_array_at(
     match parse_value_at(s, i, yaml_plain) {
       Err(e) => return Err(e)
       Ok((val, next)) => {
+        if yaml_plain && (val is FStr(value)) &&
+          !(@strutil.char_at(s, i) == '\'' || @strutil.char_at(s, i) == '"') &&
+          (value.contains(": ") || value.contains(":\t") || value.has_suffix(":")) {
+          return Err("flow maps are not supported")
+        }
         items.push(val)
         i = next
       }
@@ -321,34 +371,46 @@ fn parse_value_strict(
 }
 
 ///|
-/// Parse one `key = value` assignment line. Caller must ensure non-empty, non-comment.
-fn parse_assignment(
-  line : String,
-) -> Result[(String, FrontmatterValue), String] {
-  let n = line.length()
-  let mut eq = -1
+/// Find the separator after a plain or quoted field name, decoding quoted keys
+/// before duplicate detection and schema lookup.
+fn split_field(line : String, yaml : Bool) -> Result[(String, String), String] {
+  if yaml && (line.has_prefix("? ") || line.has_prefix("!") || line.has_prefix("&") ||
+    line.has_prefix("*") || line.has_prefix("[") || line.has_prefix("{") ||
+    line.has_prefix("- ") || line.has_prefix("<<:")) {
+    return Err("expected a plain or quoted field name")
+  }
+  let separator = if yaml { ':' } else { '=' }
   let mut i = 0
-  while i < n {
-    if @strutil.char_at(line, i) == '=' {
-      eq = i
-      break
+  let key = if line.has_prefix("\"") || line.has_prefix("'") {
+    match parse_value_at(line, 0, yaml) {
+      Ok((FStr(key) | FDate(key), next)) => {
+        i = next
+        while i < line.length() && (@strutil.char_at(line, i) == ' ' || @strutil.char_at(line, i) == '\t') { i += 1 }
+        key
+      }
+      Err(message) => return Err(message)
+      _ => return Err("invalid quoted key")
     }
-    i = i + 1
+  } else {
+    while i < line.length() && @strutil.char_at(line, i) != separator { i += 1 }
+    @strutil.trim_h(@strutil.substr(line, 0, i))
   }
-  if eq < 0 {
-    return Err("no '=' found in line")
+  if i == line.length() || @strutil.char_at(line, i) != separator {
+    if yaml && line.contains("=") {
+      return Err("YAML frontmatter (--- delimiters) uses 'key: value' format; use +++ delimiters for TOML 'key = value' format")
+    }
+    return Err(if yaml { "missing ':' separator in frontmatter line" } else { "no '=' found in line" })
   }
-  let raw_key = @strutil.trim_h(@strutil.substr(line, 0, eq))
-  // Normalize only the new reserved key; other quoted metadata keeps its
-  // established behavior. Both spellings participate in duplicate rejection.
-  let key = match raw_key {
-    "\"visibility\"" | "'visibility'" => "visibility"
-    _ => raw_key
+  if key.is_empty() { return Err("empty key") }
+  Ok((key, @strutil.trim_h(@strutil.substr(line, i + 1, line.length()))))
+}
+
+///|
+fn parse_assignment(line : String) -> Result[(String, FrontmatterValue), String] {
+  let (key, val_str) = match split_field(line, false) {
+    Ok(pair) => pair
+    Err(msg) => return Err(msg)
   }
-  if key.length() == 0 {
-    return Err("empty key")
-  }
-  let val_str = @strutil.trim_h(@strutil.substr(line, eq + 1, n))
   match parse_value_strict(val_str, false) {
     Ok(val) => Ok((key, val))
     Err(e) => Err("value error for '" + key + "': " + e)
@@ -389,7 +451,7 @@ fn yaml_value_before_comment(raw : String) -> String {
       }
     }
     if node_start && c == '{' {
-      // Unsupported flow maps retain their existing fallback representation.
+      // Leave unsupported flow maps intact for the value parser to diagnose.
       return raw
     }
     if node_start && c == '[' {
@@ -412,12 +474,23 @@ fn yaml_value_before_comment(raw : String) -> String {
 }
 
 ///|
-fn parse_yaml_value(raw : String) -> FrontmatterValue {
-  let value = @strutil.trim_h(raw)
-  match parse_value_strict(value, true) {
-    Ok(parsed) => parsed
-    Err(_) => FStr(value)
+fn parse_yaml_value(value : String, list_item? : Bool = false) -> Result[FrontmatterValue, String] {
+  if value.has_prefix("!") || value.has_prefix("&") || value.has_prefix("*") {
+    return Err("YAML tags, anchors and aliases are not supported")
   }
+  if value.has_prefix("{") || value.has_prefix("|") || value.has_prefix(">") {
+    return Err("maps and block scalars are not supported")
+  }
+  if value.has_prefix("[") || value.has_prefix("\"") || value.has_prefix("'") {
+    return parse_value_strict(value, true)
+  }
+  if list_item && (value.contains(": ") || value.contains(":\t") || value.has_suffix(":") || value.has_prefix("- ")) {
+    return Err("nested block lists and maps are not supported")
+  }
+  // Commas and closing brackets delimit flow-array members, but both are
+  // ordinary characters in a block plain scalar.
+  if value.contains(",") || value.contains("]") || value.is_empty() { return Ok(FStr(value)) }
+  parse_value_strict(value, true)
 }
 
 ///|
@@ -425,52 +498,21 @@ fn parse_yaml_assignment(
   lines : Array[String],
   line_index : Int,
 ) -> Result[(String, FrontmatterValue, Int), String] {
-  let line = @strutil.trim_h(lines[line_index])
-  let mut colon = -1
-  let mut i = 0
-  while i < line.length() {
-    if @strutil.char_at(line, i) == ':' {
-      colon = i
-      break
-    }
-    i = i + 1
+  let line = lines[line_index]
+  if line.has_prefix(" ") || line.has_prefix("\t") {
+    return Err("unexpected indentation; nested mappings are not supported")
   }
-  if colon < 0 {
-    // Check whether the line uses '=' instead of ':' — a common mistake when
-    // using TOML-style key = value inside --- delimiters (which expect YAML).
-    let mut has_eq = false
-    let mut k = 0
-    while k < line.length() {
-      if @strutil.char_at(line, k) == '=' {
-        has_eq = true
-        break
-      }
-      k = k + 1
-    }
-    if has_eq {
-      return Err(
-        "YAML frontmatter (--- delimiters) uses 'key: value' format; " +
-        "use +++ delimiters for TOML 'key = value' format",
-      )
-    }
-    return Err("missing ':' separator in frontmatter line")
+  let (key, raw_value) = match split_field(line, true) {
+    Ok(pair) => pair
+    Err(msg) => return Err(msg)
   }
-  let raw_key = @strutil.trim_h(@strutil.substr(line, 0, colon))
-  // Normalize only the new reserved key; other quoted metadata keeps its
-  // established behavior. Both spellings participate in duplicate rejection.
-  let key = match raw_key {
-    "\"visibility\"" | "'visibility'" => "visibility"
-    _ => raw_key
-  }
-  if key.length() == 0 {
-    return Err("empty key")
-  }
-  let value = yaml_value_before_comment(@strutil.trim_h(@strutil.substr(line, colon + 1, line.length())))
-  if value.length() > 0 {
-    return Ok((key, parse_yaml_value(value), line_index + 1))
+  let value = yaml_value_before_comment(raw_value)
+  if !value.is_empty() {
+    return parse_yaml_value(value).map(v => (key, v, line_index + 1))
   }
 
   let items : Array[FrontmatterValue] = []
+  let mut item_indent : Int? = None
   let mut j = line_index + 1
   while j < lines.length() {
     let raw = @strutil.trim_h(lines[j])
@@ -485,7 +527,15 @@ fn parse_yaml_assignment(
         @strutil.char_at(raw, 1) == '\t'
       ) {
       let item_raw = yaml_value_before_comment(@strutil.trim_h(@strutil.substr(raw, 1, raw.length())))
-      items.push(parse_yaml_value(item_raw))
+      let indent = lines[j].length() - lines[j].trim_start(chars=" \t").length()
+      if item_indent is Some(previous) && indent != previous {
+        return Err("block-list items must have matching indentation")
+      }
+      item_indent = Some(indent)
+      match parse_yaml_value(item_raw, list_item=true) {
+        Ok(item) => items.push(item)
+        Err(msg) => return Err("invalid list item for '" + key + "': " + msg)
+      }
       j = j + 1
       continue
     }
@@ -511,25 +561,53 @@ fn without_leading_bom(content : String) -> String {
 // ── public API ────────────────────────────────────────────────────────────────
 
 ///|
+/// Header line numbers are one-based and exclude the opening delimiter.
+pub(all) enum ParseError {
+  Syntax(Int?, String)
+  DuplicateField(Int, String)
+}
+
+///|
+pub fn ParseError::location(self : ParseError, offset? : Int = 0) -> (Int?, String) {
+  let (line, message) = match self {
+    Syntax(line, detail) => (line, detail)
+    DuplicateField(line, key) => (Some(line), "duplicate " + key + " field")
+  }
+  match line {
+    Some(n) => (Some(n + offset), "line " + (n + offset).to_string() + ": " + message)
+    None => (None, message)
+  }
+}
+
+///|
 /// Parse YAML frontmatter (--- delimited).
 pub fn parse_yaml(content : String) -> Result[Frontmatter, String] {
+  parse_yaml_detailed(content).map_err(e => e.location().1)
+}
+
+///|
+fn parse_yaml_detailed(content : String) -> Result[Frontmatter, ParseError] {
   let content = without_leading_bom(content)
   let n = content.length()
   if !@strutil.starts_with_at(content, 0, "---") {
-    return Err("missing opening '---' delimiter")
+    return Err(Syntax(None, "missing opening '---' delimiter"))
   }
   let first_nl = next_newline(content, 3)
   if first_nl >= n {
-    return Err("no content after opening '---'")
+    return Err(Syntax(None, "no content after opening '---'"))
+  }
+  if @strutil.trim_h(@strutil.substr(content, 0, first_nl)) != "---" {
+    return Err(Syntax(None, "invalid opening '---' delimiter"))
   }
   let fm_start = first_nl + 1
   let mut i = fm_start
   while i < n {
     let line_end = next_newline(content, i)
-    let line = @strutil.trim_h(@strutil.substr(content, i, line_end))
+    let line = @strutil.substr(content, i, line_end).trim_end(chars=" \t\r")
     if line == "---" {
       let body_start = if line_end + 1 <= n { line_end + 1 } else { n }
       let fields : Map[String, FrontmatterValue] = Map([])
+      let field_lines : Map[String, Int] = Map([])
       let fm_text = @strutil.substr(content, fm_start, i)
       let lines = @strutil.split_lines(fm_text)
       let mut j = 0
@@ -538,41 +616,48 @@ pub fn parse_yaml(content : String) -> Result[Frontmatter, String] {
         if l.length() > 0 && @strutil.char_at(l, 0) != '#' {
           match parse_yaml_assignment(lines, j) {
             Ok((key, val, next_j)) => {
-              // Never let a later public value erase a private declaration.
-              // Other metadata retains the established last-assignment behavior.
-              if key == "visibility" && fields.contains(key) {
-                return Err("line " + (j + 1).to_string() + ": duplicate visibility field")
+              if fields.contains(key) {
+                return Err(DuplicateField(j + 1, key))
               }
+              field_lines[key] = j + 2
               fields.set(key, val)
               j = next_j
             }
-            Err(msg) => return Err("line " + (j + 1).to_string() + ": " + msg)
+            Err(msg) => return Err(Syntax(Some(j + 1), msg))
           }
         } else {
           j = j + 1
         }
       }
-      return Ok({ fields, body: @strutil.substr(content, body_start, n) })
+      return Ok({ fields, field_lines, body: @strutil.substr(content, body_start, n) })
     }
     if line_end >= n {
       break
     }
     i = line_end + 1
   }
-  Err("missing closing '---' delimiter")
+  Err(Syntax(None, "missing closing '---' delimiter"))
 }
 
 ///|
 /// Parse TOML frontmatter (+++ delimited).
 pub fn parse_toml(content : String) -> Result[Frontmatter, String] {
+  parse_toml_detailed(content).map_err(e => e.location().1)
+}
+
+///|
+fn parse_toml_detailed(content : String) -> Result[Frontmatter, ParseError] {
   let content = without_leading_bom(content)
   let n = content.length()
   if !@strutil.starts_with_at(content, 0, "+++") {
-    return Err("missing opening '+++' delimiter")
+    return Err(Syntax(None, "missing opening '+++' delimiter"))
   }
   let first_nl = next_newline(content, 3)
   if first_nl >= n {
-    return Err("no content after opening '+++'")
+    return Err(Syntax(None, "no content after opening '+++'"))
+  }
+  if @strutil.trim_h(@strutil.substr(content, 0, first_nl)) != "+++" {
+    return Err(Syntax(None, "invalid opening '+++' delimiter"))
   }
   let fm_start = first_nl + 1
   let mut i = fm_start
@@ -582,6 +667,7 @@ pub fn parse_toml(content : String) -> Result[Frontmatter, String] {
     if line == "+++" {
       let body_start = if line_end + 1 <= n { line_end + 1 } else { n }
       let fields : Map[String, FrontmatterValue] = Map([])
+      let field_lines : Map[String, Int] = Map([])
       let fm_text = @strutil.substr(content, fm_start, i)
       let lines = @strutil.split_lines(fm_text)
       let mut j = 0
@@ -590,24 +676,25 @@ pub fn parse_toml(content : String) -> Result[Frontmatter, String] {
         if l.length() > 0 && @strutil.char_at(l, 0) != '#' {
           match parse_assignment(l) {
             Ok((key, val)) => {
-              if key == "visibility" && fields.contains(key) {
-                return Err("line " + (j + 1).to_string() + ": duplicate visibility field")
+              if fields.contains(key) {
+                return Err(DuplicateField(j + 1, key))
               }
+              field_lines[key] = j + 2
               fields.set(key, val)
             }
-            Err(msg) => return Err("line " + (j + 1).to_string() + ": " + msg)
+            Err(msg) => return Err(Syntax(Some(j + 1), msg))
           }
         }
         j = j + 1
       }
-      return Ok({ fields, body: @strutil.substr(content, body_start, n) })
+      return Ok({ fields, field_lines, body: @strutil.substr(content, body_start, n) })
     }
     if line_end >= n {
       break
     }
     i = line_end + 1
   }
-  Err("missing closing '+++' delimiter")
+  Err(Syntax(None, "missing closing '+++' delimiter"))
 }
 
 ///|
@@ -640,16 +727,7 @@ pub fn parse_toml(content : String) -> Result[Frontmatter, String] {
 /// body text here
 /// ```
 pub fn parse(content : String) -> Result[Frontmatter, String] {
-  let content = without_leading_bom(content)
-  if @strutil.starts_with_at(content, 0, "---") {
-    parse_yaml(content)
-  } else if @strutil.starts_with_at(content, 0, "+++") {
-    parse_toml(content)
-  } else {
-    Err(
-      "missing opening frontmatter delimiter (expected '---' for YAML or '+++' for TOML)",
-    )
-  }
+  parse_detailed(content).map_err(e => e.location().1)
 }
 
 ///|
@@ -660,12 +738,22 @@ pub fn parse_with_policy(
   content : String,
   allow_missing_frontmatter? : Bool = false,
 ) -> Result[Frontmatter, String] {
+  parse_detailed(content, allow_missing_frontmatter~).map_err(e => e.location().1)
+}
+
+///|
+pub fn parse_detailed(
+  content : String,
+  allow_missing_frontmatter? : Bool = false,
+) -> Result[Frontmatter, ParseError] {
   let normalized = without_leading_bom(content)
-  if allow_missing_frontmatter &&
-    !normalized.has_prefix("---") && !normalized.has_prefix("+++") {
-    Ok({ fields: Map([]), body: normalized })
+  if normalized.has_prefix("---") {
+    parse_yaml_detailed(content)
+  } else if normalized.has_prefix("+++") {
+    parse_toml_detailed(content)
+  } else if allow_missing_frontmatter {
+    Ok({ fields: Map([]), field_lines: Map([]), body: normalized })
   } else {
-    // Pass original bytes: parse owns normalization on the strict path.
-    parse(content)
+    Err(Syntax(None, "missing opening frontmatter delimiter (expected '---' for YAML or '+++' for TOML)"))
   }
 }

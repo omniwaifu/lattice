@@ -35,6 +35,7 @@ fn collection_exclude_fixture(name : String, exclude : String?) -> @builder.Buil
 ///|
 test "collection exclude skips folders and files before validation and publication" {
   let unfiltered = collection_exclude_fixture("exclude_control", None)
+  defer publication_cleanup(unfiltered)
   let control = @builder.check(unfiltered).violations
   // Without exclude, every placeholder note is a source with errors.
   for path in ["Templates/Daily.md", "Templates/Nested/Meeting.md", "Archive/old.md"] {
@@ -42,6 +43,7 @@ test "collection exclude skips folders and files before validation and publicati
   }
 
   let config = collection_exclude_fixture("exclude", Some("Templates/, Archive/old.md"))
+  defer publication_cleanup(config)
   let checked = @builder.check(config)
   assert_eq(checked.violations.map(v => v.path + ": " + v.message), [])
   assert_eq(checked.warnings.map(w => w.path), [])
@@ -82,6 +84,7 @@ test "collection exclude skips folders and files before validation and publicati
 ///|
 test "an excluded note is not a link target" {
   let config = collection_exclude_fixture("exclude_links", Some("Templates, Archive"))
+  defer publication_cleanup(config)
   let posts = config.content_dir + "/posts"
   @fs.write_string_to_file(
     posts + "/alpha.md",
@@ -97,6 +100,7 @@ test "an excluded note is not a link target" {
 ///|
 test "a flat collection may exclude a file and an uninspected folder" {
   let config = publication_fixture("exclude_flat")
+  defer publication_cleanup(config)
   let posts = config.content_dir + "/posts"
   @fs.create_dir(posts + "/Attachments")
   @fs.write_string_to_file(posts + "/Attachments/notes.md", "nested\n")
@@ -123,6 +127,7 @@ test "a flat collection may exclude a file and an uninspected folder" {
 ///|
 test "a file excluded by a collection rooted at the content directory is not a root page" {
   let config = publication_fixture("exclude_root")
+  defer publication_cleanup(config)
   let content = config.content_dir
   @fs.write_string_to_file(
     config.collections_path.unwrap(),

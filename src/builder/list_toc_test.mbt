@@ -1,6 +1,7 @@
 ///|
 test "published guide links list and later headings to their literal IDs" {
   let config = publication_fixture("list_toc")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.site.templates_dir.unwrap() + "/page.html",
     "<html><body>{{table_of_contents}}{{content}}</body></html>\n",

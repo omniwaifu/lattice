@@ -1,6 +1,7 @@
 ///|
 test "trailing fence text stays code in validation and cached publishing" {
   let config = publication_fixture("fence_trailing_text")
+  defer publication_cleanup(config)
   let body = "```\nfirst\n```still code\n[[missing]]\nlast\n```\n\nVisible paragraph.\n"
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",

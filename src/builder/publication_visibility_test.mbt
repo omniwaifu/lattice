@@ -2,6 +2,7 @@
 test "visibility guard rejects private sources before cached publication" {
   for relative in ["posts/alpha.md", "standalone/about.md", "index.md", "404.md"] {
     let config = publication_fixture("visibility_guard")
+    defer publication_cleanup(config)
     publication_seed_success(config)
     let before = publication_snapshot(config.output_dir)
     let path = config.content_dir + "/" + relative
@@ -31,6 +32,7 @@ test "visibility guard rejects private sources before cached publication" {
 ///|
 test "visibility declaration is typed independently of collection schema" {
   let config = publication_fixture("visibility_types")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   for value in ["true", "false", "0", "[public]", "PRIVATE", "\"\"", "private"] {
     @fs.write_string_to_file(path,

@@ -1,12 +1,11 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = mkdtempSync(join(tmpdir(), 'lattice-cli-json-'));
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 for (const path of ['content/posts', 'templates', 'data', 'dist']) mkdirSync(join(root, path), { recursive: true });
 const write = (path, text) => writeFileSync(join(root, path), text);
 const config = 'title = JSON fixture\nbase_url = https://example.test\ntemplates_dir = templates\ndata_dir = data\ncollections_file = collections.cfg\noutput_dir = dist\n';
@@ -19,7 +18,7 @@ for (const path of ['index.html', '.lattice-cache.json', 'manifest.json']) write
 const outputSnapshot = () => readdirSync(join(root, 'dist'), { recursive: true }).sort().map(path => [path, readFileSync(join(root, 'dist', path), 'utf8')]);
 const before = outputSnapshot();
 const run = (args) => {
-  const result = spawnSync(process.execPath, [cli, 'check', 'content', ...(args.includes('-c') ? [] : ['-c', 'site.cfg']), ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  const result = spawnSync(executable, [...cliPrefix, 'check', 'content', ...(args.includes('-c') ? [] : ['-c', 'site.cfg']), ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
   assert.ifError(result.error);
   assert.deepEqual(outputSnapshot(), before, 'check must preserve existing output and metadata');
   return result;
@@ -85,7 +84,7 @@ for (const [fence, separator] of [['---', ':'], ['+++', '=']]) {
     assert.equal(text.status, 1);
     assert.ok(text.stdout.includes(detail), text.stdout);
     if (field === 'topics') {
-      const build = spawnSync(process.execPath, [cli, 'build', 'content', '-c', 'site.cfg'], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+      const build = spawnSync(executable, [...cliPrefix, 'build', 'content', '-c', 'site.cfg'], { cwd: root, encoding: 'utf8', timeout: 30_000 });
       assert.ifError(build.error);
       assert.equal(build.status, 1, build.stdout + build.stderr);
       assert.ok((build.stdout + build.stderr).includes(detail), build.stdout + build.stderr);

@@ -29,8 +29,8 @@ fn publication_visibility_violation(
     Err(msg) => {
       // Preserve the existing diagnostics for unrelated parse failures. They
       // still block publication in the ordinary document validation pipeline.
-      if !private_export && !msg.has_suffix(": duplicate visibility field") { return None }
-      frontmatter_document_error(msg)
+      if !private_export && !(msg is @frontmatter.DuplicateField(_, "visibility")) { return None }
+      msg.location(offset=1)
     }
     Ok(fm) => {
       let message = match publication_visibility(fm) {
@@ -41,7 +41,7 @@ fn publication_visibility_violation(
         }
         Err(message) => message
       }
-      (frontmatter_field_line(source, "visibility"), message)
+      (fm.field_line("visibility"), message)
     }
   }
   Some({

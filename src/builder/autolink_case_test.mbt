@@ -1,6 +1,7 @@
 ///|
 test "mixed-case scheme autolinks publish across rebuilds" {
   let config = publication_fixture("autolink_case")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n<HTTPS://example.test/Guide>\n",

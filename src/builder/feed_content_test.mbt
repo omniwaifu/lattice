@@ -1,6 +1,7 @@
 ///|
 test "JSON feeds carry rendered item bodies on cold and cached builds" {
   let config = publication_fixture("json_feed_content")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../collections.cfg",
     "[posts]\nschema = title:String,date:Date,description:Optional[String]\ndir = " +

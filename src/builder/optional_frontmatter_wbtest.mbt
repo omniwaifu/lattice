@@ -30,7 +30,7 @@ test "body-only notes have the same schema contract as empty headers" {
     assert_eq(errors.length(), 1)
     assert_eq(errors[0].field, "title")
     assert_eq(errors[0].message, "required field missing")
-    assert_eq(frontmatter_field_line(body, "title"), None)
+    assert_eq(fm.field_line("title"), None)
     assert_eq(extract_title(fm), "Untitled")
     assert_true(publication_visibility(fm) is Ok(Public))
   }

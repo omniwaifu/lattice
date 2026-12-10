@@ -13,6 +13,7 @@ for (const dir of ['content/posts', 'content/static', 'templates', 'data']) mkdi
 writeFileSync(join(root, 'content/lattice.conf'), 'title = Native Preview\nbase_url = https://example.test\ntemplates_dir = templates\ndata_dir = data\ncollections_file = collections.cfg\noutput_dir = dist\n');
 writeFileSync(join(root, 'collections.cfg'), '[posts]\ndir = content/posts\nschema = title:String\n');
 writeFileSync(join(root, 'templates/page.html'), '<!doctype html><html><body>{{content}}<script>const marker = "</body>";</script></body></html>');
+writeFileSync(join(root, 'content/404.md'), '---\ntitle: Page missing\n---\nCustom missing page.\n');
 const source = join(root, 'content/posts/one.md');
 const note = text => `---\ntitle: Native Preview\n---\n${text}\n`;
 writeFileSync(source, note('First native preview'));
@@ -51,7 +52,8 @@ const raw = path => new Promise((resolve, reject) => {
 });
 const server = start();
 let sse;
-let idleSocket;
+let ephemeral;
+const preconnections = [];
 try {
   await until(server, () => server.log.includes('[lattice] built '), 'first build');
   let response = await get('/posts/one/');
@@ -71,20 +73,41 @@ try {
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'literal plus ok');
   assert.equal(await (await get('/posts/one/', { method: 'HEAD' })).text(), '');
-  assert.equal((await get('/missing/')).status, 404);
+  const missing = await get('/missing/');
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /Custom missing page/);
+  const directory = await get('/posts/one?q=1', { redirect: 'manual' });
+  assert.equal(directory.status, 301);
+  assert.equal(directory.headers.get('location'), '/posts/one/?q=1');
   assert.equal((await get('/posts/one/', { method: 'POST' })).status, 405);
   for (const path of ['/../collections.cfg', '/%2e%2e/collections.cfg', '/%ZZ']) assert.notEqual(await raw(path), 200, path);
   writeFileSync(join(root, 'outside.txt'), 'outside sentinel');
   symlinkSync(join(root, 'outside.txt'), join(root, 'dist/escape.txt'));
   assert.notEqual((await get('/escape.txt')).status, 200);
 
-  // An idle TCP preconnect socket must not hang subsequent requests or shutdown.
-  idleSocket = connect(port, '127.0.0.1');
-  idleSocket.on('error', () => {});
-  await new Promise(resolve => idleSocket.once('connect', resolve));
-  const afterIdle = await get('/posts/one/');
+  // A fragmented request can wait while another connection completes.
+  const connectLocal = () => new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    preconnections.push(socket);
+    socket.once('connect', () => resolve(socket));
+    socket.once('error', reject);
+  });
+  const partial = await connectLocal();
+  let reply = '';
+  partial.setEncoding('utf8');
+  partial.on('data', chunk => { reply += chunk; });
+  const ended = new Promise(resolve => partial.once('end', resolve));
+  partial.write('HEAD /miss');
+  for (let i = 0; i < 5; i++) await connectLocal();
+  const afterIdle = await get('/posts/one/', { signal: AbortSignal.timeout(2000) });
   assert.equal(afterIdle.status, 200);
-  assert.ok((await afterIdle.text()).includes('First native preview'));
+  partial.write('ing/ HTTP/1.1\r\nHost: localhost\r\n\r\n');
+  await Promise.race([ended, delay(3000).then(() => { throw Error('fragmented HEAD response timed out'); })]);
+  const [headers, body] = reply.split('\r\n\r\n');
+  assert.match(headers, /^HTTP\/1.1 404 /);
+  assert.match(headers, /Content-Length: [1-9]\d*/i);
+  assert.equal(body, '');
+  for (const socket of preconnections) socket.destroy();
 
   let events = '';
   let sseHeaders;
@@ -120,30 +143,67 @@ try {
 
   // CLI must still reject --port 0 while the C backend allows 0 for OS-assigned ephemeral ports.
   const cliZero = spawnSync(cli, ['serve', '-p', '0'], { cwd: root, encoding: 'utf8', timeout: 8000 });
-  assert.notEqual(cliZero.status, 0, 'CLI serve -p 0 must fail validation');
+  assert.ifError(cliZero.error);
+  assert.equal(cliZero.signal, null);
+  assert.equal(cliZero.status, 1);
+  assert.match(cliZero.stdout + cliZero.stderr, /invalid port/);
 
   const cc = spawnSync('cc', ['-O1', fileURLToPath(new URL('../tests/browser/native-server.c', import.meta.url)), '-lpthread', '-o', join(root, 'native-server-ephemeral')], { encoding: 'utf8', timeout: 15000 });
   assert.equal(cc.status, 0, cc.stderr);
-  const ephemeral = spawn(join(root, 'native-server-ephemeral'), [join(root, 'dist')], { stdio: ['pipe', 'pipe', 'pipe'] });
-  const assignedPort = await new Promise((resolve, reject) => {
+  ephemeral = spawn(join(root, 'native-server-ephemeral'), [join(root, 'dist')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const nextPort = () => new Promise((resolve, reject) => {
     let buf = '';
     const timer = setTimeout(() => { ephemeral.kill('SIGKILL'); reject(Error('ephemeral native server timed out')); }, 5000);
-    ephemeral.stdout.on('data', chunk => {
+    const data = chunk => {
       buf += chunk;
+      if (!buf.includes('\n')) return;
       const line = buf.split('\n')[0].trim();
-      if (/^\d+$/.test(line)) { clearTimeout(timer); resolve(Number(line)); }
-    });
-    ephemeral.once('exit', c => { clearTimeout(timer); reject(Error(`ephemeral native server exited ${c}`)); });
+      if (/^\d+$/.test(line)) {
+        clearTimeout(timer);
+        ephemeral.stdout.off('data', data);
+        ephemeral.off('exit', exit);
+        resolve(Number(line));
+      }
+    };
+    const exit = c => { clearTimeout(timer); reject(Error(`ephemeral native server exited ${c}`)); };
+    ephemeral.stdout.on('data', data);
+    ephemeral.once('exit', exit);
   });
+  const assignedPort = await nextPort();
   assert.ok(assignedPort > 0 && assignedPort <= 65535, `expected ephemeral port, got ${assignedPort}`);
   const ephRes = await fetch(`http://127.0.0.1:${assignedPort}/posts/one/`);
   assert.equal(ephRes.status, 200);
   assert.ok((await ephRes.text()).includes('Repaired native preview'));
+  const pending = connect(assignedPort, '127.0.0.1');
+  await new Promise((resolve, reject) => { pending.once('connect', resolve); pending.once('error', reject); });
+  pending.write('GET /posts/one/ HTTP/1.1\r\nHost: localhost\r');
+  const pendingClosed = new Promise(resolve => { pending.on('error', () => {}); pending.once('close', resolve); });
+  const next = nextPort();
+  ephemeral.stdin.write('R');
+  const restartedPort = await next;
+  await Promise.race([pendingClosed, delay(2000).then(() => { throw Error('pending request survived restart'); })]);
+  const fragmented = connect(restartedPort, '127.0.0.1');
+  fragmented.setEncoding('utf8');
+  let wire = '';
+  const received = new Promise((resolve, reject) => {
+    fragmented.setTimeout(3000, () => fragmented.destroy(Error('fragmented GET timed out')));
+    fragmented.on('error', reject);
+    fragmented.on('data', chunk => { wire += chunk; });
+    fragmented.on('end', resolve);
+  });
+  for (const part of ['GET /posts/', 'one/ HTTP/1.1\r\nHost: localhost\r', '\n\r', '\n']) {
+    fragmented.write(part);
+    await delay(10);
+  }
+  await received;
+  assert.match(wire, /^HTTP\/1.1 200 /);
+  assert.match(wire, /Repaired native preview/);
   ephemeral.stdin.end('\n');
   const ephExit = await Promise.race([new Promise(r => ephemeral.once('exit', r)), delay(3000).then(() => { ephemeral.kill('SIGKILL'); return -1; })]);
   assert.equal(ephExit, 0, 'ephemeral native server must shut down cleanly');
 } finally {
-  idleSocket?.destroy();
+  if (ephemeral && ephemeral.exitCode === null && ephemeral.signalCode === null) ephemeral.kill('SIGKILL');
+  for (const socket of preconnections) socket.destroy();
   sse?.destroy();
   server.child.kill('SIGINT');
   const stopped = await Promise.race([server.exit.then(() => true), delay(3000).then(() => false)]);

@@ -1,6 +1,7 @@
 ///|
 test "capitalized YAML boolean metadata publishes across rebuilds" {
   let config = publication_fixture("yaml_boolean_case")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,featured:Optional[Bool]\ndir = " +

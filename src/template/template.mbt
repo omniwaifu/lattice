@@ -345,7 +345,7 @@ fn render_authored_value(value : String, filters : Array[Filter]) -> String {
   if filters.contains(Filter::Raw) {
     filtered
   } else {
-    @html.escape_html_body(filtered)
+    @strutil.escape_html_attr(filtered)
   }
 }
 
@@ -1021,7 +1021,12 @@ fn render_body_parts(
       Slot(slot, filters) =>
         match slots.get(slot) {
           Some(value) => {
-            let rendered = apply_filters(value, filters)
+            let rendered = match slot {
+              Content | Body | BodyNoH1 | ReaderMetadata | RelatedNotes | HeadMeta |
+              NavLinks | CustomCss | Backlinks | Tags | TableOfContents =>
+                apply_filters(value, filters)
+              _ => render_authored_value(value, filters)
+            }
             if rendered == value {
               for (key, offset) in out.origins.get(slot).unwrap_or([]) {
                 if offset >= 0 && offset < value.length() {

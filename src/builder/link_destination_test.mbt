@@ -1,6 +1,7 @@
 ///|
 test "publishing retains parentheses in reference and image destinations" {
   let config = publication_fixture("link_destination")
+  defer publication_cleanup(config)
   let body = "See [AI](https://en.wikipedia.org/wiki/Artificial_intelligence_(disambiguation)).\n\n![Chart](/figures/loss_(train).png)\n"
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",

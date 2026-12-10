@@ -1,6 +1,7 @@
 ///|
 test "emphasized identifiers publish across fresh cached and forced builds" {
   let config = publication_fixture("underscore_closers")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n_alpha_beta_gamma_delta_\n",

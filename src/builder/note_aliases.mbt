@@ -39,7 +39,7 @@ fn register_note_aliases(
     fn report(message : String) -> Unit {
       violations.push({
         path: source.path,
-        line: frontmatter_field_line(source.content, "aliases"),
+        line: fm.field_line("aliases"),
         column: None,
         kind: @lint.FrontmatterError,
         message: "aliases: " + message,
@@ -135,7 +135,7 @@ fn searchable_note_aliases(
 ) -> Array[String] {
   let parsed_fm = match (parsed, path) {
     (Some(cache), Some(source_path)) => cache.parse_text(source_path, content)
-    _ => @frontmatter.parse_with_policy(content, allow_missing_frontmatter~)
+    _ => @frontmatter.parse_detailed(content, allow_missing_frontmatter~)
   }
   guard parsed_fm is Ok(fm) else { return [] }
   guard fm.fields.get("aliases") is Some(@frontmatter.FArray(values)) else { return [] }

@@ -46,7 +46,7 @@ fn validate_fresh_roots(
 fn fresh_output_failure(config : BuildConfig, message : String) -> BuildResult {
   {
     errors: 1,
-    diagnostics: [build_error(Some(config.output_dir), None, None, message)],
+    diagnostics: [build_io_error(Some(config.output_dir), None, None, message)],
     rebuilt_pages: 0,
     unchanged_pages: 0,
     skipped_drafts: 0,

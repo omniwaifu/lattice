@@ -1,6 +1,8 @@
 ///|
 test "output plan preflights normalized file-directory aliases without mutation" {
-  let root = "./_tmp_output_plan_aliases"
+  let fixture = @fixtures.new_root("output_plan_aliases")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root)
   output.write_text(root + "/nested/../clash", "file")
   output.write_text(root + "//clash/child.html", "child")
@@ -16,7 +18,9 @@ test "output plan preflights normalized file-directory aliases without mutation"
 
 ///|
 test "output plan rejects escaping file and empty-directory targets" {
-  let root = "./_tmp_output_plan_containment"
+  let fixture = @fixtures.new_root("output_plan_containment")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root)
   for path in [root + "/../escape.html", root] {
     let rejected = try {
@@ -39,7 +43,9 @@ test "output plan rejects escaping file and empty-directory targets" {
 
 ///|
 test "output plan retains ordered writes to the same file" {
-  let root = "./_tmp_output_plan_duplicate"
+  let fixture = @fixtures.new_root("output_plan_duplicate")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root)
   output.write_text(root + "/index.html", "first")
   output.write_text(root + "/./index.html", "second")
@@ -51,13 +57,8 @@ test "output plan retains ordered writes to the same file" {
 
 ///|
 test "optional output write failure warns and continues publication" {
-  let prefix = "./_tmp_output_plan_optional_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix += 1
-  }
-  let root = prefix + suffix.to_string()
-  @fs.create_dir(root)
+  let root = @fixtures.new_root("output_plan_optional")
+  defer @fixtures.remove_tree(root)
   // A directory makes the optional write fail without permission assumptions.
   @fs.create_dir(root + "/style.css")
   let output = OutputPlan::new(root)
@@ -75,7 +76,9 @@ test "optional output write failure warns and continues publication" {
 
 ///|
 test "pruned file parents release conflicts and preserve explicit empty directories" {
-  let root = "./_tmp_output_plan_pruning"
+  let fixture = @fixtures.new_root("output_plan_pruning")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root)
   output.ensure_dir(root + "/keep/empty")
   output.write_text(root + "/page/3/index.html", "reservation")
@@ -90,7 +93,9 @@ test "pruned file parents release conflicts and preserve explicit empty director
 
 ///|
 test "pruning preserves real explicitly requested directory conflicts" {
-  let root = "./_tmp_output_plan_pruning_conflict"
+  let fixture = @fixtures.new_root("output_plan_pruning_conflict")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root)
   output.ensure_dir(root + "/clash")
   output.write_text(root + "/discarded/index.html", "reservation")
@@ -108,14 +113,17 @@ test "pruning preserves real explicitly requested directory conflicts" {
 
 ///|
 test "pruning preserves inventory origins and records removed candidates" {
-  let output = OutputPlan::new("./_tmp_inventory_pruning")
+  let fixture = @fixtures.new_root("inventory_pruning")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
+  let output = OutputPlan::new(root)
   output.write_text(
-    "./_tmp_inventory_pruning/removed.html",
+    root + "/removed.html",
     "removed",
     origin=Page("removed.md"),
   )
   output.write_text(
-    "./_tmp_inventory_pruning/kept.html",
+    root + "/kept.html",
     "kept",
     origin=Page("kept.md"),
   )
@@ -131,12 +139,9 @@ test "pruning preserves inventory origins and records removed candidates" {
 
 ///|
 test "fresh output makes CSS mandatory reserves metadata and rechecks destination" {
-  let prefix = "./_tmp_output_plan_fresh_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix += 1
-  }
-  let root = prefix + suffix.to_string()
+  let fixture = @fixtures.new_root("output_plan_fresh")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root, fresh_output=true)
   output.write_optional_text(root + "/style.css", "css")
   assert_true(output.files[0].1 is Text(_))
@@ -167,12 +172,9 @@ test "fresh output makes CSS mandatory reserves metadata and rechecks destinatio
 
 ///|
 test "fresh publication writes final winners only" {
-  let prefix = "./_tmp_output_plan_fresh_winners_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix += 1
-  }
-  let root = prefix + suffix.to_string()
+  let fixture = @fixtures.new_root("output_plan_fresh_winners")
+  defer @fixtures.remove_tree(fixture)
+  let root = fixture + "/out"
   let output = OutputPlan::new(root, fresh_output=true)
   // Optional writers emit a message if executed. Install one directly to prove
   // that even an intermediate writer with an observable side effect is skipped.

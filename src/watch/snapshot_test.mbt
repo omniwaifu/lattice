@@ -1,12 +1,7 @@
 ///|
 test "shallow sources and overlapping dependencies produce ordered unique snapshots" {
-  let prefix = "_tmp_watch_sources_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix = suffix + 1
-  }
-  let root = prefix + suffix.to_string()
-  @fs.create_dir(root)
+  let root = @fixtures.new_root("watch_sources")
+  defer @fixtures.remove_tree(root)
   @fs.create_dir(root + "/nested")
   @fs.write_string_to_file(root + "/a.MD", "Root Markdown")
   @fs.write_string_to_file(root + "/ignore.txt", "Not a source")
@@ -41,13 +36,8 @@ test "shallow sources and overlapping dependencies produce ordered unique snapsh
 
 ///|
 test "normalized output exclusions preserve sibling inputs and directory membership" {
-  let prefix = "_tmp_watch_excluded_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix = suffix + 1
-  }
-  let root = prefix + suffix.to_string()
-  @fs.create_dir(root)
+  let root = @fixtures.new_root("watch_excluded")
+  defer @fixtures.remove_tree(root)
   @fs.create_dir(root + "/generated-notes")
   @fs.write_string_to_file(root + "/generated-notes/keep.md", "Sibling input")
   let excluded = ["./" + root + "/unused/../generated/"]
@@ -96,13 +86,8 @@ test "normalized output exclusions preserve sibling inputs and directory members
 
 ///|
 test "missing empty directory and file transitions remain observable" {
-  let prefix = "_tmp_watch_types_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix = suffix + 1
-  }
-  let root = prefix + suffix.to_string()
-  @fs.create_dir(root)
+  let root = @fixtures.new_root("watch_types")
+  defer @fixtures.remove_tree(root)
   let path = root + "/entry"
   let missing = @watch.take_snapshot([path])
   @fs.create_dir(path)

@@ -1,6 +1,7 @@
 ///|
 test "invalid string dates use template fallbacks in fresh and cached publishing" {
   let config = publication_fixture("date_part_fallback")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../collections.cfg",
     "[posts]\nschema = title:String,date:Date,stamp:Optional[String]\ndir = " +

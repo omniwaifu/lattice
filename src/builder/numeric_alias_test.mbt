@@ -1,6 +1,7 @@
 ///|
 test "numeric-prefixed YAML aliases publish as arrays across rebuilds" {
   let config = publication_fixture("numeric_aliases")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,aliases:Optional[Array[String]]\ndir = " +

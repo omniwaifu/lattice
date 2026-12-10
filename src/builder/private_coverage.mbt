@@ -66,7 +66,7 @@ fn source_coverage_warnings(
 
 ///|
 fn source_coverage_warning(path : String, reason : String, private_export~ : Bool) -> @diagnostic.Diagnostic {
-  { severity: @diagnostic.Warning, code: Some(if private_export { "private_source_coverage" } else { "source_coverage" }),
+  { kind: None, severity: @diagnostic.Warning, code: Some(if private_export { "private_source_coverage" } else { "source_coverage" }),
     path: Some(path), line: None, column: None,
     message: (if private_export { "private " } else { "" }) + "source coverage is incomplete: " + reason + "; nested Markdown may be omitted. This directory is outside recursive collection discovery.",
     note: Some("No child traversal or content read was performed by this coverage check. Configure intended source directories explicitly or enable recursive = true; this is not a complete vault inventory.") }
@@ -74,8 +74,8 @@ fn source_coverage_warning(path : String, reason : String, private_export~ : Boo
 
 
 ///|
-fn lint_coverage_warnings(diagnostics : Array[@diagnostic.Diagnostic]) -> Array[@lint.CoverageWarning] {
-  diagnostics.filter(d => d.code == Some("source_coverage") || d.code == Some("private_source_coverage")).map(d => {
+fn lint_warnings(diagnostics : Array[@diagnostic.Diagnostic]) -> Array[@lint.LintWarning] {
+  diagnostics.filter(d => d.severity == @diagnostic.Warning).map(d => {
     code: d.code.unwrap(), path: d.path.unwrap_or(""), message: d.message,
   })
 }

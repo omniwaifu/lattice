@@ -3,6 +3,7 @@ test "archive metadata URLs match published year and month destinations" {
   for base in ["https://example.test/wiki/", "/"] {
     for fallback in [false, true] {
       let fixture = publication_fixture("archive_canonical_url")
+      defer publication_cleanup(fixture)
       let template = "<html><head>{{head_meta}}</head><body><span>{{url}}</span><nav>{{page_url}}</nav>{{content}}</body></html>"
       let templates = fixture.content_dir + "/../templates"
       if fallback {

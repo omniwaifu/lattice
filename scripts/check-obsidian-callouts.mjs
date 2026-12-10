@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root = mkdtempSync(join(tmpdir(), 'lattice-callouts-'));
 for (const dir of ['content/posts', 'content/data', 'templates']) mkdirSync(join(root, dir), { recursive: true });
@@ -12,8 +12,7 @@ writeFileSync(join(root, 'templates/page.html'), '<article>{{content}}</article>
 const source = join(root, 'content/index.md');
 writeFileSync(source, '---\ntitle: Research\n---\n> [!warning] Read [[source|the source]]\n> [[source#evidence|Evidence]] matters.\n>\n> > [!tip]+ Nested\n> > Keep **context**.\n');
 writeFileSync(join(root, 'content/source.md'), '---\ntitle: Source\n---\n> [!note]\n> ## Evidence\n> Findings.\n\n## Evidence\n');
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+const run = (...args) => spawnSync(executable, [...cliPrefix, ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
 let result = run('check', '--format', 'json');
 assert.equal(result.status, 0, result.stdout + result.stderr);
 assert.equal(existsSync(join(root, 'dist')), false);

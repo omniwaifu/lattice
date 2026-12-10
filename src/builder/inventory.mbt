@@ -84,7 +84,7 @@ pub fn inventory_with_fragments(config : BuildConfig, fresh_output? : Bool = fal
     output.preflight() catch {
       @fs.IOError(msg) =>
         prepared.diagnostics.push(
-          build_error(
+          build_io_error(
             Some(config.output_dir),
             None,
             None,

@@ -87,9 +87,11 @@ test "format_error FileWriteError includes path and reason" {
 
 ///|
 test "copy_static is a no-op when site root does not exist" {
+  let root = @fixtures.new_root("assets_missing")
+  defer @fixtures.remove_tree(root)
   assert_eq(
     @assets.copy_static(
-      "_tmp_assets_missing_9x7z", "_tmp_assets_missing_out_9x7z", "static",
+      root + "/missing", root + "/out", "static",
     ),
     Ok(0),
   )
@@ -97,10 +99,12 @@ test "copy_static is a no-op when site root does not exist" {
 
 ///|
 test "copy_static returns SourceNotDirectory when static path is a regular file" {
-  let site = "_tmp_assets_copy_notdir"
+  let root = @fixtures.new_root("assets_copy_notdir")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   setup_dir(site)
   write_file(@strutil.join_path(site, "static"), "not a directory")
-  let result = @assets.copy_static(site, site + "_out", "static")
+  let result = @assets.copy_static(site, root + "/out", "static")
   match result {
     Err(SourceNotDirectory(_)) => ()
     _ => assert_true(false)
@@ -109,8 +113,10 @@ test "copy_static returns SourceNotDirectory when static path is a regular file"
 
 ///|
 test "copy_static copies a flat directory of files" {
-  let site = "_tmp_assets_copy_flat"
-  let out = "_tmp_assets_copy_flat_out"
+  let root = @fixtures.new_root("assets_copy_flat")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
+  let out = root + "/out"
   setup_dir(site)
   setup_dir(out)
   let src = @strutil.join_path(site, "static")
@@ -128,8 +134,10 @@ test "copy_static copies a flat directory of files" {
 
 ///|
 test "copy_static copies nested directory tree and returns total file count" {
-  let site = "_tmp_assets_copy_tree"
-  let out = "_tmp_assets_copy_tree_out"
+  let root = @fixtures.new_root("assets_copy_tree")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
+  let out = root + "/out"
   setup_dir(site)
   setup_dir(out)
   let src = @strutil.join_path(site, "static")
@@ -146,13 +154,17 @@ test "copy_static copies nested directory tree and returns total file count" {
 
 ///|
 test "check_static returns no errors when source directory does not exist" {
-  let v = @assets.check_static("_tmp_assets_check_missing_9x7z", "static")
+  let root = @fixtures.new_root("assets_check_missing")
+  defer @fixtures.remove_tree(root)
+  let v = @assets.check_static(root + "/missing", "static")
   assert_eq(v.errors.length(), 0)
 }
 
 ///|
 test "check_static returns SourceNotDirectory when static path is a regular file" {
-  let site = "_tmp_assets_check_notdir"
+  let root = @fixtures.new_root("assets_check_notdir")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   setup_dir(site)
   write_file(@strutil.join_path(site, "static"), "not a directory")
   let v = @assets.check_static(site, "static")
@@ -165,7 +177,9 @@ test "check_static returns SourceNotDirectory when static path is a regular file
 
 ///|
 test "check_static returns no errors for a readable static directory" {
-  let site = "_tmp_assets_check_ok"
+  let root = @fixtures.new_root("assets_check_ok")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   setup_dir(site)
   let src = @strutil.join_path(site, "static")
   setup_dir(src)
@@ -176,7 +190,9 @@ test "check_static returns no errors for a readable static directory" {
 
 ///|
 test "read_static preserves binary bytes in an independent snapshot" {
-  let site = "_tmp_assets_read_binary"
+  let root = @fixtures.new_root("assets_read_binary")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   let src = @strutil.join_path(site, "static")
   let file = @strutil.join_path(src, "image.bin")
   setup_dir(site)
@@ -199,7 +215,9 @@ test "read_static preserves binary bytes in an independent snapshot" {
 
 ///|
 test "read_static keeps nested paths relative to the configured static root" {
-  let site = "_tmp_assets_read_tree"
+  let root = @fixtures.new_root("assets_read_tree")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   let src = @strutil.join_path(site, "public")
   let images = @strutil.join_path(src, "images")
   let icons = @strutil.join_path(images, "icons")
@@ -222,7 +240,9 @@ test "read_static keeps nested paths relative to the configured static root" {
 
 ///|
 test "read_static leaves missing source paths absent" {
-  let site = "_tmp_assets_read_missing_9x7z"
+  let root = @fixtures.new_root("assets_read_missing_9x7z")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   let directories : Array[String] = []
   assert_true(!@fs.path_exists(site))
   match @assets.read_static(site, "static", directories~) {
@@ -235,7 +255,9 @@ test "read_static leaves missing source paths absent" {
 
 ///|
 test "read_static returns SourceNotDirectory for a regular file" {
-  let site = "_tmp_assets_read_notdir"
+  let root = @fixtures.new_root("assets_read_notdir")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   let path = @strutil.join_path(site, "static")
   setup_dir(site)
   write_file(path, "not a directory")
@@ -247,7 +269,9 @@ test "read_static returns SourceNotDirectory for a regular file" {
 
 ///|
 test "read_static records the static root and empty nested directories" {
-  let site = "_tmp_assets_read_empty"
+  let root = @fixtures.new_root("assets_read_empty")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   let src = @strutil.join_path(site, "static")
   let empty_dir = @strutil.join_path(src, "empty")
   setup_dir(site)
@@ -264,7 +288,9 @@ test "read_static records the static root and empty nested directories" {
 
 ///|
 test "selected static assets read exact files and inventory withheld paths" {
-  let site = "_tmp_assets_selected"
+  let root = @fixtures.new_root("assets_selected")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   setup_dir(site)
   setup_dir(site + "/public")
   setup_dir(site + "/public/downloads")
@@ -303,7 +329,9 @@ test "selected static assets read exact files and inventory withheld paths" {
 
 ///|
 test "selected static assets reject missing directory duplicate and unsafe entries" {
-  let site = "_tmp_assets_selected_errors"
+  let root = @fixtures.new_root("assets_selected_errors")
+  defer @fixtures.remove_tree(root)
+  let site = root + "/site"
   setup_dir(site)
   setup_dir(site + "/static")
   setup_dir(site + "/static/nested")
@@ -313,6 +341,6 @@ test "selected static assets reject missing directory duplicate and unsafe entri
     assert_true(@assets.read_static_selected(site, "static", Some(paths), directories~) is Err(_))
     assert_eq(directories, [])
   }
-  assert_true(@assets.read_static_selected("_tmp_selected_missing_9x7z", "static", Some(["missing"])) is Err(_))
-  assert_true(@assets.read_static_selected("_tmp_selected_missing_9x7z", "static", Some([])) is Ok(_))
+  assert_true(@assets.read_static_selected(root + "/missing", "static", Some(["missing"])) is Err(_))
+  assert_true(@assets.read_static_selected(root + "/missing", "static", Some([])) is Ok(_))
 }

@@ -256,28 +256,31 @@ fn OutputPlan::publish(
       final_slots.set(path, index)
     }
   }
-  for index, file in self.files {
-    if self.fresh_output && final_slots.get(file.0) != Some(index) {
-      continue
-    }
-    match file.1 {
-      Text(content) => @fs.write_string_to_file(file.0, content)
-      OptionalText(content) =>
-        try {
-          @fs.write_string_to_file(file.0, content)
-          messages.push("[lattice] wrote " + file.0)
-        } catch {
-          @fs.IOError(msg) =>
-            diagnostics.push(
-              build_warning(
-                Some(file.0),
-                None,
-                None,
-                "could not write optional output: " + msg,
-              ),
-            )
-        }
-      Binary(content) => @fs.write_bytes_to_file(file.0, content)
+  for metadata in [false, true] {
+    for index, file in self.files {
+      if (self.origins[index] is BuildMetadata) != metadata { continue }
+      if self.fresh_output && final_slots.get(file.0) != Some(index) {
+        continue
+      }
+      match file.1 {
+        Text(content) => @fs.write_string_to_file(file.0, content)
+        OptionalText(content) =>
+          try {
+            @fs.write_string_to_file(file.0, content)
+            messages.push("[lattice] wrote " + file.0)
+          } catch {
+            @fs.IOError(msg) =>
+              diagnostics.push(
+                build_warning(
+                  Some(file.0),
+                  None,
+                  None,
+                  "could not write optional output: " + msg,
+                ),
+              )
+          }
+        Binary(content) => @fs.write_bytes_to_file(file.0, content)
+      }
     }
   }
 }

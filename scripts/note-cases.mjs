@@ -2,7 +2,7 @@ const fenceLanguage = `x"\fonmouseover="this.dataset.latticeProbe='executed'`;
 export const fenceLanguageProbe = {
   language: fenceLanguage,
   source: `---\ntitle: Synthetic\n---\n~~~${fenceLanguage}\nhello\n~~~`,
-  html: `<pre><code class="language-x&quot;\fonmouseover=&quot;this.dataset.latticeProbe='executed'">hello</code></pre>\n`,
+  html: `<pre><code class="language-x&quot;\fonmouseover=&quot;this.dataset.latticeProbe=&#39;executed&#39;">hello</code></pre>\n`,
 };
 
 // Expected results are authored independently of Lattice's parser/renderer.

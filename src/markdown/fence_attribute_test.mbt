@@ -3,7 +3,7 @@ test "fenced language quotes stay within their class attribute" {
   let source = "~~~x\"\u000conmouseover=\"this.dataset.latticeProbe='executed'\nhello\n~~~"
   assert_eq(
     @markdown.render(source, Map([])),
-    "<pre><code class=\"language-x&quot;\u000conmouseover=&quot;this.dataset.latticeProbe='executed'\">hello</code></pre>\n",
+    "<pre><code class=\"language-x&quot;\u000conmouseover=&quot;this.dataset.latticeProbe=&#39;executed&#39;\">hello</code></pre>\n",
   )
   assert_eq(
     @markdown.render("~~~🌱\"&<\nhello\n~~~", Map([])),

@@ -4,6 +4,7 @@
 // as strict checking, publication, and reuse of an existing cache.
 test "grouped reading references reject missing and wrong-collection targets before publication" {
   let config = publication_fixture("grouped_reading_refs")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,reading:Optional[Array[Array[Ref[posts]]]]\ndir = " +

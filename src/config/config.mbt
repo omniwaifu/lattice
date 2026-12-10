@@ -4,7 +4,7 @@
 /// Config format:
 /// - One `key=value` pair per line.
 /// - Lines beginning with `#` are comments.
-/// - Unknown keys are ignored.
+/// - Unknown keys are reported with the setting name and line number.
 /// - `[[collections]]` array-of-tables for inline collection declarations.
 /// - `[[data]]` array-of-tables for data-file schema declarations.
 pub(all) struct CollectionEntry {
@@ -321,9 +321,6 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
     match parse_assignment(raw, line_no) {
       Err(e) => return Err(e)
       Ok((key, value)) => {
-        // A quoted reserved policy key must not silently become an ignored
-        // unknown field and restore copy-all behavior. Other config keys keep
-        // their existing syntax and unknown-key compatibility.
         let key = if key == "'static_allowlist'" || key == "\"static_allowlist\"" {
           "static_allowlist"
         } else if key.has_prefix("\"") {
@@ -348,8 +345,9 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
             current_data_name = Some(string_value)
           } else if key == "required" {
             current_data_required = string_value
+          } else {
+            return Err(InvalidLine(line_no, "unknown setting in [[data]]: " + key))
           }
-          // Unknown keys in data block are ignored
         } else if in_collections_block {
           // Inside [[collections]] block
           if key == "name" {
@@ -389,8 +387,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           } else if key == "sort" {
             current_collection_sort = Some(string_value)
           } else {
-            // Unknown keys in collections block are ignored
-            ()
+            return Err(InvalidLine(line_no, "unknown setting in [[collections]]: " + key))
           }
           // Top-level keys
         } else if key == "title" {
@@ -574,8 +571,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
               )
           }
         } else {
-          // Unknown keys are ignored.
-          ()
+          return Err(InvalidLine(line_no, "unknown site setting: " + key))
         }
       }
     }

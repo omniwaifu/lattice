@@ -1,6 +1,7 @@
 ///|
 test "ATX headings publish clean TOC labels and indexed text" {
   let config = publication_fixture("atx_heading")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.site.templates_dir.unwrap() + "/page.html",
     "<html><body>{{table_of_contents}}{{content}}</body></html>\n",

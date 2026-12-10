@@ -6,14 +6,7 @@
 /// itself. Structural guarantee: broken wikilinks are surfaced as build errors
 /// before this function runs; the renderer only sees resolved targets.
 ///
-/// Supported inline elements:
-///   **bold**, *italic*, ***bold+italic***, `inline code`,
-///   [rich text](url) — link text is parsed as inline markdown,
-///   [[wikilink]], [[wikilink|display]]
-///
-/// Supported block elements:
-///   # Headings (h1–h6), paragraphs, ```fenced code```,
-///   > blockquotes, - unordered lists, 1. ordered lists, --- hrule
+/// See docs/markdown.md for the supported syntax and URL policy.
 
 ///|
 /// An inline element in the markdown AST.
@@ -70,7 +63,8 @@ pub enum Block {
   BlockQuote(Array[Block])
   Callout(String, Array[Inline], Bool?, Array[Block]) // type, title, folded open state, body
   UnorderedList(Array[ListItem]) // each item can have nested blocks
-  OrderedList(Array[ListItem]) // each item can have nested blocks
+  OrderedList(Array[ListItem]) // starts at 1
+  OrderedListFrom(Int, Array[ListItem])
   HRule
   // GFM table: column alignments, header cells, data rows.
   // Each cell is an Array[Inline] so inline formatting works inside cells.
@@ -343,6 +337,12 @@ fn decode_link_punctuation(s : String, start : Int, end : Int) -> String {
       buf.write_char(@strutil.char_at(s, i + 1))
       i = i + 2
       text_start = i
+    } else if s[i] == '&' && @strutil.html_character_reference(s, i) is Some((c, width)) &&
+              i + width <= end {
+      buf.write_string(s[text_start:i].to_owned())
+      buf.write_char(c)
+      i = i + width
+      text_start = i
     } else {
       i = i + 1
     }
@@ -396,6 +396,24 @@ fn count_char(s : String, pos : Int, c : Char) -> Int {
     count = count + 1
   }
   count
+}
+
+///|
+/// Match a run of the opener's width: a double-star nested inside single
+/// stars, for example, belongs to the nested strong span.
+fn star_closer(s : String, start : Int, end : Int, width : Int) -> Int {
+  let mut i = start
+  while i < end {
+    let c = @strutil.char_at(s, i)
+    if c == '\\' && i + 1 < end && @strutil.char_at(s, i + 1).is_ascii_punctuation() {
+      i = i + 2
+    } else if c == '*' {
+      let run = count_char(s, i, '*').min(end - i)
+      if run == width && i > start && !@strutil.char_at(s, i - 1).is_whitespace() { return i }
+      i = i + run
+    } else { i = i + 1 }
+  }
+  -1
 }
 
 ///|
@@ -454,7 +472,14 @@ fn mark_code_callout_restores(
 
 ///|
 fn preprocess_callout_next_line(body : String) -> String {
+  if !body.contains("{{<") { return body }
   let ls = lines_of(body)
+  // Block code remains verbatim even if its contents look like a two-line
+  // shortcode. Determine this before expansion removes or merges source rows.
+  let literal_rows : @hashset.HashSet[Int] = @hashset.HashSet([])
+  ignore(parse_blocks_with_code_lines(ls, None, structure_only=true, on_literal=Some(fn(start, end) {
+    for row in start..<end { literal_rows.insert(row) }
+  })))
   let planned : Array[String] = []
   let indented : Array[String] = []
   let origins : Array[Int] = []
@@ -464,7 +489,7 @@ fn preprocess_callout_next_line(body : String) -> String {
   let mut i = 0
   while i < ls.length() {
     let line = ls[i]
-    if is_full_shortcode_line(line) {
+    if !literal_rows.contains(i) && is_full_shortcode_line(line) {
       let raw = shortcode_inner_text_from_line(line)
       match @shortcode.parse(raw) {
         Ok(call) =>
@@ -552,9 +577,12 @@ fn parse_inlines_with_code_ranges(
   from : Int,
   to : Int,
   on_code : ((Int, Int) -> Unit)?,
+  references? : Map[String, String] = Map([]),
 ) -> Array[Inline] {
   let result : Array[Inline] = []
   let exhausted_underscore_closers : Map[Int, Bool] = Map([])
+  let exhausted_star_closers : Map[Int, Bool] = Map([])
+  let mut callout_closers_exhausted = false
   let mut html_tag_ends : Map[Int, Int]? = None
   fn html_tag_end_at(start : Int) -> Int {
     let ends = match html_tag_ends {
@@ -594,6 +622,21 @@ fn parse_inlines_with_code_ranges(
       None => None
     }
   }
+  // Resolve full, collapsed, and shortcut references against active definitions.
+  fn reference_at(open : Int, close : Int) -> (String, Int)? {
+    if references.is_empty() || close < 0 { return None }
+    let mut label_open = open
+    let mut label_close = close
+    let mut end = close
+    if close + 1 < to && s[close + 1] == '[' {
+      end = label_close_at(close + 1)
+      if end < 0 { return None }
+      if end > close + 2 { label_open = close + 1; label_close = end }
+    }
+    if label_close - label_open > 1000 { return None }
+    let label = reference_label(s[label_open + 1:label_close].to_owned())
+    references.get(label).map(url => (url, end))
+  }
   let mut i = from
   let mut text_start = from
   while i < to {
@@ -617,6 +660,12 @@ fn parse_inlines_with_code_ranges(
       if next == '\r' && i < to && @strutil.char_at(s, i) == '\n' {
         i = i + 1
       }
+      text_start = i
+    } else if c == '&' && @strutil.html_character_reference(s, i) is Some((decoded, width)) &&
+              i + width <= to {
+      if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+      result.push(Text(decoded.to_string()))
+      i = i + width
       text_start = i
     } else if c == '`' {
       // Match the complete delimiter run; shorter/longer runs stay code text.
@@ -689,37 +738,25 @@ fn parse_inlines_with_code_ranges(
         i = i + 1
       }
     } else if c == '*' {
-      // bold (**), italic (*), or bold+italic (***)
-      let star_count = count_char(s, i, '*')
-      let inner_start = i + star_count
-      let close_needle = if star_count >= 3 {
-        "***"
-      } else if star_count == 2 {
-        "**"
-      } else {
-        "*"
-      }
-      let close = @strutil.find_str(s, inner_start, close_needle, to)
-      if close > inner_start {
-        if text_start < i {
-          result.push(Text(@strutil.substr(s, text_start, i)))
-        }
-        let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code)
-        if star_count >= 3 {
-          result.push(BoldItalic(inner))
-          i = close + 3
-        } else if star_count == 2 {
-          result.push(Bold(inner))
-          i = close + 2
-        } else {
-          result.push(Italic(inner))
-          i = close + 1
-        }
+      let width = count_char(s, i, '*').min(to - i)
+      let inner = i + width
+      let close = if width <= 3 && inner < to &&
+        !@strutil.char_at(s, inner).is_whitespace() && !exhausted_star_closers.contains(width) {
+        let found = star_closer(s, inner, to, width)
+        if found < 0 { exhausted_star_closers.set(width, true) }
+        found
+      } else { -1 }
+      if close > inner {
+        if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+        let children = parse_inlines_with_code_ranges(s, inner, close, on_code, references~)
+        result.push(match width {
+          1 => Italic(children)
+          2 => Bold(children)
+          _ => BoldItalic(children)
+        })
+        i = close + width
         text_start = i
-      } else {
-        // no matching close — treat stars as literal text
-        i = i + 1
-      }
+      } else { i = inner }
     } else if c == '~' && i + 1 < to && @strutil.char_at(s, i + 1) == '~' {
       // strikethrough: ~~text~~
       let inner_start = i + 2
@@ -728,7 +765,7 @@ fn parse_inlines_with_code_ranges(
         if text_start < i {
           result.push(Text(@strutil.substr(s, text_start, i)))
         }
-        let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code)
+        let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code, references~)
         result.push(Strikethrough(inner))
         i = close + 2
         text_start = i
@@ -783,7 +820,7 @@ fn parse_inlines_with_code_ranges(
           if text_start < i {
             result.push(Text(@strutil.substr(s, text_start, i)))
           }
-          let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code)
+          let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code, references~)
           if under_count >= 3 {
             result.push(BoldItalic(inner))
           } else if under_count == 2 {
@@ -881,9 +918,11 @@ fn parse_inlines_with_code_ranges(
             if call.name == "callout" {
               let closing_tag = "{{< /callout >}}"
               let body_start = close + 3
-              let end_callout = @strutil.find_str(
-                s, body_start, closing_tag, to,
-              )
+              let end_callout = if callout_closers_exhausted { -1 } else {
+                let end = @strutil.find_str(s, body_start, closing_tag, to)
+                if end < 0 { callout_closers_exhausted = true }
+                end
+              }
               if end_callout >= 0 {
                 let copied : Map[String, @shortcode.ShortcodeParam] = Map([])
                 let param_keys = [
@@ -937,25 +976,16 @@ fn parse_inlines_with_code_ranges(
         i = i + 1
       }
     } else if c == '!' && i + 1 < to && @strutil.char_at(s, i + 1) == '[' {
-      // image: ![alt](url)
-      let bracket_close = label_close_at(i + 1)
-      if bracket_close >= 0 &&
-        bracket_close + 1 < to &&
-        @strutil.char_at(s, bracket_close + 1) == '(' {
-        if destination_at(bracket_close + 1) is Some((url, paren_close)) {
-          if text_start < i {
-            result.push(Text(@strutil.substr(s, text_start, i)))
-          }
-          let alt = decode_link_punctuation(s, i + 2, bracket_close)
-          result.push(Image(alt, url))
-          i = paren_close + 1
-          text_start = i
-        } else {
-          i = i + 1
-        }
-      } else {
-        i = i + 1
-      }
+      let close = label_close_at(i + 1)
+      let destination = if close >= 0 && close + 1 < to && s[close + 1] == '(' {
+        destination_at(close + 1)
+      } else { reference_at(i + 1, close) }
+      if destination is Some((url, end)) {
+        if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+        result.push(Image(decode_link_punctuation(s, i + 2, close), url))
+        i = end + 1
+        text_start = i
+      } else { i = i + 1 }
     } else if c == '[' && i + 1 < to && @strutil.char_at(s, i + 1) == '[' {
       // wikilink: [[target]] or [[target|display]]
       if text_start < i {
@@ -1043,30 +1073,16 @@ fn parse_inlines_with_code_ranges(
         }
         text_start = i
       } else {
-        // regular link: [text](url)
-        let bracket_close = label_close_at(i)
-        if bracket_close >= 0 &&
-          bracket_close + 1 < to &&
-          @strutil.char_at(s, bracket_close + 1) == '(' {
-          if destination_at(bracket_close + 1) is Some((url, paren_close)) {
-            if text_start < i {
-              result.push(Text(@strutil.substr(s, text_start, i)))
-            }
-            let link_text = @strutil.substr(s, i + 1, bracket_close)
-            let link_start = i + 1
-            result.push(
-              Link(parse_inlines_with_code_ranges(link_text, 0, link_text.length(),
-                on_code.map(fn(report) { fn(start, end) { report(start + link_start, end + link_start) } }),
-              ), url),
-            )
-            i = paren_close + 1
-            text_start = i
-          } else {
-            i = i + 1
-          }
-        } else {
-          i = i + 1
-        }
+        let close = label_close_at(i)
+        let destination = if close >= 0 && close + 1 < to && s[close + 1] == '(' {
+          destination_at(close + 1)
+        } else { reference_at(i, close) }
+        if destination is Some((url, end)) {
+          if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+          result.push(Link(parse_inlines_with_code_ranges(s, i + 1, close, on_code, references~), url))
+          i = end + 1
+          text_start = i
+        } else { i = i + 1 }
       }
     } else if c == '\n' || c == '\r' {
       // Treat CRLF as one ending. Two or more trailing spaces are the hard
@@ -1150,6 +1166,16 @@ fn heading_level_and_text(line : String) -> (Int, String) {
 }
 
 ///|
+fn setext_level(line : String) -> Int? {
+  if line.has_prefix("    ") { return None }
+  let marker = line.trim(chars=" \t\r")
+  if marker.is_empty() { return None }
+  if marker.iter().all(c => c == '=') { return Some(1) }
+  if marker.iter().all(c => c == '-') { return Some(2) }
+  None
+}
+
+///|
 pub fn is_hrule(line : String) -> Bool {
   let t = @strutil.trim(line)
   if t.is_empty() { return false }
@@ -1168,9 +1194,8 @@ pub fn is_hrule(line : String) -> Bool {
 
 ///|
 pub fn is_fence_start(line : String) -> Bool {
-  if @strutil.starts_with_at(line, 0, "~~~") { return true }
-  if !@strutil.starts_with_at(line, 0, "```") { return false }
-  // A backtick fence's info string cannot contain backticks, even escaped ones.
+  if line.has_prefix("~~~") { return true }
+  if !line.has_prefix("```") { return false }
   let width = line.iter().take_while(c => c == '`').count()
   line[width:].find("`") is None
 }
@@ -1192,11 +1217,7 @@ fn fence_lang_tag(line : String, width : Int) -> String? {
 
 ///|
 pub fn fence_char_of(line : String) -> Char {
-  if line.length() > 0 {
-    @strutil.char_at(line, 0)
-  } else {
-    '`'
-  }
+  if line.is_empty() { '`' } else { @strutil.char_at(line, 0) }
 }
 
 ///|
@@ -1211,15 +1232,8 @@ pub fn is_fence_end_with_width(
   fence_char : Char,
   minimum_width : Int,
 ) -> Bool {
-  let n = line.length()
-  if n < 3 || n < minimum_width ||
-    @strutil.char_at(line, 0) != fence_char ||
-    @strutil.char_at(line, 1) != fence_char ||
-    @strutil.char_at(line, 2) != fence_char {
-    return false
-  }
-  let end = line.iter().take_while(c => c == fence_char).count()
-  end >= minimum_width && line[end:].trim(chars=" \t\r").is_empty()
+  let width = line.iter().take_while(c => c == fence_char).count()
+  width >= 3 && width >= minimum_width && line[width:].trim(chars=" \t\r").is_empty()
 }
 
 ///|
@@ -1242,7 +1256,7 @@ pub fn is_ordered_item(line : String) -> Bool {
   while i < n && @strutil.is_digit(@strutil.char_at(line, i)) {
     i = i + 1
   }
-  i > 0 &&
+  i > 0 && i <= 9 &&
   i + 1 < n &&
   @strutil.char_at(line, i) == '.' &&
   @strutil.char_at(line, i + 1) == ' '
@@ -1260,27 +1274,6 @@ fn count_leading_spaces(line : String) -> Int {
 }
 
 ///|
-/// Check if a line is indented for a nested list (2 or 4 spaces)
-fn is_nested_indent(line : String) -> Bool {
-  let spaces = count_leading_spaces(line)
-  spaces == 2 || spaces == 4
-}
-
-///|
-fn ordered_item_text(line : String) -> String {
-  let n = line.length()
-  let mut i = 0
-  while i < n && @strutil.is_digit(@strutil.char_at(line, i)) {
-    i = i + 1
-  }
-  // skip ". " (dot and space)
-  if i + 2 <= n {
-    @strutil.substr(line, i + 2, n)
-  } else {
-    ""
-  }
-}
-
 ///|
 pub fn is_blockquote_line(line : String) -> Bool {
   line.length() > 0 && @strutil.char_at(line, 0) == '>'
@@ -1295,6 +1288,45 @@ fn strip_blockquote_marker(line : String) -> String {
   // strip '>' and optional single space after it
   let start = if n > 1 && @strutil.char_at(line, 1) == ' ' { 2 } else { 1 }
   @strutil.substr(line, start, n)
+}
+
+///|
+fn reference_label(text : String) -> String {
+  let key = StringBuilder()
+  let mut space = false
+  for c in text.trim().to_lower().iter() {
+    if c.is_ascii_whitespace() {
+      space = true
+    } else {
+      if space { key.write_char(' '); space = false }
+      key.write_char(c)
+    }
+  }
+  key.to_string()
+}
+
+///|
+/// One-line reference definitions. Parse them as blocks so code, HTML and
+/// math cannot contribute destinations to the document's reference table.
+fn reference_definition(line : String) -> (String, String)? {
+  let indent = count_leading_spaces(line)
+  if indent > 3 || indent + 1 >= line.length() || line[indent] != '[' ||
+      line[indent + 1] == '^' { return None }
+  guard line[indent + 1:].find("]:") is Some(offset) && offset > 0 && offset <= 999 else { return None }
+  let end = indent + 1 + offset
+  let label = reference_label(line[indent + 1:end].to_owned())
+  let dest = line[end + 2:].trim()
+  if label == "" || label.contains("[") || label.contains("]") || dest.is_empty() {
+    return None
+  }
+  if dest.has_prefix("<") && dest.has_suffix(">") && dest.length() >= 2 {
+    let url = dest[1:dest.length() - 1].to_owned()
+    if url.contains("<") || url.contains(">") { return None }
+    return Some((label, decode_link_punctuation(url, 0, url.length())))
+  }
+  if dest.iter().any(c => c.is_whitespace()) { return None }
+  let url = dest.to_owned()
+  Some((label, decode_link_punctuation(url, 0, url.length())))
 }
 
 ///|
@@ -1536,6 +1568,47 @@ fn is_math_block_start(line : String) -> Bool {
 }
 
 ///|
+/// Check a marked run without recursively parsing its block tree. An unmarked
+/// line may continue prose, but cannot supply content to a quoted code fence,
+/// raw HTML block, display formula, table, or indented code block.
+fn quote_ends_in_prose(lines : Array[String], start : Int) -> Bool {
+  let mut prose = false
+  let mut i = start
+  while i < lines.length() {
+    let line = lines[i]
+    i = i + 1
+    if is_fence_start(line) {
+      let marker = fence_char_of(line)
+      let width = line.iter().take_while(c => c == marker).count()
+      while i < lines.length() && !is_fence_end_with_width(lines[i], marker, width) { i = i + 1 }
+      if i < lines.length() { i = i + 1 }
+      prose = false
+    } else if is_html_block_start(line) {
+      while i < lines.length() && !is_blank(lines[i]) { i = i + 1 }
+      prose = false
+    } else if is_math_block_start(line) {
+      while i < lines.length() && lines[i].trim() != "$$" { i = i + 1 }
+      if i < lines.length() { i = i + 1 }
+      prose = false
+    } else if is_table_row_line(line) && i < lines.length() && is_separator_row(lines[i]) {
+      i = i + 1
+      while i < lines.length() && is_table_row_line(lines[i]) { i = i + 1 }
+      prose = false
+    } else {
+      prose = can_continue_quote(line) && !is_definition_line(line) &&
+        (prose || !line.has_prefix("    "))
+    }
+  }
+  prose
+}
+
+///|
+fn can_continue_quote(line : String) -> Bool {
+  !is_blank(line) && !is_block_starter(line) && !is_footnote_def_line(line) &&
+  reference_definition(line) is None && setext_level(line) is None
+}
+
+///|
 fn is_block_starter(line : String) -> Bool {
   is_heading_line(line) ||
   is_hrule(line) ||
@@ -1555,17 +1628,45 @@ fn is_block_starter(line : String) -> Bool {
 pub fn parse_blocks_with_footnotes(
   ls : Array[String],
 ) -> (Array[Block], Array[FootnoteDef]) {
-  let (blocks, footnotes) = parse_blocks_with_code_lines(ls, None)
-  // Keep the first definition in source order, including nested definitions.
+  let (blocks, footnotes, _) = parse_document_blocks(ls)
+  (blocks, footnotes)
+}
+
+///|
+fn parse_document_blocks(
+  ls : Array[String],
+) -> (Array[Block], Array[FootnoteDef], Map[String, String]) {
+  let references : Map[String, String] = Map([])
+  // Only documents containing a possible forward definition need the scan.
+  if ls.iter().any(line => line.contains("]:")) {
+    ignore(parse_blocks_with_code_lines(ls, None, references~, structure_only=true))
+  }
+  let (blocks, footnotes) = parse_blocks_with_code_lines(ls, None, references~)
   let labels : @hashset.HashSet[String] = @hashset.HashSet([])
-  (blocks, footnotes.filter(fn(note) { labels.insert_and_check(note.label) }))
+  (blocks, footnotes.filter(fn(note) { labels.insert_and_check(note.label) }), references)
 }
 
 ///|
 fn parse_blocks_with_code_lines(
   ls : Array[String],
   on_code : ((Int, Int, Int) -> Unit)?,
+  references? : Map[String, String] = Map([]),
+  on_literal? : ((Int, Int) -> Unit)? = None,
+  structure_only? : Bool = false,
+  list_context? : Bool = false,
 ) -> (Array[Block], Array[FootnoteDef]) {
+  fn inline_text(text : String) -> Array[Inline] {
+    if structure_only { return [] }
+    parse_inlines_with_code_ranges(text, 0, text.length(), None, references~)
+  }
+  fn fence_indent(line : String) -> Int {
+    let indent = if list_context { count_leading_spaces(line) } else { 0 }
+    if indent <= 3 { indent } else { 0 }
+  }
+  fn fence_candidate(line : String) -> String {
+    let indent = fence_indent(line)
+    if indent == 0 { line } else { line[indent:].to_owned() }
+  }
   let result : Array[Block] = []
   let footnotes : Array[FootnoteDef] = []
   let mut i = 0
@@ -1577,46 +1678,70 @@ fn parse_blocks_with_code_lines(
     if is_blank(line) {
       // skip blank lines between blocks
       i = i + 1
+    } else if line.has_prefix("    ") {
+      let code : Array[String] = []
+      let start = i
+      while i < n && (ls[i].has_prefix("    ") || is_blank(ls[i])) {
+        code.push(if ls[i].has_prefix("    ") { ls[i][4:].to_owned() } else { "" })
+        i = i + 1
+      }
+      if on_literal is Some(mark) { mark(start, i) }
+      while code.last() is Some(last) && is_blank(last) { ignore(code.pop()) }
+      result.push(FencedCode(None, @strutil.join_lines(code)))
     } else if is_footnote_def_line(line) {
       // Collect footnote definition - exclude from flow
       let label = footnote_label_from_def(line)
       let text = footnote_text_from_def(line)
       footnotes.push({ label, text })
       i = i + 1
+    } else if reference_definition(line) is Some((label, url)) {
+      if !references.contains(label) { references.set(label, url) }
+      i = i + 1
     } else if is_heading_line(line) {
       let (level, text) = heading_level_and_text(line)
-      result.push(Heading(level, parse_inlines(text, 0, text.length())))
+      result.push(Heading(level, inline_text(text)))
       i = i + 1
     } else if is_hrule(line) {
       result.push(HRule)
       i = i + 1
-    } else if is_fence_start(line) {
-      let fence_char = fence_char_of(line)
-      let width = line.iter().take_while(c => c == fence_char).count()
-      let lang = fence_lang_tag(line, width)
+    } else if is_fence_start(fence_candidate(line)) {
+      let fence_char = fence_char_of(fence_candidate(line))
+      let indent = fence_indent(line)
+      let width = line[indent:].iter().take_while(c => c == fence_char).count()
+      let lang = fence_lang_tag(line, indent + width)
       let code_lines : Array[String] = []
+      let start = i
       i = i + 1
-      while i < n && !is_fence_end_with_width(ls[i], fence_char, width) {
-        code_lines.push(ls[i])
+      while i < n && !is_fence_end_with_width(fence_candidate(ls[i]), fence_char, width) {
+        let padding = count_leading_spaces(ls[i]).min(indent)
+        code_lines.push(ls[i][padding:].to_owned())
         i = i + 1
       }
       if i < n {
         i = i + 1 // skip closing fence
       }
+      if on_literal is Some(mark) { mark(start, i) }
       result.push(FencedCode(lang, @strutil.join_lines(code_lines)))
     } else if is_blockquote_line(line) {
       let bq_lines : Array[String] = []
       let bq_start = i
       while i < n && is_blockquote_line(ls[i]) {
-        bq_lines.push(strip_blockquote_marker(ls[i]))
-        i = i + 1
+        let marked_start = bq_lines.length()
+        while i < n && is_blockquote_line(ls[i]) {
+          bq_lines.push(strip_blockquote_marker(ls[i]))
+          i = i + 1
+        }
+        if i >= n || !can_continue_quote(ls[i]) { break }
+        if !quote_ends_in_prose(bq_lines, marked_start) { break }
+        while i < n && can_continue_quote(ls[i]) { bq_lines.push(ls[i]); i = i + 1 }
       }
-      let callout = parse_callout_header(bq_lines[0])
+      let callout = parse_callout_header(bq_lines[0], references, structure_only)
       // Keep a blank header line so code diagnostics retain source offsets.
       if callout is Some(_) { bq_lines[0] = "" }
       // blockquotes recurse: the stripped lines form their own block structure
       let (bq_blocks, nested_footnotes) = parse_blocks_with_code_lines(bq_lines,
-        on_code.map(fn(report) { fn(start, end, prefix) { report(start + bq_start, end + bq_start, prefix + 2) } }),
+        on_code.map(fn(report) { fn(start, end, prefix) { report(start + bq_start, end + bq_start, prefix + 2) } }), references~, structure_only~, list_context~,
+        on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + bq_start, end + bq_start) } }),
       )
       for note in nested_footnotes {
         footnotes.push(note)
@@ -1625,62 +1750,64 @@ fn parse_blocks_with_code_lines(
         Some((kind, title, expanded)) => result.push(Callout(kind, title, expanded, bq_blocks))
         None => result.push(BlockQuote(bq_blocks))
       }
-    } else if is_unordered_item(line) {
+    } else if is_unordered_item(line) || is_ordered_item(line) {
+      let ordered = is_ordered_item(line)
+      let is_item = if ordered { is_ordered_item } else { is_unordered_item }
+      let start = if ordered {
+        @strutil.parse_positive_int(line[:line.find(".").unwrap()].to_owned()).unwrap_or(0)
+      } else { 1 }
       let items : Array[ListItem] = []
-      // Single-pass: consume each item line then immediately consume its
-      // indented continuation lines before moving to the next item.
-      while i < n && is_unordered_item(ls[i]) && !is_hrule(ls[i]) {
-        let text = @strutil.trim_end(@strutil.substr(ls[i], 2, ls[i].length()))
+      let mut loose = false
+      while i < n && is_item(ls[i]) && !is_hrule(ls[i]) {
+        let width = if ordered { ls[i].find(".").unwrap() + 2 } else { 2 }
+        let text = @strutil.trim_end(ls[i][width:].to_owned())
         i = i + 1
-        // Collect indented continuation lines belonging to this item.
         let nested_lines : Array[String] = []
         let nested_start = i
-        while i < n && is_nested_indent(ls[i]) {
-          nested_lines.push(@strutil.substr(ls[i], 2, ls[i].length()))
+        // Keep the legacy two-space nesting convention for ordered lists,
+        // while accepting continuation blocks aligned with the marker width.
+        let mut indent = width
+        let mut next = i
+        while next < n && is_blank(ls[next]) { next = next + 1 }
+        if next < n && count_leading_spaces(ls[next]) == 2 { indent = 2 }
+        while next < n && count_leading_spaces(ls[next]) >= indent {
+          if i < next { loose = true }
+          while i < next { nested_lines.push(""); i = i + 1 }
+          nested_lines.push(ls[i][indent:].to_owned())
           i = i + 1
+          next = i
+          while next < n && is_blank(ls[next]) { next = next + 1 }
         }
-        let children : Array[Block] = if nested_lines.length() > 0 {
-          let (nested_blocks, nested_footnotes) = parse_blocks_with_code_lines(nested_lines,
-            on_code.map(fn(report) { fn(start, end, prefix) { report(start + nested_start, end + nested_start, prefix + 2) } }),
-          )
-          for note in nested_footnotes {
-            footnotes.push(note)
-          }
-          nested_blocks
-        } else {
-          []
+        // Blank lines may separate successive items in the same list.
+        if i < next && next < n && is_item(ls[next]) && !is_hrule(ls[next]) {
+          loose = true
+          i = next
         }
-        items.push({ inlines: parse_inlines(text, 0, text.length()), children })
+        let first_block = is_fence_start(text) || reference_definition(text) is Some(_)
+        let child_lines = if first_block { [text] + nested_lines } else { nested_lines }
+        let first_row = if first_block { nested_start - 1 } else { nested_start }
+        let (children, nested_footnotes) = parse_blocks_with_code_lines(child_lines,
+          on_code.map(fn(report) { fn(start, end, prefix) { report(start + first_row, end + first_row, prefix + indent) } }), references~, structure_only~, list_context=true,
+          on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + first_row, end + first_row) } }),
+        )
+        for note in nested_footnotes { footnotes.push(note) }
+        items.push({ inlines: if first_block { [] } else { inline_text(text) }, children })
       }
-      result.push(UnorderedList(items))
-    } else if is_ordered_item(line) {
-      let items : Array[ListItem] = []
-      // Single-pass: consume each item line then immediately consume its
-      // indented continuation lines before moving to the next item.
-      while i < n && is_ordered_item(ls[i]) {
-        let text = @strutil.trim_end(ordered_item_text(ls[i]))
-        i = i + 1
-        // Collect indented continuation lines belonging to this item.
-        let nested_lines : Array[String] = []
-        let nested_start = i
-        while i < n && is_nested_indent(ls[i]) {
-          nested_lines.push(@strutil.substr(ls[i], 2, ls[i].length()))
-          i = i + 1
-        }
-        let children : Array[Block] = if nested_lines.length() > 0 {
-          let (nested_blocks, nested_footnotes) = parse_blocks_with_code_lines(nested_lines,
-            on_code.map(fn(report) { fn(start, end, prefix) { report(start + nested_start, end + nested_start, prefix + 2) } }),
-          )
-          for note in nested_footnotes {
-            footnotes.push(note)
+      if loose {
+        for index, item in items {
+          if !item.inlines.is_empty() {
+            item.children.insert(0, Paragraph(item.inlines))
+            items[index] = { inlines: [], children: item.children }
           }
-          nested_blocks
-        } else {
-          []
         }
-        items.push({ inlines: parse_inlines(text, 0, text.length()), children })
       }
-      result.push(OrderedList(items))
+      if !ordered {
+        result.push(UnorderedList(items))
+      } else if start == 1 {
+        result.push(OrderedList(items))
+      } else {
+        result.push(OrderedListFrom(start, items))
+      }
     } else if is_definition_term_start(ls, i) {
       // Definition list: term followed by one or more : definition lines.
       // Both terms and definition values are parsed as inline content so
@@ -1689,15 +1816,16 @@ fn parse_blocks_with_code_lines(
       // Continuations must honor the same earlier block branches as the outer
       // parser. Keep the shared paragraph-boundary predicate unchanged.
       while i < n && is_definition_term_start(ls, i) &&
-        !is_footnote_def_line(ls[i]) &&
+        !is_footnote_def_line(ls[i]) && reference_definition(ls[i]) is None &&
+        !ls[i].has_prefix("    ") &&
         !is_heading_line(ls[i]) &&
         !is_hrule(ls[i]) &&
-        !is_fence_start(ls[i]) &&
+        !is_fence_start(fence_candidate(ls[i])) &&
         !is_blockquote_line(ls[i]) &&
         !is_unordered_item(ls[i]) &&
         !is_ordered_item(ls[i]) {
         let term_str = @strutil.trim_end(ls[i])
-        let term_inlines = parse_inlines(term_str, 0, term_str.length())
+        let term_inlines = inline_text(term_str)
         i = i + 1
         // Collect all : definition lines for this term
         let defs : Array[Array[Inline]] = []
@@ -1706,7 +1834,7 @@ fn parse_blocks_with_code_lines(
           let def_text = @strutil.trim(
             @strutil.substr(ls[i], 2, ls[i].length()),
           )
-          defs.push(parse_inlines(def_text, 0, def_text.length()))
+          defs.push(inline_text(def_text))
           i = i + 1
         }
         items.push((term_inlines, defs))
@@ -1737,7 +1865,7 @@ fn parse_blocks_with_code_lines(
       k = 0
       while k < num_cols {
         let ct = header_cells[k]
-        header_inlines.push(parse_inlines(ct, 0, ct.length()))
+        header_inlines.push(inline_text(ct))
         k = k + 1
       }
       i = i + 2 // consume header + separator
@@ -1749,7 +1877,7 @@ fn parse_blocks_with_code_lines(
         k = 0
         while k < num_cols {
           let ct = if k < row_cells.length() { row_cells[k] } else { "" }
-          row_inlines.push(parse_inlines(ct, 0, ct.length()))
+          row_inlines.push(inline_text(ct))
           k = k + 1
         }
         rows.push(row_inlines)
@@ -1784,7 +1912,7 @@ fn parse_blocks_with_code_lines(
         math_closers_exhausted = true
         i = math_start + 1
         let text = @strutil.trim_end(line)
-        result.push(Paragraph(parse_inlines(text, 0, text.length())))
+        result.push(Paragraph(inline_text(text)))
       }
     } else if is_html_block_start(line) {
       // Raw HTML block — accumulate until first blank line and emit verbatim.
@@ -1801,8 +1929,15 @@ fn parse_blocks_with_code_lines(
       let para_start = i
       // A definition marker alone is prose; only a term/definition pair starts
       // a block. Stop before its term so the outer parser can consume the pair.
-      while i < n && !is_blank(ls[i]) && !is_block_starter(ls[i]) &&
-        !is_definition_term_start(ls, i) {
+      let mut heading = None
+      while i < n && !is_blank(ls[i]) {
+        if !para_lines.is_empty() && setext_level(ls[i]) is Some(level) {
+          heading = Some(level)
+          i = i + 1
+          break
+        }
+        if is_block_starter(ls[i]) || is_fence_start(fence_candidate(ls[i])) || is_definition_term_start(ls, i) ||
+           reference_definition(ls[i]) is Some(_) { break }
         para_lines.push(ls[i])
         i = i + 1
       }
@@ -1822,8 +1957,13 @@ fn parse_blocks_with_code_lines(
           report(first, row, 0)
         }
       })
-      let inlines = parse_inlines_with_code_ranges(para_text, 0, para_text.length(), code_ranges)
-      result.push(Paragraph(inlines))
+      let inlines = if structure_only { [] } else {
+        parse_inlines_with_code_ranges(para_text, 0, para_text.length(), code_ranges, references~)
+      }
+      match heading {
+        Some(level) => result.push(Heading(level, inlines))
+        None => result.push(Paragraph(inlines))
+      }
     }
   }
   (result, footnotes)
@@ -1855,7 +1995,7 @@ fn each_heading(
     match block {
       Heading(level, inlines) => visit(level, inlines)
       BlockQuote(inner) | Callout(_, _, _, inner) => each_heading(inner, visit)
-      UnorderedList(items) | OrderedList(items) =>
+      UnorderedList(items) | OrderedList(items) | OrderedListFrom(_, items) =>
         for item in items {
           each_heading(item.children, visit)
         }
@@ -2138,57 +2278,14 @@ fn render_blocks_with_issues(
   let issues : Array[ShortcodeIssue] = []
   let mut i = 0
   while i < blocks.length() {
-    match blocks[i] {
-      OrderedList(items) => {
-        let merged : Array[ListItem] = []
-        let mut k = 0
-        while k < items.length() {
-          merged.push(items[k])
-          k = k + 1
-        }
-        i = i + 1
-        while i < blocks.length() {
-          match blocks[i] {
-            OrderedList(next_items) => {
-              let mut j = 0
-              while j < next_items.length() {
-                merged.push(next_items[j])
-                j = j + 1
-              }
-              i = i + 1
-            }
-            _ => break
-          }
-        }
-        let rendered = render_block_with_issues(
-          OrderedList(merged),
-          wl,
-          heading_counts,
-          fn_map,
-        )
-        if on_block is Some(record) { record(OrderedList(merged), rendered.html) }
-        buf.write_string(rendered.html)
-        merge_shortcode_errors(issues, rendered.shortcode_errors)
-      }
-      _ => {
-        let rendered = render_block_with_issues(
-          blocks[i],
-          wl,
-          heading_counts,
-          fn_map,
-        )
-        if on_block is Some(record) { record(blocks[i], rendered.html) }
-        buf.write_string(rendered.html)
-        merge_shortcode_errors(issues, rendered.shortcode_errors)
-        if i == 0 {
-          match (blocks[i], on_leading_h1) {
-            (Heading(1, _), Some(record)) => record(rendered.html.length())
-            _ => ()
-          }
-        }
-        i = i + 1
-      }
+    let rendered = render_block_with_issues(blocks[i], wl, heading_counts, fn_map)
+    if on_block is Some(record) { record(blocks[i], rendered.html) }
+    buf.write_string(rendered.html)
+    merge_shortcode_errors(issues, rendered.shortcode_errors)
+    if i == 0 && blocks[i] is Heading(1, _) && on_leading_h1 is Some(record) {
+      record(rendered.html.length())
     }
+    i = i + 1
   }
   { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [] }
 }
@@ -2220,6 +2317,7 @@ fn render_fenced_code(lang : String?, code : String) -> String {
 /// Build the footnotes section HTML for the end of the page.
 fn render_footnotes_section(
   footnotes : Array[FootnoteDef],
+  references : Map[String, String],
   wl : Map[String, String],
   fn_map : Map[String, Int],
 ) -> RenderResult {
@@ -2233,7 +2331,7 @@ fn render_footnotes_section(
     buf.write_string(@strutil.escape_html_attr(footnote.label))
     buf.write_string("\">")
     // Render inline markdown in footnote text (e.g. **bold**, `code`)
-    let inlines = parse_inlines(footnote.text, 0, footnote.text.length())
+    let inlines = parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~)
     let rendered_text = render_inlines_with_issues(inlines, wl, fn_map)
     merge_shortcode_errors(issues, rendered_text.shortcode_errors)
     buf.write_string(rendered_text.html)
@@ -2251,9 +2349,8 @@ fn render_footnotes_section(
 /// Render a single inline element to an HTML string.
 ///
 /// Wikilinks are resolved against `wl` (target slug → url). A wikilink whose
-/// target is absent from `wl` renders as a broken-link anchor — this is a
-/// defensive path; the build pipeline should have already aborted on missing
-/// targets.
+/// target is absent from `wl` renders as a broken-link anchor. Ordinary
+/// builds report a warning. Strict wikilink validation rejects the target.
 pub fn render_inline(inline : Inline, wl : Map[String, String]) -> String {
   let fn_map : Map[String, Int] = Map([])
   render_inline_with_issues(inline, wl, fn_map).html
@@ -2263,6 +2360,15 @@ pub fn render_inline(inline : Inline, wl : Map[String, String]) -> String {
 /// Normalize literal URI quotes before HTML attribute escaping. Preserve existing
 /// percent escapes, URI delimiters and the renderer's Unicode URL spelling.
 fn escape_destination_attr(url : String) -> String {
+  // Browsers strip ASCII controls at the edges and ignore tabs/newlines when
+  // reading schemes. Never emit an active destination for these schemes.
+  if url.iter().any(c => c.is_ascii_control()) { return "" }
+  if url.find(":") is Some(end) {
+    match url[:end].trim_start().to_lower() {
+      "javascript" | "vbscript" | "data" => return ""
+      _ => ()
+    }
+  }
   @strutil.escape_html_attr(url.replace_all(old="\"", new="%22"))
 }
 
@@ -2544,119 +2650,43 @@ fn render_block_with_issues(
         footnotes: [],
       }
     }
-    UnorderedList(items) => {
+    UnorderedList(items) | OrderedList(items) | OrderedListFrom(_, items) => {
       let buf = StringBuilder()
       let issues : Array[ShortcodeIssue] = []
-      buf.write_string("<ul>\n")
-      let mut i = 0
-      while i < items.length() {
-        let item = items[i]
-        // Check if this is a task list item
-        let mut is_task_list = item.inlines.length() > 0
-        let mut task_checked = false
-        let mut task_prefix_stripped : Array[Inline] = item.inlines
-        if is_task_list {
-          match item.inlines[0] {
-            Text(t) =>
-              if t.has_prefix("[ ] ") {
-                task_checked = false
-                let stripped = t[4:].to_owned()
-                // Build new array with stripped text and remaining inlines
-                let new_inlines : Array[Inline] = [Text(stripped)]
-                let mut j = 1
-                while j < item.inlines.length() {
-                  new_inlines.push(item.inlines[j])
-                  j = j + 1
-                }
-                task_prefix_stripped = new_inlines
-              } else if t.has_prefix("[x] ") || t.has_prefix("[X] ") {
-                task_checked = true
-                let stripped = t[4:].to_owned()
-                // Build new array with stripped text and remaining inlines
-                let new_inlines : Array[Inline] = [Text(stripped)]
-                let mut j = 1
-                while j < item.inlines.length() {
-                  new_inlines.push(item.inlines[j])
-                  j = j + 1
-                }
-                task_prefix_stripped = new_inlines
-              } else {
-                is_task_list = false
-              }
-            _ => is_task_list = false
-          }
-        }
-        let rendered_item = render_inlines_with_issues(
-          task_prefix_stripped, wl, fn_map,
-        )
-        merge_shortcode_errors(issues, rendered_item.shortcode_errors)
+      let unordered = block is UnorderedList(_)
+      let tag = if unordered { "ul" } else { "ol" }
+      let start_attr = match block {
+        OrderedListFrom(start, _) if start != 1 => " start=\"" + start.to_string() + "\""
+        _ => ""
+      }
+      buf.write_string("<" + tag + start_attr + ">\n")
+      for item in items {
         buf.write_string("<li>")
-        if is_task_list {
-          if task_checked {
-            buf.write_string("<input type=\"checkbox\" checked disabled> ")
-          } else {
-            buf.write_string("<input type=\"checkbox\" disabled> ")
-          }
+        let first_paragraph = item.inlines.is_empty() &&
+          item.children.get(0) is Some(Paragraph(_))
+        let mut text = item.inlines
+        if first_paragraph && item.children[0] is Paragraph(inlines) {
+          buf.write_string("<p>")
+          text = inlines
         }
-        buf.write_string(rendered_item.html)
-        // Render nested blocks (lists, paragraphs, etc.)
-        if item.children.length() > 0 {
-          let rendered_children = render_blocks_with_issues(
-            item.children,
-            wl,
-            heading_counts,
-            fn_map,
-            None,
-            None,
-          )
-          merge_shortcode_errors(issues, rendered_children.shortcode_errors)
-          buf.write_string(rendered_children.html)
+        if unordered && text.get(0) is Some(Text(first)) &&
+          (first.has_prefix("[ ] ") || first.has_prefix("[x] ") || first.has_prefix("[X] ")) {
+          let checked = if first[1] == ' ' { "" } else { " checked" }
+          buf.write_string("<input type=\"checkbox\"" + checked + " disabled> ")
+          text = [Text(first[4:].to_owned())] + text[1:].to_owned()
         }
+        let rendered = render_inlines_with_issues(text, wl, fn_map)
+        buf.write_string(rendered.html)
+        merge_shortcode_errors(issues, rendered.shortcode_errors)
+        if first_paragraph { buf.write_string("</p>\n") }
+        let children = if first_paragraph { item.children[1:].to_owned() } else { item.children }
+        let nested = render_blocks_with_issues(children, wl, heading_counts, fn_map, None, None)
+        buf.write_string(nested.html)
+        merge_shortcode_errors(issues, nested.shortcode_errors)
         buf.write_string("</li>\n")
-        i = i + 1
       }
-      buf.write_string("</ul>\n")
-      {
-        html: buf.to_string(),
-        shortcode_errors: issues,
-        toc: [],
-        footnotes: [],
-      }
-    }
-    OrderedList(items) => {
-      let buf = StringBuilder()
-      let issues : Array[ShortcodeIssue] = []
-      buf.write_string("<ol>\n")
-      let mut i = 0
-      while i < items.length() {
-        let item = items[i]
-        let rendered_item = render_inlines_with_issues(item.inlines, wl, fn_map)
-        merge_shortcode_errors(issues, rendered_item.shortcode_errors)
-        buf.write_string("<li>")
-        buf.write_string(rendered_item.html)
-        // Render nested blocks (lists, paragraphs, etc.)
-        if item.children.length() > 0 {
-          let rendered_children = render_blocks_with_issues(
-            item.children,
-            wl,
-            heading_counts,
-            fn_map,
-            None,
-            None,
-          )
-          merge_shortcode_errors(issues, rendered_children.shortcode_errors)
-          buf.write_string(rendered_children.html)
-        }
-        buf.write_string("</li>\n")
-        i = i + 1
-      }
-      buf.write_string("</ol>\n")
-      {
-        html: buf.to_string(),
-        shortcode_errors: issues,
-        toc: [],
-        footnotes: [],
-      }
+      buf.write_string("</" + tag + ">\n")
+      { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [] }
     }
     HRule => { html: "<hr />\n", shortcode_errors: [], toc: [], footnotes: [] }
     Table(aligns, headers, rows) => {
@@ -2830,7 +2860,7 @@ fn visit_blocks(
         visit_inlines(title, visit)
         visit_blocks(children, visit)
       }
-      UnorderedList(items) | OrderedList(items) =>
+      UnorderedList(items) | OrderedList(items) | OrderedListFrom(_, items) =>
         for item in items {
           visit_inlines(item.inlines, visit)
           visit_blocks(item.children, visit)
@@ -2861,13 +2891,13 @@ fn visit_blocks(
 /// Visit the same parsed body and footnotes as rendering. This private AST walk
 /// excludes code, math, raw HTML and shortcode bodies; it does not scan text.
 fn visit_body_inlines(body : String, visit : (Inline) -> Unit) -> Unit {
-  let (blocks, footnotes) = parse_blocks_with_footnotes(
+  let (blocks, footnotes, references) = parse_document_blocks(
     lines_of(preprocess_callout_next_line(body)),
   )
   visit_blocks(blocks, visit)
   for footnote in footnotes {
     visit_inlines(
-      parse_inlines(footnote.text, 0, footnote.text.length()), visit,
+      parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~), visit,
     )
   }
 }
@@ -3048,7 +3078,7 @@ fn render_document(
 ) -> (RenderResult, Int?) {
   let preprocessed = preprocess_callout_next_line(body)
   let ls = lines_of(preprocessed)
-  let (blocks, footnotes) = parse_blocks_with_footnotes(ls)
+  let (blocks, footnotes, references) = parse_document_blocks(ls)
   let heading_counts : HeadingIds = {
     counts: Map([]),
     aliases: match alias_reserved_ids {
@@ -3091,7 +3121,7 @@ fn render_document(
   )
   let html_with_footnotes = if footnotes.length() > 0 {
     let rendered_footnotes = render_footnotes_section(
-      footnotes, wikilinks, fn_map,
+      footnotes, references, wikilinks, fn_map,
     )
     merge_shortcode_errors(
       rendered.shortcode_errors,

@@ -1,9 +1,9 @@
 pre-commit:
   commands:
     moon-check:
-      run: moon check 2>&1
+      run: moon check --target js --deny-warn
     moon-test:
-      run: moon test 2>&1
+      run: moon test --target js --deny-warn
 
 pre-push:
   commands:

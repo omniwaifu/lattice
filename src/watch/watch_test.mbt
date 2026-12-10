@@ -235,6 +235,8 @@ test "ymd_pad4 five digits no truncation" {
 
 ///|
 test "nonpositive polling delays return immediately" {
+  let started = @watch.current_millis()
   @watch.sleep_ms(0)
   @watch.sleep_ms(-1)
+  assert_true(@watch.current_millis() - started < 1000L)
 }

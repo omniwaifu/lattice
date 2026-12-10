@@ -98,6 +98,7 @@ fn with_path(
   column : Int?,
 ) -> @diagnostic.Diagnostic {
   {
+    kind: d.kind,
     severity: d.severity,
     code: d.code,
     path,
@@ -119,6 +120,7 @@ fn collections_error_diagnostic(
     @collections.MissingRequiredField(collection_name, field) =>
       {
         severity: @diagnostic.Error,
+        kind: Some(@lint.CollectionsError),
         code: None,
         path: Some(path),
         line: None,
@@ -199,7 +201,7 @@ fn config_error_diagnostic(
 fn build_parser() -> @clap.Parser {
   @clap.Parser::new(
     prog="lattice",
-    description="A static site generator where structural violations are type errors.",
+    description="Build and check a static site from a Markdown vault.",
     args={
       "version": @clap.Arg::flag(short='V', help="Print version and exit"),
     },
@@ -207,6 +209,7 @@ fn build_parser() -> @clap.Parser {
       "build": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -256,6 +259,7 @@ fn build_parser() -> @clap.Parser {
       "check": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -324,6 +328,7 @@ fn build_parser() -> @clap.Parser {
       "inventory": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -364,6 +369,7 @@ fn build_parser() -> @clap.Parser {
       "serve": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -397,6 +403,7 @@ fn build_parser() -> @clap.Parser {
       "dev": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -464,6 +471,7 @@ fn build_parser() -> @clap.Parser {
       "stats": @clap.SubCommand::new(
         args={
           "content-dir": @clap.Arg::positional(
+            nargs=AtMost(1),
             defaults=["./content"],
             help="Content directory",
           ),
@@ -591,6 +599,8 @@ fn safe_get_one(sv : @clap.SimpleValue, name : String) -> String? {
 fn cli_options_from_clap(
   sv : @clap.SimpleValue,
   subcmd_name : String,
+  watch_interval_ms : Int,
+  serve_port : Int,
 ) -> CliOptions {
   let content_dir = if sv.positional_args.length() > 0 {
     sv.positional_args[0]
@@ -618,16 +628,9 @@ fn cli_options_from_clap(
   let include_drafts = sv.get_flag("drafts").unwrap_or(false)
 
   match subcmd_name {
-    "build" => {
+    "build" | "inventory" | "stats" => {
       let watch_mode = sv.get_flag("watch").unwrap_or(false)
       let force_rebuild = sv.get_flag("force").unwrap_or(false)
-      let watch_interval_str = safe_get_one(sv, "watch-interval").unwrap_or(
-        "500",
-      )
-      let watch_interval_ms = match parse_positive_int(watch_interval_str) {
-        Some(n) => n
-        None => 500
-      }
       {
         content_dir,
         output_dir,
@@ -649,13 +652,6 @@ fn cli_options_from_clap(
       let format_raw = safe_get_one(sv, "format").unwrap_or("text")
       let check_json = format_raw == "json"
       let watch_mode = sv.get_flag("watch").unwrap_or(false)
-      let watch_interval_str = safe_get_one(sv, "watch-interval").unwrap_or(
-        "500",
-      )
-      let watch_interval_ms = match parse_positive_int(watch_interval_str) {
-        Some(n) => n
-        None => 500
-      }
       {
         content_dir,
         output_dir,
@@ -675,16 +671,6 @@ fn cli_options_from_clap(
       }
     }
     "serve" | "dev" => {
-      let port_str = safe_get_one(sv, "port").unwrap_or("4321")
-      let serve_port = match parse_positive_int(port_str) {
-        Some(n) =>
-          if @serve.is_valid_port(n) {
-            n
-          } else {
-            @serve.default_port()
-          }
-        None => @serve.default_port()
-      }
       {
         content_dir,
         output_dir,
@@ -720,27 +706,6 @@ fn cli_options_from_clap(
         serve_port: @serve.default_port(),
       }
   }
-}
-
-///|
-fn parse_positive_int(value : String) -> Int? {
-  if value.length() == 0 {
-    return None
-  }
-  let mut parsed = 0
-  let mut i = 0
-  while i < value.length() {
-    let c = value[i].unsafe_to_char()
-    if c < '0' || c > '9' {
-      return None
-    }
-    parsed = parsed * 10 + (@strutil.char_at(value, i).to_int() - '0'.to_int())
-    i = i + 1
-  }
-  if parsed <= 0 {
-    return None
-  }
-  Some(parsed)
 }
 
 ///|
@@ -1038,14 +1003,10 @@ fn run_once(
       println(@lint.format_violations_json(lint_result, include_messages=audience == Some(@builder.Private)))
       return if @lint.has_violations(lint_result) { 1 } else { 0 }
     }
+    println("[lattice] checking " + build_config.content_dir)
     for warning in lint_result.warnings {
-      println("[lattice] warning[" + warning.code + "]: " + warning.path + ": " + warning.message)
-    }
-    // Print accumulated progress messages
-    let mut mi = 0
-    while mi < lint_result.messages.length() {
-      println(lint_result.messages[mi])
-      mi = mi + 1
+      let location = if warning.path == "" { "" } else { warning.path + ": " }
+      println("[lattice] warning[" + warning.code + "]: " + location + warning.message)
     }
     let mut i = 0
     while i < lint_result.violations.length() {
@@ -1294,6 +1255,10 @@ pub fn list_error_codes() -> String {
   )
   buf.write_string("  E014  BrokenLocalLink             — local URL audit failed\n")
   buf.write_string("  E015  PublicationVisibilityError  — private or invalid publication visibility\n")
+  buf.write_string("  E016  OutputConflict              — output path already has another owner\n")
+  buf.write_string("  W001  DuplicateRedirect           — multiple pages claim a redirect\n")
+  buf.write_string("  W002  GenerationSkipped           — validation errors prevented index generation\n")
+  buf.write_string("  source_coverage / private_source_coverage — nested source directory was not inspected\n")
   buf.write_string("\n")
   buf.write_string(
     "Run `lattice explain <code>` for a full explanation of any code.",
@@ -1305,7 +1270,7 @@ pub fn list_error_codes() -> String {
 /// Return a full human-readable explanation for an error code.
 ///
 /// Accepts:
-///   - "E001" through "E015" (case-insensitive)
+///   - "E001" through "E016" and warning codes (case-insensitive)
 ///   - Full enum name like "BrokenWikilink" or "broken_wikilink" (case-insensitive)
 ///
 /// Returns None if the code is not recognized.
@@ -1314,6 +1279,10 @@ pub fn explain_error_code(code : String) -> String? {
   // "BrokenWikilink" and "broken_wikilink" map to "brokenwikilink"
   let normalized = code.trim().to_lower().replace_all(old="_", new="").to_owned()
   match normalized {
+    "e016" | "outputconflict" => Some("E016  OutputConflict  [error]\nChoose a unique output path. Redirects may only claim an unoccupied route.")
+    "w001" | "duplicateredirect" => Some("W001  DuplicateRedirect  [warning]\nMultiple pages claim the same redirect. The first source path in lexical order owns it.")
+    "w002" | "generationskipped" => Some("W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.")
+    "sourcecoverage" | "privatesourcecoverage" => Some(code + "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.")
     "e001" | "missingrequiredfrontmatter" =>
       Some(
         "E001  MissingRequiredFrontmatter  [error]\n\n" +
@@ -1553,11 +1522,18 @@ fn run_main() -> Unit {
 
   let help_message = parser.parse(sv, args) catch {
     err => {
-      println(err.to_string())
-      println("")
-      println(parser.gen_help_message(["lattice"], {}))
-      finish_once(1)
-      return
+      if err is @clap.InvalidArgumentValueLength(_) &&
+        sv.subcmd is Some(sub) &&
+        unexpected_cli_argument(parser, sub.name, sub.positional_args) is Some(_) {
+        // Clap has populated the operands. Use the command-specific errors below.
+        None
+      } else {
+        println(err.to_string())
+        println("")
+        println(parser.gen_help_message(["lattice"], {}))
+        finish_once(1)
+        return
+      }
     }
   }
   if help_message is Some(msg) {
@@ -1858,6 +1834,19 @@ fn run_main() -> Unit {
     return
   }
 
+  let interval = safe_get_one(subcmd_sv, "watch-interval").unwrap_or("500")
+  guard @strutil.parse_positive_int(interval) is Some(watch_interval_ms) else {
+    print_diagnostic_main(cli_error("invalid watch interval '" + interval + "': expected a positive integer in milliseconds"))
+    finish_once(1)
+    return
+  }
+  let port = safe_get_one(subcmd_sv, "port").unwrap_or("4321")
+  guard @strutil.parse_positive_int(port) is Some(serve_port) && @serve.is_valid_port(serve_port) else {
+    print_diagnostic_main(cli_error("invalid port '" + port + "': expected 1 through 65535"))
+    finish_once(1)
+    return
+  }
+  let options = cli_options_from_clap(subcmd_sv, subcmd_name, watch_interval_ms, serve_port)
   if subcmd_name == "inventory" {
     let format = safe_get_one(subcmd_sv, "format").unwrap_or("text")
     if format != "text" && format != "json" {
@@ -1867,7 +1856,6 @@ fn run_main() -> Unit {
       finish_once(1)
       return
     }
-    let options = cli_options_from_clap(subcmd_sv, "build")
     let state = match load_cli_state(options, inventory_json=format == "json") {
       Ok(state) => state
       Err(code) => {
@@ -1895,7 +1883,6 @@ fn run_main() -> Unit {
 
   // Handle 'stats' subcommand — collect and print site statistics
   if subcmd_name == "stats" {
-    let options = cli_options_from_clap(subcmd_sv, "build")
     let state = match load_cli_state(options) {
       Ok(state) => state
       Err(code) => {
@@ -1971,21 +1958,11 @@ fn run_main() -> Unit {
     return
   }
 
-  let options = cli_options_from_clap(subcmd_sv, subcmd_name)
   let fresh_output = subcmd_name == "build" &&
     subcmd_sv.get_flag("fresh-output").unwrap_or(false)
   if (fresh_output || audience != None) && options.watch_mode {
     print_diagnostic_main(
       cli_error("--fresh-output and --audience cannot be combined with --watch; choose a new output directory for each export"),
-    )
-    finish_once(1)
-    return
-  }
-
-  // Validate port for serve
-  if options.serve_mode && !@serve.is_valid_port(options.serve_port) {
-    print_diagnostic_main(
-      cli_error("invalid port: " + options.serve_port.to_string()),
     )
     finish_once(1)
     return

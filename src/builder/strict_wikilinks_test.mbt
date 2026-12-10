@@ -1,6 +1,7 @@
 ///|
 test "strict wikilinks reject cached broken sources without output mutation" {
   let config = publication_fixture("strict_cached")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nSee [[ missing | label ]].\n",
@@ -28,6 +29,7 @@ test "strict wikilinks reject cached broken sources without output mutation" {
 ///|
 test "strict wikilinks check final template IDs and same-page fragments" {
   let config = publication_fixture("strict_final_ids")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nSee [[beta#Template ID]] and [[#Local]].\n\n## Local\n",
@@ -52,6 +54,7 @@ test "strict wikilinks check final template IDs and same-page fragments" {
 ///|
 test "strict wikilinks reject excluded destination and include drafts on request" {
   let config = publication_fixture("strict_drafts")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nSee [[beta]].\n",

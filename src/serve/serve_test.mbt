@@ -37,19 +37,19 @@ test "is_valid_port accepts typical dev port" {
 test "broadcast_reload is safe with no connected clients" {
   // No-op in stub mode; no-op in native mode before start() — must not panic.
   @serve.broadcast_reload()
+  assert_false(@serve.is_running())
 }
 
 ///|
 test "stop is idempotent when server not started" {
   @serve.stop()
   @serve.stop()
+  assert_false(@serve.is_running())
 }
 
 ///|
-test "is_running returns false before start in stub mode" {
-  // Stub always returns false; native returns false unless started.
-  // Just ensure no panic.
-  let _ = @serve.is_running()
+test "is_running returns false before start" {
+  assert_false(@serve.is_running())
 }
 
 ///|

@@ -1,11 +1,10 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 for (const field of ['tags', 'topics']) {
   const root = mkdtempSync(join(tmpdir(), 'lattice-page-tags-'));
   const content = join(root, 'content');
@@ -26,7 +25,7 @@ for (const field of ['tags', 'topics']) {
   const config = join(root, 'site.cfg');
   writeFileSync(config, `title = Wiki\nbase_url = https://example.test\ntags_field = ${field}\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
   const run = (command, flags = []) => {
-    const result = spawnSync(process.execPath, [cli, command, content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
+    const result = spawnSync(executable, [...cliPrefix, command, content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     return result.stdout;
   };
@@ -71,7 +70,7 @@ for (const field of ['tags', 'topics']) {
   }
   for (const extra of [`${field}: Knowledge`, `${field}: [Knowledge]\nsurprise: extra`]) {
     writeFileSync(join(content, 'index.md'), `---\ntitle: Wiki\n${extra}\n---\nGuide.\n`);
-    const rejected = spawnSync(process.execPath, [cli, 'check', content, '-c', config, '--collections', collections, '--format', 'json'], { encoding: 'utf8', timeout: 30_000 });
+    const rejected = spawnSync(executable, [...cliPrefix, 'check', content, '-c', config, '--collections', collections, '--format', 'json'], { encoding: 'utf8', timeout: 30_000 });
     assert.equal(rejected.status, 1);
     assert.ok(rejected.stdout.includes('"kind": "schema"'));
     assert.ok(rejected.stdout.includes(extra.includes('surprise') ? 'surprise' : field));
@@ -81,7 +80,7 @@ console.log('Root and standalone tag metadata matches rendered badges across tag
 
 // Expected titles come from surviving authored pages, not from the JSON index.
 for (const mode of ['root', 'standalone']) for (const indexed of [false, true]) {
-  for (const collision of ['collection', 'asset', 'search', 'tag', 'redirect', ...(indexed ? ['content'] : [])]) {
+  for (const collision of ['collection', 'asset', 'search', 'tag', ...(indexed ? ['content'] : [])]) {
     const root = mkdtempSync(join(tmpdir(), 'lattice-tag-ownership-'));
     const content = join(root, 'content'), posts = join(content, 'posts');
     const standalone = join(content, 'standalone'), templates = join(root, 'templates'), output = join(root, 'dist');
@@ -94,8 +93,6 @@ for (const mode of ['root', 'standalone']) for (const indexed of [false, true]) 
     writeFileSync(join(mode === 'root' ? content : standalone, `${slug}.md`), note('Masked'));
     const asset = join(content, slug, 'index.html');
     if (collision === 'asset') { mkdirSync(join(content, slug)); writeFileSync(asset, 'Copied replacement'); }
-    const sender = join(content, 'sender.md');
-    if (collision === 'redirect') writeFileSync(sender, `---\ntitle: Sender\nredirect_from: [/${slug}/]\n---\nSender.\n`);
     writeFileSync(join(templates, 'page.html'), '{{content}}');
     writeFileSync(join(templates, 'index.html'), 'Generated collection {{content}}');
     writeFileSync(join(templates, 'tag.html'), '{{content}}');
@@ -109,7 +106,7 @@ for (const mode of ['root', 'standalone']) for (const indexed of [false, true]) 
         (collision === 'search' && masked ? `search_index_file = ${slug}/index.html\n` : ''));
     };
     const run = (flags = []) => {
-      const result = spawnSync(process.execPath, [cli, 'build', content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
+      const result = spawnSync(executable, [...cliPrefix, 'build', content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
       assert.equal(result.status, 0, result.stdout + result.stderr);
       return result.stdout;
     };
@@ -135,7 +132,6 @@ for (const mode of ['root', 'standalone']) for (const indexed of [false, true]) 
     // The tags index always owns /tags/; removing that collision would change routing.
     if (collision === 'tag') continue;
     if (collision === 'asset') unlinkSync(asset);
-    if (collision === 'redirect') writeFileSync(sender, '---\ntitle: Sender\n---\nSender.\n');
     configure(false);
     for (const flags of [[], [], ['--force'], ['--drafts']]) { run(flags); verify(false, flags.includes('--drafts')); }
     if (mode === 'root' && !indexed && collision === 'collection') {
@@ -143,7 +139,7 @@ for (const mode of ['root', 'standalone']) for (const indexed of [false, true]) 
         const before = readFileSync(join(output, 'tags/knowledge/index.html'), 'utf8');
         const original = readFileSync(join(templates, `${template}.html`), 'utf8');
         writeFileSync(join(templates, `${template}.html`), '{{unknown_required_slot}}');
-        const rejected = spawnSync(process.execPath, [cli, 'build', content, '-c', config, '--collections', collections, '--force'], { encoding: 'utf8', timeout: 30_000 });
+        const rejected = spawnSync(executable, [...cliPrefix, 'build', content, '-c', config, '--collections', collections, '--force'], { encoding: 'utf8', timeout: 30_000 });
         assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
         assert.equal(readFileSync(join(output, 'tags/knowledge/index.html'), 'utf8'), before);
         writeFileSync(join(templates, `${template}.html`), original);

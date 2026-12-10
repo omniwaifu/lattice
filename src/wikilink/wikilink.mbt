@@ -2,8 +2,9 @@
 /// Wikilink resolution and validation.
 ///
 /// Wikilinks (`[[target]]` or `[[target|display]]`) are resolved against the
-/// content graph at build time. A link to a non-existent page is a build error,
-/// not a 404. The resolved link carries the target page's canonical URL so
+/// content graph during validation. An unresolved link fails `check` and
+/// produces a build warning unless strict wikilinks are enabled.
+/// The resolved link carries the target page's canonical URL so
 /// the render step never needs to do path arithmetic.
 
 ///|
@@ -33,6 +34,7 @@ pub(all) struct ResolvedWikilink {
 /// Resolution error: the target did not match any content page.
 pub(all) struct ResolutionError {
   link : RawWikilink
+  ambiguous : Bool
   message : String
 }
 
@@ -101,7 +103,7 @@ pub fn resolve(
   while i < links.length() {
     let link = links[i]
     if index.contains("\u{0}ambiguous:" + lookup_key(link.target)) {
-      errors.push({ link, message: "ambiguous target '" + link.target + "'; use a collection-qualified or folder-qualified path" })
+      errors.push({ link, ambiguous: true, message: "ambiguous target '" + link.target + "'; use a collection-qualified or folder-qualified path" })
       i = i + 1
       continue
     }
@@ -127,6 +129,7 @@ pub fn resolve(
       None =>
         errors.push({
           link,
+          ambiguous: false,
           message: "target '" + link.target + "' not found in page index",
         })
     }

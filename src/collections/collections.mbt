@@ -714,7 +714,7 @@ fn parse_schema_fields(
       i = i + 1
       continue
     }
-    if c == ',' && depth == 0 {
+    if at_end || (c == ',' && depth == 0) {
       let entry = @strutil.trim(@strutil.substr(schema_text, seg_start, i))
       if entry.length() > 0 {
         let mut colon = -1

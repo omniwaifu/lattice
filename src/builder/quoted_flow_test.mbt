@@ -1,6 +1,7 @@
 ///|
 test "single-quoted YAML flow aliases publish intact across rebuilds" {
   let config = publication_fixture("quoted_flow")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,aliases:Optional[Array[String]]\ndir = " +
@@ -36,7 +37,7 @@ test "single-quoted YAML flow aliases publish intact across rebuilds" {
     )
     assert_true(
       html.contains(
-        "<ul><li>Research, notes</li><li>Garden's 🌱</li><li>true</li><li>42</li></ul>",
+        "<ul><li>Research, notes</li><li>Garden&#39;s 🌱</li><li>true</li><li>42</li></ul>",
       ),
     )
   }

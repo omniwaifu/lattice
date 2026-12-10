@@ -1,6 +1,7 @@
 ///|
 test "strict check sees broken wikilinks after unmatched inline backticks" {
   let config = publication_fixture("unmatched_inline_wikilink")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nAn unmatched ` before [[missing-page]].\n",
@@ -42,6 +43,7 @@ test "strict check sees broken wikilinks after unmatched inline backticks" {
 test "strict check excludes fenced blockquote examples and resolves following wikilinks" {
   for delimiter in ["~~~", "```"] {
     let config = publication_fixture("blockquote_fenced_wikilink")
+    defer publication_cleanup(config)
     @fs.write_string_to_file(
       config.content_dir + "/posts/alpha.md",
       "---\ntitle: Alpha\ndate: 2026-01-02\n---\n> " +
@@ -82,6 +84,7 @@ test "strict check excludes fenced blockquote examples and resolves following wi
 test "strict check treats indented paired backticks as inline code rather than links" {
   for prefix in ["  ", "\t"] {
     let config = publication_fixture("indented_inline_wikilink")
+    defer publication_cleanup(config)
     @fs.write_string_to_file(
       config.content_dir + "/posts/alpha.md",
       "---\ntitle: Alpha\ndate: 2026-01-02\n---\n" +

@@ -20,7 +20,7 @@ test "destination encoding preserves existing percent query and Unicode text" {
         "/a%22/%2f/%25/%zz?x=a+b&y=%20#frag", "/a%22/%2f/%25/%zz?x=a+b&amp;y=%20#frag",
       ),
       ("/庭/🌱?q=土&x=%22", "/庭/🌱?q=土&amp;x=%22"),
-      ("/a'b?x=1&y=2", "/a'b?x=1&amp;y=2"),
+      ("/a'b?x=1&y=2", "/a&#39;b?x=1&amp;y=2"),
     ] {
     assert_eq(
       @markdown.render("[x](" + url + ")", Map([])),

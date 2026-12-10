@@ -1,6 +1,7 @@
 ///|
 test "missing tag values cannot pass the publication schema" {
   let config = publication_fixture("missing_array_values")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,tags:Array[String]\ndir = " +

@@ -1,6 +1,7 @@
 ///|
 test "Markdown extension case does not hide source notes" {
   let config = publication_fixture("source_extension")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/Guide.MD",
     "---\ntitle: Guide\ndate: 2026-01-03\n---\nCollection note.\n",
@@ -67,6 +68,7 @@ test "Markdown extension case does not hide source notes" {
 ///|
 test "mixed-case extensions still enforce canonical slug collisions" {
   let config = publication_fixture("source_extension_collision")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/case-test.md",
     "---\ntitle: Original\ndate: 2026-01-03\n---\nOriginal note.\n",

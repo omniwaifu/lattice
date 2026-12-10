@@ -47,6 +47,9 @@ Text output starts with `prepared` or `blocked`. JSON has `version: 1`,
 | `status` | `planned` for the final owner, or `excluded` |
 | `reason` | Final output, optional output, draft, retained stylesheet, static allowlist, superseded writer or final-plan pruning explanation |
 
+Redirects occupy only free paths. A collision with a page blocks the inventory.
+See [redirect routes](build-safety.md#redirect-routes) for duplicate handling.
+
 Entries sort by path, status, kind, source and reason. Diagnostics retain severity,
 code, path, available line/column, message and note; their presentation is sorted.
 Paths in text output are quoted, so unusual filenames remain unambiguous. No page

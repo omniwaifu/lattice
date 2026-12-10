@@ -15,6 +15,7 @@ pub impl Show for Severity with fn output(self, logger) {
 
 ///|
 pub(all) struct Diagnostic {
+  kind : @lint.ViolationType?
   severity : Severity
   code : String?
   path : String?
@@ -46,6 +47,7 @@ let ansi_underline = "\u001b[4m"
 pub fn error(message : String) -> Diagnostic {
   {
     severity: Error,
+    kind: None,
     code: None,
     path: None,
     line: None,
@@ -59,6 +61,7 @@ pub fn error(message : String) -> Diagnostic {
 pub fn warning(message : String) -> Diagnostic {
   {
     severity: Warning,
+    kind: None,
     code: None,
     path: None,
     line: None,
@@ -163,7 +166,7 @@ pub fn format_diagnostic(d : Diagnostic) -> String {
 }
 
 ///|
-fn code_for_violation(kind : @lint.ViolationType) -> String {
+pub fn code_for_violation(kind : @lint.ViolationType) -> String {
   match kind {
     @lint.MissingRequiredFrontmatter => "E001"
     @lint.SchemaError => "E002"
@@ -176,6 +179,7 @@ fn code_for_violation(kind : @lint.ViolationType) -> String {
     @lint.ShortcodeError => "E008"
     @lint.CollectionsError => "E009"
     @lint.DuplicateSlug => "E010"
+    @lint.OutputConflict => "E016"
     @lint.IOError => "E011"
     @lint.MissingImageAlt => "E012"
     @lint.ConfigError => "E013"
@@ -211,6 +215,7 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       Some("review the collections config file for syntax errors")
     @lint.DuplicateSlug =>
       Some("rename one of the conflicting files so slugs are unique")
+    @lint.OutputConflict => Some("choose a distinct output path for the conflicting declaration")
     @lint.IOError => Some("check file permissions and that the path exists")
     @lint.ConfigError =>
       Some("check site configuration syntax, required fields and values")
@@ -227,6 +232,7 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
 pub fn of_lint_violation(v : @lint.LintViolation) -> Diagnostic {
   {
     severity: Error,
+    kind: Some(v.kind),
     code: Some(code_for_violation(v.kind)),
     path: Some(v.path),
     line: v.line,
@@ -257,7 +263,7 @@ pub(all) struct DiagnosticFileCount {
 ///
 /// Provides three breakdowns:
 /// - **error_count / warning_count**: totals by severity
-/// - **by_code**: how many diagnostics for each error code (E001–E015)
+/// - **by_code**: how many diagnostics for each error code (E001–E016)
 /// - **by_file**: how many diagnostics per source file
 ///
 /// Used by the build command to emit a structured summary after the

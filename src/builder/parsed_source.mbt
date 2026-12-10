@@ -4,7 +4,7 @@
 /// discovery, visibility classification, indexing, rendering, and auditing.
 priv struct ParsedSources {
   allow_missing_frontmatter : Bool
-  entries : Map[String, Result[@frontmatter.Frontmatter, String]]
+  entries : Map[String, Result[@frontmatter.Frontmatter, @frontmatter.ParseError]]
   mut parse_count : Int
 }
 
@@ -25,12 +25,12 @@ fn ParsedSources::parse_text(
   self : ParsedSources,
   path : String,
   content : String,
-) -> Result[@frontmatter.Frontmatter, String] {
+) -> Result[@frontmatter.Frontmatter, @frontmatter.ParseError] {
   let key = ParsedSources::key(path)
   match self.entries.get(key) {
     Some(cached) => cached
     None => {
-      let result = @frontmatter.parse_with_policy(
+      let result = @frontmatter.parse_detailed(
         content,
         allow_missing_frontmatter=self.allow_missing_frontmatter,
       )
@@ -47,11 +47,11 @@ fn parse_frontmatter_cached(
   path : String,
   content : String,
   allow_missing_frontmatter? : Bool = false,
-) -> Result[@frontmatter.Frontmatter, String] {
+) -> Result[@frontmatter.Frontmatter, @frontmatter.ParseError] {
   match parsed {
     Some(cache) => cache.parse_text(path, content)
     None =>
-      @frontmatter.parse_with_policy(
+      @frontmatter.parse_detailed(
         content,
         allow_missing_frontmatter~,
       )

@@ -1,5 +1,5 @@
 ///|
-test "duplicate visibility is rejected without changing other duplicate fields" {
+test "duplicate visibility and ordinary fields are rejected" {
   for (fence, separator) in [("---", ":"), ("+++", "=")] {
     for first in ["private", "public", "true"] {
       let source = fence + "\nvisibility " + separator + " " + first +
@@ -12,11 +12,8 @@ test "duplicate visibility is rejected without changing other duplicate fields" 
     let other = fence + "\ntitle " + separator + " First\ntitle " +
       separator + " Second\n" + fence + "\n"
     match @frontmatter.parse(other) {
-      Ok(fm) => match fm.fields.get("title") {
-        Some(@frontmatter.FStr(title)) => assert_eq(title, "Second")
-        _ => fail("expected existing title semantics")
-      }
-      Err(_) => fail("ordinary duplicate metadata remains compatible")
+      Err(message) => assert_eq(message, "line 2: duplicate title field")
+      Ok(_) => fail("duplicate title must have a diagnostic")
     }
   }
 }

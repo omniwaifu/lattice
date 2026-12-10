@@ -30,15 +30,14 @@ unless `title_fallback = filename` opts in to displaying the filename; see
 [missing titles](collections.md#missing-titles). Schemas never see that title.
 
 A leading `---` or `+++` prefix still goes through the existing strict parser.
-Malformed metadata, duplicate visibility, or a missing closing delimiter remain
+Malformed metadata, duplicate fields, or a missing closing delimiter are
 errors and never fall back to body-only Markdown. Consequently a leading Markdown
 thematic break using `---` remains ambiguous: it is interpreted as a frontmatter
 opener, just as before. Use another thematic-break spelling such as `***` when
 that is the intended body text. Opening-prefix recognition itself is unchanged.
 
 All schemas still apply. Optional fields can be absent; required fields report
-`missing_required_field` in JSON without an invented field location. Unknown-field,
-type and duplicate policies are unchanged. Empty documents are subject to the
+`missing_required_field` in JSON without an invented field location. The [frontmatter grammar and builder field types](frontmatter.md) apply equally to required and optional headers. Empty documents are subject to the
 same schema checks. Collections display `Untitled`, or the filename with
 `title_fallback = filename`; standalone and root pages retain their required-title schemas. Custom `404.md`
 keeps its existing special renderer: accepted empty metadata uses `Untitled` and

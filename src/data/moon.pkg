@@ -3,3 +3,7 @@ import {
   "kurisu/lattice/src/frontmatter" @frontmatter,
   "moonbitlang/x/fs" @fs,
 }
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "test"

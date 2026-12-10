@@ -30,6 +30,7 @@ test "every explicit weight precedes absence and equal weights remain stable" {
 ///|
 test "manual index and navigation keep terminal explicit weight before unweighted notes" {
   let config = publication_fixture("weight_boundary")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,weight:Optional[Int]\ndir = " +

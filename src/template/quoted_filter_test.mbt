@@ -2,8 +2,8 @@
 test "quoted filter arguments preserve escaped quotes and structural pipes" {
   // Expectations use independently JSON-decoded literals followed by uppercase.
   let cases : Array[(String, String)] = [
-    ("{{page.optional | default \"Read \\\"A|B\\\"\" | upper}}", "READ \"A|B\""),
-    ("{{page.optional | default \"a\\\\\\\"|b\" | upper}}", "A\\\"|B"),
+    ("{{page.optional | default \"Read \\\"A|B\\\"\" | upper}}", "READ &quot;A|B&quot;"),
+    ("{{page.optional | default \"a\\\\\\\"|b\" | upper}}", "A\\&quot;|B"),
     ("{{page.optional | default \"C:\\\\\" | upper}}", "C:\\"),
     ("{{page.optional | default \"left|right\" | upper}}", "LEFT|RIGHT"),
   ]

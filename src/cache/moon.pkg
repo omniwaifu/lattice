@@ -2,3 +2,7 @@ import {
   "moonbitlang/core/json" @json,
   "moonbitlang/x/fs" @fs,
 }
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "test"

@@ -1,6 +1,7 @@
 ///|
 test "escaped link and image labels survive fresh cached and forced publishing" {
   let config = publication_fixture("escaped_labels")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n[Read \\] notes](/guide).\n\n![Read \\] notes](/guide.png).\n",

@@ -1,6 +1,7 @@
 ///|
 test "diagnostic formats file line severity and message on one line" {
   let rendered = @diagnostic.format_diagnostic({
+    kind: None,
     severity: Error,
     code: None,
     path: Some("content/posts/hello.md"),
@@ -23,6 +24,7 @@ test "diagnostic formats file line severity and message on one line" {
 ///|
 test "diagnostic formats warning code and hint" {
   let rendered = @diagnostic.format_diagnostic({
+    kind: None,
     severity: Warning,
     code: Some("W001"),
     path: Some("content/site.conf"),
@@ -53,6 +55,7 @@ test "diagnostic summarize empty" {
 test "diagnostic summarize counts errors and warnings" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("a.md"),
@@ -62,6 +65,7 @@ test "diagnostic summarize counts errors and warnings" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("b.md"),
@@ -71,6 +75,7 @@ test "diagnostic summarize counts errors and warnings" {
       note: None,
     },
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -92,6 +97,7 @@ test "diagnostic summarize counts errors and warnings" {
 test "diagnostic summarize groups by file" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Error,
       code: Some("E001"),
       path: Some("posts/a.md"),
@@ -101,6 +107,7 @@ test "diagnostic summarize groups by file" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("posts/a.md"),
@@ -110,6 +117,7 @@ test "diagnostic summarize groups by file" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E004"),
       path: Some("posts/b.md"),
@@ -132,6 +140,7 @@ test "diagnostic summarize groups by file" {
 test "diagnostic format_summary with errors" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("hello.md"),
@@ -141,6 +150,7 @@ test "diagnostic format_summary with errors" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E004"),
       path: Some("hello.md"),
@@ -163,6 +173,7 @@ test "diagnostic format_summary with errors" {
 test "diagnostic summarize without code or path" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -190,6 +201,7 @@ test "count_errors returns zero for empty array" {
 test "count_errors ignores warnings" {
   let items : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -199,6 +211,7 @@ test "count_errors ignores warnings" {
       note: None,
     },
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -215,6 +228,7 @@ test "count_errors ignores warnings" {
 test "count_errors counts only errors in mixed array" {
   let items : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Error,
       code: Some("E001"),
       path: None,
@@ -224,6 +238,7 @@ test "count_errors counts only errors in mixed array" {
       note: None,
     },
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -233,6 +248,7 @@ test "count_errors counts only errors in mixed array" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E004"),
       path: None,
@@ -330,6 +346,7 @@ test "warning() constructor sets severity=Warning and all optional fields=None" 
 ///|
 test "format_diagnostic with no path no code no note" {
   let rendered = @diagnostic.format_diagnostic({
+    kind: None,
     severity: Error,
     code: None,
     path: None,
@@ -349,6 +366,7 @@ test "format_diagnostic with no path no code no note" {
 ///|
 test "format_diagnostic with path but no line" {
   let rendered = @diagnostic.format_diagnostic({
+    kind: None,
     severity: Error,
     code: None,
     path: Some("config.toml"),
@@ -367,6 +385,7 @@ test "format_diagnostic with path but no line" {
 ///|
 test "format_diagnostic with path + line + column" {
   let rendered = @diagnostic.format_diagnostic({
+    kind: None,
     severity: Warning,
     code: None,
     path: Some("src/main.mbt"),
@@ -538,6 +557,7 @@ test "format_summary with zero violations shows no hint" {
 test "format_summary with warnings only no hint when no codes" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Warning,
       code: None,
       path: None,
@@ -559,6 +579,7 @@ test "format_summary with warnings only no hint when no codes" {
 test "summarize with multiple distinct codes sorted by count descending" {
   let diagnostics : Array[@diagnostic.Diagnostic] = [
     {
+      kind: None,
       severity: Error,
       code: Some("E004"),
       path: Some("a.md"),
@@ -568,6 +589,7 @@ test "summarize with multiple distinct codes sorted by count descending" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("b.md"),
@@ -577,6 +599,7 @@ test "summarize with multiple distinct codes sorted by count descending" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("c.md"),
@@ -586,6 +609,7 @@ test "summarize with multiple distinct codes sorted by count descending" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E002"),
       path: Some("d.md"),
@@ -595,6 +619,7 @@ test "summarize with multiple distinct codes sorted by count descending" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E004"),
       path: Some("e.md"),
@@ -604,6 +629,7 @@ test "summarize with multiple distinct codes sorted by count descending" {
       note: None,
     },
     {
+      kind: None,
       severity: Error,
       code: Some("E001"),
       path: Some("f.md"),

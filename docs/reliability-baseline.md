@@ -50,8 +50,12 @@ This motivates the host change; it does not establish the compiler's internal bu
 
 `check-baseline.sh` retains the warning-free JS suite and CLI/publishing checks.
 `check-targets.sh` runs conventional check/test/build and vendored tests for WASM,
-WASM-GC and native with warnings denied, then executes the native CLI's
-init/check/strict-build/inventory/serve/watch workflows. Portable no-host-import
+WASM-GC and native with warnings denied, then runs the native server and watcher tests and the same portable CLI
+fixtures as the JS gate. `scripts/check-cli-workflows.sh` lists the shared
+fixtures. Both Wasm CLIs also run the template containment and reserved-field
+fixture through Moonrun. Tests that instrument Node's worker, filesystem or streams retain
+their Node-specific coverage. The README workflow also runs its literal Node
+commands. Portable no-host-import
 exports, supplied-note workers and real browser reader/search tests remain
 independent required gates. A successful native target check alone is never
 treated as native CLI execution.
@@ -239,3 +243,16 @@ and argument errors, and prompt closed-pipe termination. Run it after
 for a pre-fix negative control. One-shot JSON consumers can parse stdout directly
 and should separately check the command's exit status. Invalid argument syntax
 retains the existing text-error contract; watch mode is not a one-object stream.
+
+
+### Manual renderer scaling probes
+
+After `moon build examples/wasm_note --target js --deny-warn`, run either
+probe against the built module. Each verifies rendered output and reports
+median elapsed times for increasing input sizes.
+
+```sh
+renderer=_build/js/debug/build/kurisu/lattice/examples/wasm_note/wasm_note.js
+node scripts/measure-inline-html-scaling.mjs "$renderer"
+node scripts/measure-link-destination-scaling.mjs "$renderer"
+```

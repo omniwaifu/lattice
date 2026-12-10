@@ -23,9 +23,9 @@ fn response(html : String, diagnostics : Array[Json]) -> String {
 /// Experimental text boundary. No filesystem, templates, schema or global state.
 /// Link-map keys are canonical slugs, matching the existing wikilink resolver.
 /// Any diagnostic suppresses HTML; all Markdown/link issues are collected.
-/// Trust note text and link-map URLs: raw HTML passes through and dangerous URL
-/// schemes are not rejected. Hosts must sanitize untrusted output before DOM use;
-/// WASM or worker isolation does not make returned HTML safe.
+/// Treat note text and link maps as trusted. Markdown suppresses active URL
+/// schemes in its link/image attributes. Hosts that accept untrusted content
+/// must also account for raw HTML and shortcodes before inserting it into a DOM.
 pub fn render_note(
   source : String,
   source_file : String,

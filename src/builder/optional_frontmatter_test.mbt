@@ -1,6 +1,7 @@
 ///|
 test "effective ingestion policy invalidates incremental state without config file edits" {
   let base = publication_fixture("optional_frontmatter_policy_cache")
+  defer publication_cleanup(base)
   let source_config = @fs.read_file_to_string(base.config_path)
   let optional = {
     ..publication_incremental(base),

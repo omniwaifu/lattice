@@ -44,6 +44,7 @@ pub(all) struct Schema {
 ///|
 /// A validation error: the field name and what went wrong.
 pub(all) struct ValidationError {
+  missing : Bool
   field : String
   message : String
 }
@@ -306,7 +307,8 @@ fn is_valid_url(s : String) -> Bool {
   }
   for c in s {
     let cp = c.to_int()
-    if cp <= 0x20 || cp == 0x7F {
+    if cp <= 0x20 || (cp >= 0x7F && cp <= 0x9F) ||
+      c == '"' || c == '<' || c == '>' || c == '\\' || c == '`' {
       return false
     }
   }
@@ -569,6 +571,31 @@ fn found_detail(
 // ── public API ────────────────────────────────────────────────────────────────
 
 ///|
+/// Builder fields are available to every collection and its page templates.
+pub fn reserved_field_type(key : String) -> FieldType? {
+  match key {
+    "draft" | "toc" => Some(TBool)
+    "weight" | "toc_depth" => Some(TInt(None, None))
+    "template" | "og_image" => Some(TString(None, None))
+    "visibility" => Some(TEnum(["private", "public"]))
+    "redirect_from" => Some(TArray(TString(None, None)))
+    _ => None
+  }
+}
+
+///|
+/// The custom 404 has no collection schema but uses the same builder fields.
+pub fn validate_reserved(fm : @frontmatter.Frontmatter) -> Array[ValidationError] {
+  let errors = []
+  for key, value in fm.fields {
+    if reserved_field_type(key) is Some(expected) && !type_matches(value, expected) {
+      errors.push({ missing: false, field: key, message: type_mismatch_message(value, expected) })
+    }
+  }
+  errors
+}
+
+///|
 /// Validate a parsed frontmatter map against a schema.
 /// Returns all errors found — missing required fields, type mismatches,
 /// and fields not declared in the schema.
@@ -584,7 +611,7 @@ pub fn validate(
     match fm.fields.get(fdef.name) {
       None =>
         if fdef.required {
-          errors.push({ field: fdef.name, message: "required field missing" })
+          errors.push({ missing: true, field: fdef.name, message: "required field missing" })
         }
       // optional absent fields are fine
       Some(val) => {
@@ -595,37 +622,28 @@ pub fn validate(
         }
         if !type_matches(val, expected) {
           let error_msg = type_mismatch_message(val, expected)
-          errors.push({ field: fdef.name, message: error_msg })
+          errors.push({ missing: false, field: fdef.name, message: error_msg })
         }
       }
     }
     i = i + 1
   }
-  // Phase 2: detect unrecognized fields
-  // Reserved keys are consumed by the lattice builder itself and are never
-  // user-schema fields — flagging them as unrecognized would be a false positive.
-  let reserved = [
-    "toc", "toc_depth", "draft", "visibility", "template", "redirect_from", "og_image", "weight",
-  ]
-  let valid_fields = Map([])
-  let mut j = 0
-  while j < schema.fields.length() {
-    valid_fields.set(schema.fields[j].name, true)
-    j = j + 1
+  // Builder fields retain their types even when a collection declares a
+  // different type for the same name. Avoid duplicate errors on one field.
+  let declared = Map([])
+  for field in schema.fields {
+    declared[field.name] = true
   }
-  let mut k = 0
-  while k < reserved.length() {
-    valid_fields.set(reserved[k], true)
-    k = k + 1
-  }
-  for key, _ in fm.fields {
-    match valid_fields.get(key) {
+  for key, value in fm.fields {
+    match reserved_field_type(key) {
+      Some(expected) =>
+        if !type_matches(value, expected) && !errors.any(e => e.field == key) {
+          errors.push({ missing: false, field: key, message: type_mismatch_message(value, expected) })
+        }
       None =>
-        errors.push({
-          field: key,
-          message: "unrecognized field not declared in schema",
-        })
-      _ => () // field is valid
+        if !declared.contains(key) {
+          errors.push({ missing: false, field: key, message: "unrecognized field not declared in schema" })
+        }
     }
   }
   errors
@@ -693,6 +711,7 @@ fn validate_ref_value(
       match page_index.get(slug) {
         None =>
           errors.push({
+            missing: false,
             field,
             message: prefix +
             (if indexed {
@@ -706,6 +725,7 @@ fn validate_ref_value(
         Some(coll_name) =>
           if expected_coll is Some(expected) && coll_name != expected {
             errors.push({
+              missing: false,
               field,
               message: prefix +
               "references slug '" +

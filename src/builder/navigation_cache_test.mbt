@@ -58,6 +58,7 @@ fn navigation_assert_slots(
 ///|
 fn navigation_cache_case(change : String) -> Unit raise {
   let config = publication_fixture("navigation_" + change)
+  defer publication_cleanup(config)
   let templates = match config.site.templates_dir {
     Some(path) => path
     None => abort("navigation fixture needs templates")

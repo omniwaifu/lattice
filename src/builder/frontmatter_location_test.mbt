@@ -3,10 +3,11 @@ test "schema diagnostics locate active YAML and TOML fields rather than examples
   for (name, source, expected_line) in [
     ("yaml", "---\n# priority = 4\ntitle: Alpha\ndate: 2026-01-02\nnote: priority = 4\npriority: 0\n---\nExample: priority = 3\n", 6),
     ("toml", "+++\n# priority = 4\ntitle = Alpha\ndate = 2026-01-02\nnote = \"priority = 4\"\npriority\t=0\n+++\nExample: priority = 3\n", 6),
-    ("duplicate", "+++\ntitle = Alpha\ndate = 2026-01-02\npriority = 3\n# priority = 4\npriority = 0\n+++\n", 6),
-    ("crlf", "---\r\n# priority = 4\r\ntitle: Alpha\r\ndate: 2026-01-02\r\nnote: example\r\n  priority:0\r\n---\r\n", 6),
+    ("quoted", "+++\ntitle = Alpha\ndate = 2026-01-02\nnote = \"priority\"\n# priority = 4\n\"priority\" = 0\n+++\n", 6),
+    ("crlf", "---\r\n# priority = 4\r\ntitle: Alpha\r\ndate: 2026-01-02\r\nnote: example\r\npriority:0\r\n---\r\n", 6),
   ] {
     let config = publication_fixture("field_location_" + name)
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.collections_path.unwrap(),
       "[posts]\nschema = title:String,date:Date,priority:Optional[Int(min=1,max=5)],note:Optional[String]\ndir = " + config.content_dir + "/posts\n")
     publication_seed_success(config)
@@ -30,6 +31,7 @@ test "schema diagnostics locate active YAML and TOML fields rather than examples
 ///|
 test "missing required fields do not borrow locations from Markdown examples" {
   let config = publication_fixture("missing_field_location")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   @fs.write_string_to_file(path, "---\ntitle: Alpha\n---\n\n```toml\ndate = 2026-01-02\n```\n")
   let checked = @builder.check(config)
@@ -49,6 +51,7 @@ test "frontmatter parse diagnostics use document lines including the opening fen
     ("toml", "+++\ntitle = Alpha\nmissing separator\n+++\nBody.\n", "line 3: no '=' found in line"),
   ] {
     let config = publication_fixture("parse_location_" + name)
+    defer publication_cleanup(config)
     let path = config.content_dir + "/posts/alpha.md"
     @fs.write_string_to_file(path, source)
     let checked = @builder.check(config)

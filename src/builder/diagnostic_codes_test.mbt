@@ -19,6 +19,7 @@ fn has_violation_kind(
 ///|
 test "build and audience check pin diagnostic codes for schema, shortcode, and alt errors" {
   let base = public_audience_fixture("diag_doc_errors")
+  defer publication_cleanup(base)
   let config = {
     ..base,
     site: @config.parse(
@@ -68,6 +69,7 @@ test "build and audience check pin diagnostic codes for schema, shortcode, and a
 ///|
 test "unparseable frontmatter emits E003 in ordinary mode and fails closed with E015 in explicit audiences" {
   let pub_cfg = public_audience_fixture("diag_bad_fm_pub")
+  defer publication_cleanup(pub_cfg)
   @fs.write_string_to_file(
     pub_cfg.content_dir + "/posts/bad_fm.md",
     "---\ntitle: Broken\nvisibility: public\nBody without closing delimiter.\n",
@@ -96,6 +98,7 @@ test "unparseable frontmatter emits E003 in ordinary mode and fails closed with 
   assert_false(has_violation_kind(pub_checked.violations, @lint.IOError))
 
   let priv_cfg = private_audience_fixture("diag_bad_fm_priv")
+  defer publication_cleanup(priv_cfg)
   @fs.write_string_to_file(
     priv_cfg.content_dir + "/posts/bad_fm.md",
     "---\ntitle: Broken\nvisibility: private\nBody without closing delimiter.\n",
@@ -111,6 +114,7 @@ test "unparseable frontmatter emits E003 in ordinary mode and fails closed with 
 ///|
 test "build and audience check pin E004, E014, E015 link and boundary codes" {
   let config = public_audience_fixture("diag_link_errors")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     public_audience_source(
@@ -147,6 +151,7 @@ test "build and audience check pin E004, E014, E015 link and boundary codes" {
 test "build and audience check pin E006 template slot, E007 data, E009 collections, and E010 duplicate slug" {
   // E006: undeclared {{page.missing}} checked in audience check, plus missing template file in build
   let tpl_cfg = public_audience_fixture("diag_template_ref")
+  defer publication_cleanup(tpl_cfg)
   @fs.write_string_to_file(
     tpl_cfg.content_dir + "/posts/alpha.md",
     public_audience_source("public", "Hello."),
@@ -164,6 +169,7 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
 
   // E007: missing data slot during render
   let data_cfg = public_audience_fixture("diag_data_slot")
+  defer publication_cleanup(data_cfg)
   @fs.write_string_to_file(
     data_cfg.content_dir + "/posts/alpha.md",
     public_audience_source("public", "Hello."),
@@ -188,6 +194,7 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
 
   // E009: invalid collections config
   let coll_cfg = public_audience_fixture("diag_collections")
+  defer publication_cleanup(coll_cfg)
   @fs.write_string_to_file(
     coll_cfg.collections_path.unwrap(),
     "[posts]\nschema = title:NotAType\n",
@@ -208,6 +215,7 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
 
   // E010: duplicate slug between collection and standalone
   let dup_cfg = public_audience_fixture("diag_dup_slug")
+  defer publication_cleanup(dup_cfg)
   @fs.write_string_to_file(
     dup_cfg.content_dir + "/posts/alpha.md",
     public_audience_source("public", "Post."),
@@ -234,6 +242,7 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
 ///|
 test "private audience check classifies validation errors without writing output" {
   let config = private_audience_fixture("diag_classification")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Private\ndate: bad-date\nvisibility: private\n---\nBody.\n",
@@ -258,6 +267,7 @@ test "private audience check classifies validation errors without writing output
 ///|
 test "check --audience public matches publication blockers and leaves existing output untouched" {
   let config = public_audience_fixture("check_build_parity")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     public_audience_source("public", "Links to [secret](./secret.md) and [[missing]]."),
@@ -315,6 +325,7 @@ test "check --audience public matches publication blockers and leaves existing o
 ///|
 test "plain check lints broken wikilinks in excluded drafts without publishing them" {
   let config = publication_fixture("draft_wikilink_lint")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/draft-broken.md",
     "---\ntitle: Draft Broken\ndate: 2026-01-03\ndraft: true\n---\nSee [[missing-note]] and [[draft-ok]].\n",

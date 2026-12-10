@@ -10,17 +10,19 @@ pub(all) enum Audience {
 pub extend Audience with Eq::{equal, not_equal}
 
 ///|
-/// Diagnostic-only identities. Never expose these maps to renderers or exports.
+/// Source identities for boundary checks. Only selected_404 carries page content.
 priv struct PublicProjection {
   denied_names : Map[String, Bool]
   denied_paths : Map[String, Bool]
   denied_sources : Map[String, Bool]
+  // Includes skipped drafts and collection exclusions as well as visibility denials.
+  denied_templates : Map[String, Bool]
   selected_404 : Array[SourceFile]
 }
 
 ///|
 fn PublicProjection::new() -> PublicProjection {
-  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), selected_404: [] }
+  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), denied_templates: Map([]), selected_404: [] }
 }
 
 ///|
@@ -50,17 +52,23 @@ fn project_public_sources(
     let fm = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
       Ok(fm) => fm
       Err(message) => {
-        let (line, message) = frontmatter_document_error(message)
+        let (line, message) = message.location(offset=1)
         diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line, column: None, kind: @lint.PublicationVisibilityError, message: "public audience: cannot classify frontmatter: " + message }))
         continue
       }
     }
     let reason = match fm.fields.get("visibility") {
-      Some(@frontmatter.FStr("public")) => { selected.push(source); continue }
+      Some(@frontmatter.FStr("public")) => {
+        if !config.include_drafts && is_draft(fm) {
+          projection.denied_templates.set(template_source_key(source.path), true)
+        }
+        selected.push(source)
+        continue
+      }
       Some(@frontmatter.FStr("private")) => "visibility: private excluded from public audience"
       None => "visibility: missing; explicit public visibility required"
       _ => {
-        diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: frontmatter_field_line(source.content, "visibility"), column: None, kind: @lint.PublicationVisibilityError, message: "visibility: expected exactly public or private (a string)" }))
+        diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: fm.field_line("visibility"), column: None, kind: @lint.PublicationVisibilityError, message: "visibility: expected exactly public or private (a string)" }))
         continue
       }
     }
@@ -69,6 +77,7 @@ fn project_public_sources(
     projection.denied_names.set(@wikilink.lookup_key(source.slug), true)
     projection.denied_paths.set(public_route_key(url), true)
     projection.denied_sources.set(source_link_key(source.path), true)
+    projection.denied_templates.set(template_source_key(source.path), true)
     // Local Markdown source spellings are identities too, even when an
     // explicitly copied asset would otherwise satisfy the same URL.
     let relative = @path.Path(source.path).relative(base=@path.Path(config.content_dir)).to_string()
@@ -91,7 +100,7 @@ fn project_public_sources(
         }
       }
     }
-    for route in extract_redirect_paths(source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), path=Some(source.path), parsed~) {
+    for route in extract_redirect_paths(fm) {
       let route = "/" + redirect_url_to_output_path(route)
       if local_link_path(route) is Ok(route) {
         projection.denied_paths.set(public_route_key(route), true)
@@ -115,7 +124,7 @@ fn snapshot_public_404(
   if !@fs.path_exists(path) { return }
   let content = @fs.read_file_to_string(path) catch {
     @fs.IOError(message) => {
-      diagnostics.push(build_error(Some(path), None, None, "cannot read 404.md: " + message))
+      diagnostics.push(build_io_error(Some(path), None, None, "cannot read 404.md: " + message))
       return
     }
   }
@@ -174,7 +183,7 @@ fn check_public_boundary(
             }
             if (projection.denied_names.contains(key) || denied_route) &&
               !selected_urls.contains(page_index.get(key).unwrap_or("")) {
-              diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: frontmatter_field_line(source.content, field.name), column: None, kind: @lint.PublicationVisibilityError, message: field.name + ": reference '" + target + "' crosses the public audience boundary" }))
+              diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: fm.field_line(field.name), column: None, kind: @lint.PublicationVisibilityError, message: field.name + ": reference '" + target + "' crosses the public audience boundary" }))
             }
           }
         }
@@ -219,27 +228,6 @@ fn public_typed_refs(field_type : @schema.FieldType, value : @frontmatter.Frontm
     (@schema.TArray(inner), @frontmatter.FArray(values)) => values.iter().flat_map(value => public_typed_refs(inner, value).iter()).collect()
     (@schema.TRef(_), @frontmatter.FStr(target)) => [target]
     _ => []
-  }
-}
-
-///|
-fn public_diagnostic_kind(diagnostic : @diagnostic.Diagnostic) -> @lint.ViolationType {
-  match diagnostic.code {
-    Some("E001") => @lint.MissingRequiredFrontmatter
-    Some("E002") => @lint.SchemaError
-    Some("E003") => @lint.FrontmatterError
-    Some("E004") => @lint.BrokenWikilink
-    Some("E005") => @lint.DanglingTagReference
-    Some("E006") => @lint.TemplateSlotError
-    Some("E007") => @lint.DataError
-    Some("E008") => @lint.ShortcodeError
-    Some("E009") => @lint.CollectionsError
-    Some("E010") => @lint.DuplicateSlug
-    Some("E012") => @lint.MissingImageAlt
-    Some("E013") => @lint.ConfigError
-    Some("E014") => @lint.BrokenLocalLink
-    Some("E015") => @lint.PublicationVisibilityError
-    _ => @lint.IOError
   }
 }
 

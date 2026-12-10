@@ -1,6 +1,7 @@
 ///|
 test "commented YAML metadata publishes across fresh cached and forced builds" {
   let config = publication_fixture("yaml_comments")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,featured:Optional[Bool],tags:Optional[Array[String]]\ndir = " +
@@ -36,7 +37,7 @@ test "commented YAML metadata publishes across fresh cached and forced builds" {
     )
     assert_true(
       html.contains(
-        "<h1>Garden's # notes</h1><ul><li>ai</li><li>wiki # notes</li></ul>",
+        "<h1>Garden&#39;s # notes</h1><ul><li>ai</li><li>wiki # notes</li></ul>",
       ),
     )
   }

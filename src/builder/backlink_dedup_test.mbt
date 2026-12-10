@@ -1,6 +1,7 @@
 ///|
 test "backlinks list each referring note once across repeated heading targets" {
   let config = publication_fixture("backlink_dedup")
+  defer publication_cleanup(config)
   @fs.remove_file(config.site.templates_dir.unwrap() + "/page.html")
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",

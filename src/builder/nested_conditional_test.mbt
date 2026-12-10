@@ -1,6 +1,7 @@
 ///|
 test "workshop organizer guards render nested contacts and preserve publication on malformed edit" {
   let config = publication_fixture("nested_conditional")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,organizer:Optional[String],sessions:Optional[Array[String]]\ndir = " +

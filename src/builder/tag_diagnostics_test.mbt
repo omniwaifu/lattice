@@ -37,6 +37,7 @@ test "a schema error does not also report the note's own tags as dangling" {
     "schema_error_own_tags",
     "---\ntitle: Alpha\ndate: 2026-01-02\ncreated: 2024-01-01\ntags: [unique-alpha, shared]\n---\nAlpha.\n",
   )
+  defer publication_cleanup(config)
   let violations = alpha_violations(@builder.check(config))
   assert_eq(violations.map(v => v.kind), [@lint.SchemaError])
   assert_true(violations[0].message.contains("created"))
@@ -58,6 +59,7 @@ test "a scalar tags field is reported once" {
     "scalar_tags_once",
     "---\ntitle: Alpha\ndate: 2026-01-02\ntags: \"#note\"\n---\nAlpha.\n",
   )
+  defer publication_cleanup(config)
   let violations = alpha_violations(@builder.check(config))
   assert_eq(violations.length(), 1)
   assert_eq(violations[0].kind, @lint.SchemaError)
@@ -75,6 +77,7 @@ test "tag route errors the schema cannot see are still reported" {
     "tag_route_error_kept",
     "---\ntitle: Alpha\ndate: 2026-01-02\ntags: [\"Guides/../Other\", \"/lead\"]\n---\nAlpha.\n",
   )
+  defer publication_cleanup(config)
   let violations = alpha_violations(@builder.check(config))
   assert_eq(violations.map(v => v.kind), [@lint.SchemaError])
   assert_true(violations[0].message.contains("dot path component"))

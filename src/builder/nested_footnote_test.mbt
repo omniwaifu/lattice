@@ -1,6 +1,7 @@
 ///|
 test "nested footnote wikilinks validate and publish on fresh and cached builds" {
   let config = publication_fixture("nested_footnote_links")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nText[^source].\n\n> [^source]: Read [[beta|Beta guide]].\n",

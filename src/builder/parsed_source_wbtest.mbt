@@ -1,15 +1,10 @@
 ///|
 test "prepare_output parses each discovered source file at most once across all phases" {
-  let prefix = "./_tmp_parsed_source_wb_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix = suffix + 1
-  }
-  let root = prefix + suffix.to_string()
+  let root = @fixtures.new_root("parsed_source_wb")
+  defer @fixtures.remove_tree(root)
   let content = root + "/content"
   for
     dir in [
-      root,
       content,
       content + "/posts",
       content + "/standalone",

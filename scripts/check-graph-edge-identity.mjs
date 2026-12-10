@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = mkdtempSync(join(tmpdir(), 'lattice-graph-edge-identity-'));
@@ -26,10 +26,9 @@ const collections = join(root, 'collections.cfg');
 writeFileSync(collections, `[posts]\nschema = title:String,date:Date\ndir = ${posts}\n`);
 const config = join(root, 'site.cfg');
 writeFileSync(config, `title = Graph Identity\nbase_url = https://example.test\ncollections_file = ${collections}\noutput_dir = ${output}\n`);
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const run = (command, flags = []) => {
-  const result = spawnSync(process.execPath,
-    [cli, command, content, '-c', config, '--collections', collections, ...flags],
+  const result = spawnSync(executable,
+    [...cliPrefix, command, content, '-c', config, '--collections', collections, ...flags],
     { encoding: 'utf8', timeout: 30_000 });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stdout + result.stderr);

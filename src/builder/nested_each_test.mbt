@@ -1,6 +1,7 @@
 ///|
 test "workshop site renders nested loops across fresh and cached dependency edits" {
   let config = publication_fixture("nested_each")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,sessions:Optional[Array[String]]\ndir = " +

@@ -89,14 +89,19 @@ Data slots read from TOML-style files under `data_dir`.
 
 ## Escaping and filters
 
-Authored values from `{{page.*}}`, `{{data.*}}`, and `{{item}}`/`{{item.*}}`
-are filtered first and then HTML-escaped (`&`, `<`, `>`). Filtering before
-escaping keeps `truncate`, `upper`, and `lower` from splitting or mangling HTML
-entities. To emit trusted raw HTML from an authored slot, opt in explicitly with
-`| raw` (for example `{{data.site.footer | raw}}` or
-`{{page.summary | default "<em>None</em>" | raw}}`). Built-in HTML slots such as
-`{{content}}`, `{{body}}`, `{{nav_links}}`, and `{{head_meta}}` emit generated
-markup directly.
+Lattice applies filters to text, then escapes `&`, `<`, `>`, `"` and `'`.
+This applies to `page.*`, `data.*`, loop items and built-in text slots, including
+`title`, `page_title`, `description`, `site_name`, `tag_name`, `author`, `excerpt`,
+dates, URLs and previous/next post titles. Use these slots in HTML text or
+inside quoted attribute values. Filtering first lets `truncate` and `upper`
+operate on the author's characters. Use `| raw` only for values intended to
+supply trusted markup.
+
+The builder supplies complete markup for `content`, `body`, `body_no_h1`,
+`reader_metadata`, `related_notes`, `head_meta`, `tags`, `nav_links`, `backlinks`
+and `table_of_contents`. These slots render directly, as does the stylesheet
+text in `custom_css`. Place HTML fragments in element content and CSS in
+`<style>`.
 
 ## Page template example
 
@@ -239,7 +244,23 @@ In this setup:
 - pages in `posts` use the site-level `page.html`
 - pages in `projects` use `example/templates/project-page.html`
 
-The `template` value is used as-is by the builder. It is not resolved relative to `templates_dir`; point it at the exact file you want to load.
+A collection configuration's `template` selects an exact file. A note's
+frontmatter `template` selects a canonical relative path under `templates_dir`
+(or `content_dir/templates`). For example, `template: cards/brief.html`
+selects `templates_dir/cards/brief.html`. Absolute paths, empty or dot path
+components, backslashes, colons, and components ending in a dot or a space
+are rejected. The loader checks each component for symlinks. Includes and
+layouts use the same rules relative to the selected template file's directory.
+Public-audience planning also rejects template files, includes and layouts that
+resolve to a withheld Markdown source, even when the directories overlap.
+This check compares normalized paths case-insensitively on every host.
+The template tree must remain stable during a build. On the Wasm filesystem
+CLI, use templates under the working directory granted by the WASI host.
+
+A missing per-page file produces a warning and uses the default template in
+ordinary builds. An invalid path or unusable per-page template fails
+preparation. The dedicated `404.md` renderer selects `404.html`, then
+`page.html`, then the built-in page.
 
 If `template` is not set for a collection, lattice falls back to the site-level `page.html` under `templates_dir` (or `content_dir/templates/page.html` when `templates_dir` is not configured).
 
@@ -251,33 +272,15 @@ The rest of the override story is still site-wide:
 
 ## Pagination example
 
-For paginated collection indexes, the new pagination slots enable cleaner navigation:
+A pagination link renders when its URL slot has a value.
 
 ```html
-<div class="pagination">
-  {{#if is_first_page}}
-  <span class="disabled">← Previous</span>
-  {{#else}}
-  <a href="{{prev_page}}">← Previous</a>
-  {{#end}}
-
-  <span>Page {{page_num}}</span>
-
-  {{#if is_last_page}}
-  <span class="disabled">Next →</span>
-  {{#else}}
-  <a href="{{next_page}}">Next →</a>
-  {{#end}}
-</div>
+<nav aria-label="Pagination">
+  {{?prev_page}}<a href="{{prev_page}}">← Previous</a>{{/?prev_page}}
+  <span>Page {{page_num}} of {{total_pages}}</span>
+  {{?next_page}}<a href="{{next_page}}">Next →</a>{{/?next_page}}
+</nav>
 ```
-
-This example shows:
-
-- Using `is_first_page` and `is_last_page` for conditional rendering
-- Displaying current page number with `{{page_num}}`
-- Creating navigation links to previous/next pages with `{{prev_page}}` and `{{next_page}}`
-
-Note: `{{#if ...}} {{#else}} {{#end}}` syntax shown here is illustrative. Template conditionals must be implemented as separate HTML templates with slot substitution at this time.
 
 ## Date archive example
 

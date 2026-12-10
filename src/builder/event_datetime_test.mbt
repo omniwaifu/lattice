@@ -1,6 +1,7 @@
 ///|
 test "event pages reject impossible calendar dates and malformed offsets before publication" {
   let config = publication_fixture("event_datetime")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,starts_at:Optional[DateTime]\ndir = " +

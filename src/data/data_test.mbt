@@ -1,13 +1,4 @@
 ///|
-fn ensure_dir_test(path : String) -> Unit {
-  if !@fs.path_exists(path) {
-    @fs.create_dir(path) catch {
-      @fs.IOError(_) => ()
-    }
-  }
-}
-
-///|
 fn write_file_test(path : String, content : String) -> Bool {
   try {
     @fs.write_string_to_file(path, content)
@@ -18,22 +9,9 @@ fn write_file_test(path : String, content : String) -> Bool {
 }
 
 ///|
-fn reset_dir(path : String) -> Unit {
-  ensure_dir_test(path)
-  let files = @fs.read_dir(path) catch { @fs.IOError(_) => [] }
-  let mut i = 0
-  while i < files.length() {
-    @fs.remove_file(path + "/" + files[i]) catch {
-      @fs.IOError(_) => ()
-    }
-    i = i + 1
-  }
-}
-
-///|
 test "data load and resolve" {
-  let root = "./_tmp_data_basic"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_basic")
+  defer @fixtures.remove_tree(root)
   assert_true(
     write_file_test(root + "/nav.toml", "title = \"Lattice\"\ncount = 3\n"),
   )
@@ -58,8 +36,8 @@ test "data load and resolve" {
 
 ///|
 test "data nested keys" {
-  let root = "./_tmp_data_nested"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_nested")
+  defer @fixtures.remove_tree(root)
   assert_true(
     write_file_test(root + "/site.toml", "hero.title = \"Welcome\"\n"),
   )
@@ -77,8 +55,8 @@ test "data nested keys" {
 
 ///|
 test "data required key missing" {
-  let root = "./_tmp_data_required"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_required")
+  defer @fixtures.remove_tree(root)
   assert_true(write_file_test(root + "/nav.toml", "title = \"Only\"\n"))
   let schemas : Map[String, @data.DataSchema] = Map([])
   schemas.set("nav", @data.new_schema("nav", ["title", "links"]))
@@ -96,9 +74,12 @@ test "data required key missing" {
 ///|
 test "data unknown dir" {
   let schemas : Map[String, @data.DataSchema] = Map([])
-  match @data.load_from_dir("./_tmp_data_does_not_exist", schemas) {
+  let root = @fixtures.new_root("data_missing")
+  defer @fixtures.remove_tree(root)
+  let missing = root + "/absent"
+  match @data.load_from_dir(missing, schemas) {
     Ok(_) => assert_true(false)
-    Err(FileNotFound(path)) => assert_eq(path, "./_tmp_data_does_not_exist")
+    Err(FileNotFound(path)) => assert_eq(path, missing)
     Err(_) => assert_true(false)
   }
 }
@@ -234,8 +215,8 @@ test "resolve returns error for missing key" {
 
 ///|
 test "data boolean and integer values parse correctly" {
-  let root = "./_tmp_data_types"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_types")
+  defer @fixtures.remove_tree(root)
   assert_true(write_file_test(root + "/cfg.toml", "active = true\ncount = 7\n"))
   let schemas : Map[String, @data.DataSchema] = Map([])
   match @data.load_from_dir(root, schemas) {
@@ -255,8 +236,8 @@ test "data boolean and integer values parse correctly" {
 
 ///|
 test "data parse error on malformed assignment" {
-  let root = "./_tmp_data_parse_err"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_parse_err")
+  defer @fixtures.remove_tree(root)
   assert_true(write_file_test(root + "/bad.toml", "= missing key\n"))
   let schemas : Map[String, @data.DataSchema] = Map([])
   match @data.load_from_dir(root, schemas) {
@@ -272,8 +253,8 @@ test "data parse error on malformed assignment" {
 
 ///|
 test "data parser enforces boolean boundaries, trailing commas, and trailing tokens" {
-  let root = "./_tmp_data_strict_edges"
-  reset_dir(root)
+  let root = @fixtures.new_root("data_strict_edges")
+  defer @fixtures.remove_tree(root)
   assert_true(
     write_file_test(
       root + "/ok.toml",
@@ -293,7 +274,6 @@ test "data parser enforces boolean boundaries, trailing commas, and trailing tok
   }
 
   for bad in ["name = \"Alice\" bogus\n", "items = [1, , 2]\n"] {
-    reset_dir(root)
     assert_true(write_file_test(root + "/bad.toml", bad))
     match @data.load_from_dir(root, Map([])) {
       Err(ParseError(_, _, _)) => ()

@@ -17,18 +17,16 @@ For exact index/HTML artifact comparison, see [publication pairing](docs/publica
 
 For editorial reading paths, see [author-selected related notes](docs/related-notes.md).
 
-## The Problem With Existing SSGs
-
-Every static site generator discovers content errors too late. Hugo renders pages with `page.title` as an empty string. Astro's content layer checks schemas at runtime. Wikilinks to deleted pages become silent 404s. A missing required field doesn't fail the build — it produces wrong output that someone has to catch by eye.
-
-**lattice** models frontmatter and validation errors with MoonBit types. Content validation happens at runtime during `check` and `build`; it is not a compile-time proof of site correctness. Use `lattice check` for strict validation without output writes.
-
 ## How It Works
 
-lattice uses a **two-pass build**:
+Lattice checks the structure of Markdown vaults before publication. It models
+frontmatter and diagnostics with MoonBit types and validates authored content
+at runtime during `check` and `build`.
 
-1. **Pass 1 — Collect & Index.** Walk markdown sources, compute slugs, and build a page index.
-2. **Pass 2 — Prepare & Publish.** Validate sources, resolve wikilinks, render pages and indexes, and snapshot static assets in memory. Publish only after preparation succeeds.
+1. Collect Markdown sources, apply audience selection and index page identities.
+2. Validate frontmatter and references against the selected pages.
+3. Render pages and generated indexes, snapshot static assets, and preflight
+   the destination. A successful build then publishes the prepared files.
 
 The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
 
@@ -124,7 +122,7 @@ python3 -m http.server 8000 --directory dist
 
 Open `http://localhost:8000/posts/my-first-post/`. Stop the server with Ctrl+C. Repeat check and build after edits; this server does not rebuild. These commands only prepare local output and start a local preview, without deploying it.
 
-The CLI reference below uses `lattice` as shorthand for an installed executable; from this source checkout, substitute `node "$LATTICE_CLI"`. For an editing preview with automatic rebuild and browser reload, run `node "$LATTICE_CLI" serve` and open `http://127.0.0.1:4321/`. The Node preview binds loopback only; stop it with Ctrl+C. Native builds retain their existing server backend.
+The CLI reference below uses `lattice` as shorthand for an installed executable; from this source checkout, substitute `node "$LATTICE_CLI"`. For an editing preview with automatic rebuild and browser reload, run `node "$LATTICE_CLI" serve` and open `http://127.0.0.1:4321/`. The Node preview binds loopback only; stop it with Ctrl+C. The native preview also binds to loopback and serves the generated homepage at `/`.
 
 String and enum stubs are quoted, including array members, so choices such as
 `"true"`, `"42"`, or `"draft # review"` retain their text in YAML. Review placeholders
@@ -150,15 +148,19 @@ lattice explain <code>                                — describe an error code
 | Flag | Description |
 |------|-------------|
 | `-c, --config <path>` | Override site config file |
+| `--audience public\|private` | Select a public projection or local private export for build, check and inventory |
+| `--fresh-output` | Build or inventory a fresh destination without generated cache and manifest |
+| `--format text\|json` | Select the output format for check, inventory and inventory-diff |
+| `--local-links` | Enable the ordinary local Markdown link audit in check (default) |
 | `--collections <path>` | Override collections config file |
 | `--drafts` | Include draft pages and their derived entries |
 | `--watch` | Rebuild on file changes (polling) |
-| `--watch-interval <ms>` | Polling interval (default: 500) |
+| `--watch-interval <ms>` | Positive integer polling interval in milliseconds (default 500) |
 | `--force` | Ignore incremental cache, rebuild everything |
 | `--strict-wikilinks` | Build only: reject broken wiki page/fragment targets before publishing; rebuild all pages |
 | `--no-local-links` | Check only: skip the audit of ordinary local Markdown URLs against final publication output, which runs by default |
 | `--strict-local-links` | Build only: reject broken ordinary local Markdown URLs before writing; rebuild all pages |
-| `-p, --port <N>` | HTTP port for dev server (default: 4321) |
+| `-p, --port <N>` | Dev server port from 1 to 65535 (default 4321) |
 | `-o <dir>` | Output directory |
 
 Defaults: `content-dir` → `./content`, config → `<content-dir>/lattice.conf`, output → config `output_dir` or `./dist`.
@@ -220,7 +222,7 @@ dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
                    ┌────────────────────┼────────────────────┐
                    ▼                    ▼                    ▼
             ┌─────────────┐    ┌──────────────┐    ┌──────────────┐
-            │   Pass 1     │    │  Pass 1.5    │    │   Pass 2     │
+            │   Sources    │    │   Checks     │    │   Output     │
             │  Collect &   │───▶│  Validate &  │───▶│  Render &    │
             │   Index      │    │  Resolve     │    │  Emit        │
             └─────────────┘    └──────────────┘    └──────────────┘
@@ -234,11 +236,12 @@ dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
 
 | Module | Responsibility |
 |--------|---------------|
-| `builder` | Two-pass build orchestration, file I/O, site-index generation |
+| `builder` | Publication planning, validation, file I/O and index generation |
 | `frontmatter` | Frontmatter parser → typed `FrontmatterValue` ADT tree |
 | `schema` | Schema ADTs and frontmatter validation with domain constraints |
 | `wikilink` | `[[target]]` extraction and resolution against page index |
 | `markdown` | Markdown parser/renderer with diagnostics |
+| `note` | Render a supplied Markdown note and return its diagnostics |
 | `template` | Template slot parser/renderer with typed slot and data-path checks |
 | `html` | HTML document emitters from typed metadata |
 | `collections` | Parser for typed collection and data-schema definitions |
@@ -257,21 +260,21 @@ dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
 | `pagination` | Typed pagination model for index pages |
 | `diagnostic` | Shared diagnostic types (error, warning, info) |
 | `cache` | Incremental build cache (hash-based change detection) |
-| `manifest` | Build manifest for reproducible output verification |
+| `manifest` | Source paths, modification times, output paths and link targets |
 | `graph` | Shared typed page graph structures for emitters |
 | `assets` | Static file validation/copy |
 | `serve` | Dev server with live reload (Node and native backends) |
 | `watch` | File-system polling watcher |
 | `strutil` | Shared string/char utilities (eliminates 15+ duplicate implementations) |
 
-## Project Stats
+## Verification
 
-- **~30.5k lines** of MoonBit in `src/` (~68k total including `cmd/` and tests)
-- **33 packages** with focused responsibilities
-- **1,732 JavaScript workspace tests**, plus 16 vendored CLI-parser tests; see [Reliability baseline](docs/reliability-baseline.md) for target-specific results
-- **~700 commits** of iterative development
-- **2 dependencies**: [`moonbitlang/x`](https://github.com/moonbitlang/x) (filesystem, system) and [`TheWaWaR/clap`](https://github.com/TheWaWaR/clap) (CLI parsing; vendored with a compatibility patch)
-- `scripts/check-baseline.sh` checks, tests and builds JavaScript with warnings denied, then exercises the CLI and publication workflows
+The reliability workflow checks, tests and builds each workspace target with
+warnings denied. It runs the vendored CLI parser suite separately. Portable CLI
+fixtures exercise the JavaScript and native executables. The browser suite
+exercises the reader and supplied-text Wasm modules. See the
+[reliability baseline](docs/reliability-baseline.md) for the pinned toolchain
+and commands.
 
 ## Example Site
 
@@ -306,7 +309,7 @@ Frontmatter is required by default. Explicit `allow_missing_frontmatter = true` 
 
 A collection page without a `title` displays as `Untitled`. Set `title_fallback = filename` to display its filename instead, as Obsidian does; a nested `index.md` or `README.md` takes its folder's name. Schemas still validate only what is written. See [missing titles](docs/collections.md#missing-titles).
 
-YAML frontmatter uses `---` fences and `key: value` assignments. The example below is ready to copy into the scaffolded post. To use TOML instead, switch to `+++` fences and `key = value` assignments.
+The [frontmatter reference](docs/frontmatter.md) describes the supported grammar, duplicate-key checks and reserved field types. YAML-style frontmatter uses `---` fences and `key: value` assignments. The example below is ready to copy into the scaffolded post. To use TOML instead, switch to `+++` fences and `key = value` assignments.
 
 ```markdown
 ---
@@ -365,12 +368,11 @@ Built-in slots: `title`, `content`, `date`, `description`, `url`, `site_name`, `
 
 ## Why MoonBit
 
-MoonBit's type system is the right tool for this thesis:
-
-- **ADTs make violations classifiable.** `ViolationType` is a closed sum type — every failure mode has a name. No "other" bucket, no stringly-typed errors.
-- **Typed frontmatter trees.** `FrontmatterValue` is an enum (`FStr`, `FDate`, `FInt`, `FBool`, `FArray`, `FMap`), not a raw string map. Schema validation converts this tree into typed data before rendering.
-- **Error types as API boundaries.** Each module exposes typed error sub-errors (`CacheError`, `ConfigError`, `CollectionsError`, `ShortcodeError`) — callers can't accidentally ignore error categories.
-- **Expression-oriented control flow.** Two-pass build logic is natural with MoonBit's `match` and `loop` expressions.
+The schema checker matches typed `FrontmatterValue` values against field
+definitions. The value types include `FStr`, `FDate`, `FInt`, `FFloat`, `FBool`,
+`FArray` and `FMap`. Diagnostics carry a category, source location when
+available, and a human-readable message. The CLI exposes diagnostic codes in
+structured output and through `lattice explain`.
 
 ## Documentation
 
@@ -379,20 +381,13 @@ MoonBit's type system is the right tool for this thesis:
 | [Getting Started](docs/getting-started.md) | Walkthrough of a minimal lattice site |
 | [Collections](docs/collections.md) | Collection and schema configuration |
 | [Schema Syntax](docs/schema-syntax.md) | Field types, constraints, and validation |
+| [Redirect routes](docs/build-safety.md#redirect-routes) | Redirect ownership, collisions and build counts |
+| [Markdown dialect](docs/markdown.md) | Supported block and inline syntax, extensions and limitations |
 | [Templates](docs/templates.md) | Template slots, conditionals, and composition |
 | [Tags](docs/tags.md) | Tag extraction and tag index generation |
 | [Feeds](docs/feeds.md) | Atom/RSS feed configuration |
 | [Vault Workflows](docs/vault-workflows.md) | Obsidian vault import support |
-| [Retrospective](docs/retrospective.md) | Architectural decisions and AI tool usage (explainability rubric) |
-
-## Challenge Alignment
-
-Built for the [2026 MoonBit Software Synthesis Challenge](https://www.moonbitlang.com/2026-scc):
-
-- **Functional completeness (25%)**: Full SSG pipeline — parse → validate → render → emit. Collections, wikilinks, templates, feeds, search, sitemap, dev server, incremental builds, scaffolding, stats.
-- **Engineering quality (25%)**: MoonBit's type system does real work. 30 packages with typed error boundaries. `FrontmatterValue` ADT, `ViolationType` closed enum, schema validation as a structural gate.
-- **Explainability (25%)**: [2100-line retrospective](docs/retrospective.md) documenting every architectural decision. Commit history traces *why* the code looks the way it does. AI tool usage annotated honestly.
-- **UX (25%)**: Error messages include file:line:column. `lattice check` for CI pipelines. `lattice new` generates schema-compliant stubs. `lattice stats` for site metrics. `lattice explain <E-code>` for error code documentation. Clear CLI with subcommands.
+| [Retrospective](docs/retrospective.md) | Challenge history, architectural decisions and AI tool usage |
 
 ## License
 

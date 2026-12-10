@@ -1,6 +1,7 @@
 ///|
 test "malformed table widths preserve published links and indexed text" {
   let config = publication_fixture("table_shape_links")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n" +

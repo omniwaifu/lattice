@@ -30,7 +30,7 @@ pub(all) suberror CacheError {
 }
 
 ///|
-pub const CACHE_VERSION : Int = 2
+pub const CACHE_VERSION : Int = 3
 
 ///|
 fn json_exact_uint(value : Json) -> Int raise CacheParseError {
@@ -161,6 +161,11 @@ pub fn load(output_dir : String) -> CacheStore raise CacheError {
   }
   let parsed = parse(source) catch {
     ParseFailure(msg) => raise ParseError(msg)
+  }
+  // Version 2 could record a page fingerprint even if a redirect overwrote
+  // its HTML. No entry records the winning writer, so rebuild these pages.
+  if parsed.version == 2 {
+    return empty(output_dir)
   }
   if parsed.version != CACHE_VERSION {
     raise ParseError("unsupported cache version " + parsed.version.to_string())

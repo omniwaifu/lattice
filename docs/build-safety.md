@@ -26,11 +26,32 @@ deletes old output. The default build behavior below remains unchanged.
 5. Publish prepared files in order, with manifest and cache last. No source-file
    reads or template generation remain in this phase.
 
-Warnings keep their existing policy: optional default CSS write failures warn,
-and broken wikilinks still render as text in
-`build`, missing per-page templates fall back, and duplicate redirects retain
-ordered overwrite behavior. `check` remains stricter about wikilinks. This change
-does not add new content-discovery, draft-filtering, or URL-collision policies.
+`check` prepares a full plan and checks its destinations, including the cache
+and manifest in ordinary mode. It reports preparation warnings in text and in
+the JSON `warnings` array when present. Broken wikilinks and missing per-page
+templates are errors during checking. Ordinary builds warn about unresolved
+wikilinks, and may use the default template when a named file is missing.
+Runtime write failures can only be observed during publication.
+
+## Redirect routes
+
+Use `redirect_from` on a collection, standalone, or root page to retain its
+old URLs. The value is an array of strings, for example
+`redirect_from: [/old-note/, /earlier.html]`. Each route ending in `.html`
+creates that file directly. Other routes create an `index.html` below the
+route. Skipping a draft also skips its redirects.
+
+A redirect that conflicts with a published page, generated file, static file, or
+required directory blocks preparation with E016 at the declaring field. Cached
+pages retain ownership. If two selected pages claim the same otherwise free
+destination, W001 identifies the competing sources. The lexically first source
+path owns the redirect. Multiple spellings that map to the same output file
+produce a single stub. The successful build summary counts those distinct files.
+
+An older build could leave a redirect at an authored page's URL while caching
+the page as current. After you fix the conflicting claim, the next ordinary
+build ignores version 2 page fingerprints, restores the authored HTML, and saves
+a version 3 cache. Later builds can skip unchanged pages again.
 
 ## Strict wikilink publication
 

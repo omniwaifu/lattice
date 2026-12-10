@@ -8,6 +8,7 @@ test "description truncation counts Unicode characters without splitting them" {
 ///|
 test "automatic descriptions preserve the Unicode character at the limit" {
   let config = publication_fixture("unicode_description")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../templates/page.html",
     "<meta name=\"description\" content=\"{{description}}\">{{head_meta}}{{content}}",

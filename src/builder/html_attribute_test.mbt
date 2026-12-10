@@ -1,6 +1,7 @@
 ///|
 test "quoted HTML attributes do not create false broken wiki links" {
   let config = publication_fixture("html_attribute")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nBefore <span title=\"1 > [[missing]]\">after</span> [[beta|Guide]].\n",

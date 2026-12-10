@@ -8,14 +8,10 @@ test "missing array values never become empty strings" {
       Err(message) => assert_true(message.contains("expected value before ','"))
       Ok(_) => abort("missing TOML array value must fail: " + raw)
     }
-    let fm = match @frontmatter.parse("---\nvalues: " + raw + "\n---\n") {
-      Ok(fm) => fm
-      Err(message) => abort(message)
+    match @frontmatter.parse("---\nvalues: " + raw + "\n---\n") {
+      Err(message) => assert_true(message.contains("expected value before ','"))
+      Ok(_) => fail("missing YAML array value must fail")
     }
-    guard fm.fields.get("values") is Some(@frontmatter.FStr(value)) else {
-      abort("malformed YAML array must retain whole-value fallback: " + raw)
-    }
-    assert_eq(value, raw)
   }
 }
 

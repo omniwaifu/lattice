@@ -33,3 +33,21 @@ import {
   "moonbitlang/x/fs" @fs,
   "moonbitlang/x/path" @path,
 }
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "test"
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "wbtest"
+
+options(
+  "native-stub": ["template_input.c"],
+  link: { "wasm-gc": { "export-memory-name": "memory" } },
+  targets: {
+    "template_input_js.mbt": ["js"],
+    "template_input_native.mbt": ["native", "llvm"],
+    "template_input_wasm.mbt": ["wasm", "wasm-gc"],
+  },
+)

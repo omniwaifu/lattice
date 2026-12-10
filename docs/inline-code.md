@@ -20,9 +20,10 @@ expansion behavior. Nested indentation and block boundaries determine whether
 backticks form a span; an active callout whose body starts a heading can end
 that nested context.
 
-Callout preprocessing uses at most two parser passes to reconcile literal code
-with active expansions. It does not reparse the document per callout, and
-ordinary parsing keeps code-range collection disabled.
+Callout preprocessing first locates literal block code. Up to two further
+parser passes reconcile multiline inline-code spans with active expansions.
+Each pass covers the document once. Ordinary parsing keeps code-range
+collection disabled.
 
 A manual scaling probe is available after building the JS note renderer:
 

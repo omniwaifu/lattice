@@ -71,6 +71,7 @@ fn title_fallback_output_mentions(dir : String, needle : String) -> Array[String
 ///|
 test "filename titles replace Untitled for collection pages without a title" {
   let base = title_fallback_fixture("title_fallback")
+  defer publication_cleanup(base)
   let off = title_fallback_site(base, None)
   let on = title_fallback_site(base, Some("filename"))
 
@@ -104,7 +105,7 @@ test "filename titles replace Untitled for collection pages without a title" {
   }
   assert_true(
     title_fallback_page(on, "R & D notes.md").contains(
-      "<title>R & D notes | Publication Test</title>",
+      "<title>R &amp; D notes | Publication Test</title>",
     ),
   )
   // Backlinks and prev/next navigation read the same titles.
@@ -117,6 +118,7 @@ test "filename titles replace Untitled for collection pages without a title" {
 ///|
 test "without title_fallback, missing titles keep the Untitled placeholder" {
   let off = title_fallback_site(title_fallback_fixture("title_untitled"), Some("untitled"))
+  defer publication_cleanup(off)
   assert_eq(@builder.build(off, @cache.empty(off.output_dir)).errors, 0)
   assert_true(title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"))
   // The blank authored title is displayed as written, as before.
@@ -126,6 +128,7 @@ test "without title_fallback, missing titles keep the Untitled placeholder" {
 ///|
 test "filename titles do not satisfy a required title schema" {
   let on = title_fallback_site(title_fallback_fixture("title_required"), Some("filename"))
+  defer publication_cleanup(on)
   @fs.write_string_to_file(
     on.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Optional[Date]\nrecursive = true\ndir = " +
@@ -140,6 +143,7 @@ test "filename titles do not satisfy a required title schema" {
 ///|
 test "changing title_fallback rebuilds unchanged pages incrementally" {
   let base = title_fallback_fixture("title_incremental")
+  defer publication_cleanup(base)
   let off = title_fallback_site(base, None)
   let on = title_fallback_site(base, Some("filename"))
   assert_eq(@builder.build(off, @cache.empty(off.output_dir)).errors, 0)

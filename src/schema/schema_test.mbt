@@ -1525,19 +1525,19 @@ test "TFloat(Some(0.0), None) accepts 0.5, rejects -0.1" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "weight", field_type: TFloat(Some(0.0), None), required: true },
+      { name: "rating", field_type: TFloat(Some(0.0), None), required: true },
     ],
   }
-  let fm_ok = parse_frontmatter_or_fail("+++\n" + "weight = 0.5\n" + "+++\n")
+  let fm_ok = parse_frontmatter_or_fail("+++\n" + "rating = 0.5\n" + "+++\n")
   assert_eq(@schema.validate(fm_ok, schema).length(), 0)
 
-  let fm_zero = parse_frontmatter_or_fail("+++\n" + "weight = 0.0\n" + "+++\n")
+  let fm_zero = parse_frontmatter_or_fail("+++\n" + "rating = 0.0\n" + "+++\n")
   assert_eq(@schema.validate(fm_zero, schema).length(), 0)
 
-  let fm_neg = parse_frontmatter_or_fail("+++\n" + "weight = -0.1\n" + "+++\n")
+  let fm_neg = parse_frontmatter_or_fail("+++\n" + "rating = -0.1\n" + "+++\n")
   let errors = @schema.validate(fm_neg, schema)
   assert_eq(errors.length(), 1)
-  assert_eq(errors[0].field, "weight")
+  assert_eq(errors[0].field, "rating")
   assert_true(errors[0].message.contains("expected Float in range"))
   assert_true(errors[0].message.contains("got:"))
 }
@@ -2204,4 +2204,33 @@ test "TRef accepts recursive collection slugs and rejects malformed paths" {
     let fm = parse_frontmatter_or_fail("+++\ntarget = \"" + bad + "\"\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 1, msg=bad)
   }
+}
+
+///|
+test "builder metadata type checks also apply to undeclared or redefined fields" {
+  let empty : @schema.Schema = {name: "pages", fields: []}
+  let other : @schema.Schema = {name: "projects", fields: [{name: "draft", field_type: TString(None, None), required: false}]}
+  for raw in ["yes", "Yes", "on", "1", "y", "\"true\"", "'true'"] {
+    let fm = parse_frontmatter_or_fail("---\ndraft: " + raw + "\n---\n")
+    for schema in [empty, other] {
+      let errors = @schema.validate(fm, schema)
+      assert_eq(errors.length(), 1)
+      assert_eq(errors[0].field, "draft")
+    }
+  }
+  for (field, raw) in [("toc", "yes"), ("toc_depth", "two"), ("weight", "0.5"), ("template", "true"), ("redirect_from", "/old/"), ("redirect_from", "[/old/, 2]"), ("og_image", "true")] {
+    let fm = parse_frontmatter_or_fail("---\n" + field + ": " + raw + "\n---\n")
+    assert_eq(@schema.validate(fm, empty).map(e => e.field), [field])
+  }
+}
+
+///|
+test "Url fields reject raw HTML delimiters and accept percent encoding" {
+  let schema : @schema.Schema = { name: "posts", fields: [{name: "link", field_type: TUrl, required: true}] }
+  for url in ["https://example.test/a\"b", "/path<part>", "/\\host"] {
+    let fm = parse_frontmatter_or_fail("---\nlink: '" + url + "'\n---\n")
+    assert_eq(@schema.validate(fm, schema).map(e => e.field), ["link"])
+  }
+  let good = parse_frontmatter_or_fail("---\nlink: https://example.test/a%22b?x=1&y=2\n---\n")
+  assert_eq(@schema.validate(good, schema).length(), 0)
 }

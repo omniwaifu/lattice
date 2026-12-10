@@ -1,12 +1,11 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = mkdtempSync(join(tmpdir(), 'lattice-passage-fragments-'));
-const cli = process.env.LATTICE_CLI ?? fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 for (const path of ['content/notes', 'templates', 'data']) mkdirSync(join(root, path), { recursive: true });
 const write = (path, text) => writeFileSync(join(root, path), text);
 write('content/lattice.conf', 'title = Passages\nbase_url = https://example.test\ntemplates_dir = templates\ndata_dir = data\ncollections_file = collections.cfg\ncontent_index_file = content-index.json\noutput_dir = dist\n');
@@ -14,7 +13,7 @@ write('collections.cfg', '[notes]\ndir = content/notes\nschema = title:String\n'
 write('templates/404.html', '{{content}}');
 write('content/notes/manual.md', '---\ntitle: Manual\n---\n# Manual\n\nOpening.\n\n## Café & tea\n\nFirst passage.\n\n> ### Café & tea\n> Nested reminder.\n\n## Café & tea\n\nSecond passage.[^1]\n\n[^1]: A footnote.\n');
 const run = (command, flags = []) => {
-  const result = spawnSync(process.execPath, [cli, command, ...flags], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  const result = spawnSync(executable, [...cliPrefix, command, ...flags], { cwd: root, encoding: 'utf8', timeout: 30_000 });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stdout + result.stderr);
 };

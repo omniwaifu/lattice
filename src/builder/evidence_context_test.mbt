@@ -33,6 +33,7 @@ test "typed evidence dates and supersedes survive publication and cached rebuild
   let base = evidence_context_fixture(
     "typed", "supersedes:Optional[Array[Ref[posts]]],observed_at:Optional[DateTime],valid_from:Optional[DateTime],valid_until:Optional[DateTime]",
   )
+  defer publication_cleanup(base)
   let config = { ..base, force_rebuild: false, }
   @fs.write_string_to_file(
     config.content_dir + "/posts/beta.md",
@@ -88,6 +89,7 @@ test "untyped evidence field names do not opt into context" {
   let config = evidence_context_fixture(
     "untyped", "supersedes:Optional[String],observed_at:Optional[String],valid_from:Optional[String]",
   )
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/beta.md",
     evidence_context_note(
@@ -111,6 +113,7 @@ test "evidence metadata uses existing DateTime and Ref validation" {
       "invalid_" + i.to_string(),
       "supersedes:Optional[Ref[posts]],observed_at:Optional[DateTime]",
     )
+    defer publication_cleanup(config)
     @fs.write_string_to_file(
       config.content_dir + "/posts/beta.md",
       evidence_context_note(extra),
@@ -124,31 +127,22 @@ test "evidence metadata uses existing DateTime and Ref validation" {
 }
 
 ///|
-test "author supersession excludes targets replaced by final output" {
+test "redirect cannot displace a supersession target" {
   let config = evidence_context_fixture(
     "replaced", "supersedes:Optional[Ref[posts]]",
   )
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/beta.md",
     evidence_context_note("supersedes: alpha"),
   )
-  // Standalone output is a later phase than every collection source; directory
-  // enumeration order within the collection cannot change this final owner.
   @fs.write_string_to_file(
     config.content_dir + "/standalone/about.md",
     "---\ntitle: Replacement\nredirect_from: [/posts/alpha/]\n---\nReplacement.",
   )
-  assert_eq(@builder.build(config, @cache.empty(config.output_dir)).errors, 0)
-  let html = @fs.read_file_to_string(
-    config.output_dir + "/posts/alpha/index.html",
-  )
-  assert_true(html.contains("http-equiv=\"refresh\""))
-  assert_true(html.contains("url=https://example.test/about/"))
-  assert_false(
-    @fs.read_file_to_string(config.output_dir + "/content-index.json").contains(
-      "\"supersedes\":",
-    ),
-  )
+  let result = @builder.build(config, @cache.empty(config.output_dir))
+  assert_true(result.diagnostics.any(d => d.kind == Some(@lint.OutputConflict)))
+  assert_false(@fs.path_exists(config.output_dir))
 }
 
 ///|
@@ -156,6 +150,7 @@ test "public audience rejects supersedes into excluded identities before publica
   let base = evidence_context_fixture(
     "private", "supersedes:Optional[Ref[posts]],visibility:String",
   )
+  defer publication_cleanup(base)
   let config = {
     ..base,
     site: @config.parse(
@@ -188,10 +183,11 @@ test "public audience rejects supersedes into excluded identities before publica
 }
 
 ///|
-test "replaced sources cannot export times or outgoing correction claims" {
+test "redirect cannot displace a source of evidence metadata" {
   let config = evidence_context_fixture(
     "replaced_source", "supersedes:Optional[Ref[posts]],observed_at:Optional[DateTime]",
   )
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/beta.md",
     evidence_context_note(
@@ -202,16 +198,9 @@ test "replaced sources cannot export times or outgoing correction claims" {
     config.content_dir + "/standalone/about.md",
     "---\ntitle: Replacement\nredirect_from: [/posts/beta/]\n---\nReplacement.",
   )
-  assert_eq(@builder.build(config, @cache.empty(config.output_dir)).errors, 0)
-  let html = @fs.read_file_to_string(
-    config.output_dir + "/posts/beta/index.html",
-  )
-  assert_true(html.contains("http-equiv=\"refresh\""))
-  assert_true(html.contains("url=https://example.test/about/"))
-  let index = @fs.read_file_to_string(config.output_dir + "/content-index.json")
-  assert_false(index.contains("\"supersedes\":"))
-  assert_false(index.contains("\"observed_at\":"))
-  assert_false(index.contains("2099-01-01"))
+  let result = @builder.build(config, @cache.empty(config.output_dir))
+  assert_true(result.diagnostics.any(d => d.kind == Some(@lint.OutputConflict)))
+  assert_false(@fs.path_exists(config.output_dir))
 }
 
 ///|
@@ -219,6 +208,7 @@ test "static final owner cannot be a correction target" {
   let config = evidence_context_fixture(
     "static_target", "supersedes:Optional[Ref[posts]]",
   )
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/beta.md",
     evidence_context_note("supersedes: alpha"),

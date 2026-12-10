@@ -4,3 +4,7 @@ import {
   "moonbitlang/x/fs" @fs,
   "kurisu/lattice/src/strutil" @strutil,
 }
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "test"

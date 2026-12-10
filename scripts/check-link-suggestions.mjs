@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root = mkdtempSync(join(tmpdir(), 'lattice-link-suggestions-'));
 const content = join(root, 'content'), notes = join(content, 'notes'), out = join(root, 'dist');
@@ -19,8 +19,7 @@ writeFileSync(join(content, 'journal.md'), note('Overwritten authored index'));
 const targets = ['journl', 'guid', ' Guidee.md | manual ', 'guid#Setup|setup', 'guid#Removed', '#Setpu', 'plam', 'ab', 'zzzz', 'secre', 'note', 'bake', 'guid|first', 'guid|second'];
 const original = note('Author', targets.map(x => '[[' + x + ']]').join('\n\n') + '\n\n`[[guid]]`');
 writeFileSync(source, original);
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const run = (extra = []) => spawnSync(process.execPath, [cli, 'check', content, '-c', config, ...extra], { encoding: 'utf8', timeout: 30000 });
+const run = (extra = []) => spawnSync(executable, [...cliPrefix, 'check', content, '-c', config, ...extra], { encoding: 'utf8', timeout: 30000 });
 const json = (extra = []) => { const r = run(['--format', 'json', ...extra]); assert.equal(r.status, 1, r.stdout + r.stderr); return { raw: r.stdout, data: JSON.parse(r.stdout) }; };
 const first = json();
 const violations = first.data.violations;
@@ -59,6 +58,6 @@ mkdirSync(join(content, 'standalone')); writeFileSync(join(content, 'standalone/
 const ambiguous = json().data.violations;
 assert.ok(ambiguous.some(v => v.kind === 'duplicate_slug'));
 assert.ok(ambiguous.every(v => !v.message.includes('Nearby valid targets')));
-const explain = spawnSync(process.execPath, [cli, 'explain', 'E004'], { encoding: 'utf8' });
+const explain = spawnSync(executable, [...cliPrefix, 'explain', 'E004'], { encoding: 'utf8' });
 assert.equal(explain.status, 0); assert.match(explain.stdout, /suggestions/i);
 console.log('Link suggestions: deterministic choices, aliases, .md, published fragments, draft/static exclusions, ambiguity, CLI compatibility and actionable replacements passed');

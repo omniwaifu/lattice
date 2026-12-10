@@ -1,6 +1,7 @@
 ///|
 test "spaced thematic breaks survive fresh cached and forced publishing" {
   let config = publication_fixture("thematic_breaks")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\nBefore.\n* * *\nAfter.\n",

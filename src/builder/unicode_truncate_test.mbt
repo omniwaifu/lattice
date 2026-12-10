@@ -1,6 +1,7 @@
 ///|
 test "Unicode title truncation publishes complete characters through cache" {
   let config = publication_fixture("unicode_template_truncate")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: 🌱 Garden\ndate: 2026-01-02\n---\nOriginal alpha.\n",

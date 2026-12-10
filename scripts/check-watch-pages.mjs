@@ -1,13 +1,12 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const root = mkdtempSync(join(tmpdir(), 'lattice-watch-pages-'));
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const content = join(root, 'content');
 const output = join(content, 'generated');
 const config = join(content, 'lattice.conf');
@@ -21,7 +20,7 @@ writeFileSync(home, note('Home', 'Initial home'));
 writeFileSync(join(content, 'posts/entry.md'), note('Collection entry', 'Existing collection'));
 
 function watch(command, extra = []) {
-  const child = spawn(process.execPath, [cli, command, '--watch', '--watch-interval', '100', ...extra], {
+  const child = spawn(executable, [...cliPrefix, command, '--watch', '--watch-interval', '100', ...extra], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const state = { child, log: '', exited: false };

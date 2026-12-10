@@ -37,21 +37,13 @@ fn publication_snapshot(
 }
 
 ///|
-/// Never reuse a previous run's fixture or remove anything outside this test.
-fn publication_fresh_root(name : String) -> String raise @fs.IOError {
-  let prefix = "./_tmp_builder_publication_" + name + "_"
-  let mut suffix = 0
-  while @fs.path_exists(prefix + suffix.to_string()) {
-    suffix = suffix + 1
-  }
-  let root = prefix + suffix.to_string()
-  @fs.create_dir(root)
-  root
+fn publication_cleanup(config : @builder.BuildConfig) -> Unit raise @fs.IOError {
+  @fixtures.remove_tree(@path.Path(config.config_path).dirname().to_string())
 }
 
 ///|
 fn publication_fixture(name : String) -> @builder.BuildConfig raise {
-  let root = publication_fresh_root(name)
+  let root = @fixtures.new_root(name)
   let content = root + "/content"
   for
     path in [
@@ -225,6 +217,7 @@ fn publication_assert_failed(result : @builder.BuildResult) -> Unit raise {
 test "failed publication preserves every byte and directory for root standalone and collection errors" {
   for invalid_page in ["index.md", "standalone/about.md", "posts/beta.md"] {
     let config = publication_fixture("validation")
+    defer publication_cleanup(config)
     publication_seed_success(config)
     let before = publication_snapshot(config.output_dir)
     let cache = publication_load_cache(config)
@@ -248,6 +241,7 @@ test "failed publication preserves every byte and directory for root standalone 
 test "invalid initial root standalone and collection builds create no output directory" {
   for invalid_page in ["index.md", "standalone/about.md", "posts/beta.md"] {
     let config = publication_fixture("initial")
+    defer publication_cleanup(config)
     @fs.write_string_to_file(
       config.content_dir + "/" + invalid_page,
       "---\ndescription: Missing required title\n---\nInvalid initial page.\n",
@@ -263,6 +257,7 @@ test "invalid initial root standalone and collection builds create no output dir
 ///|
 test "late custom 404 render failure preserves pages binary assets cache and manifest" {
   let config = publication_fixture("404")
+  defer publication_cleanup(config)
   publication_seed_success(config)
   let before = publication_snapshot(config.output_dir)
   publication_change_valid_inputs(config)
@@ -283,6 +278,7 @@ test "late custom 404 render failure preserves pages binary assets cache and man
 ///|
 test "archive template render failure is fatal and preserves the complete previous output" {
   let config = publication_fixture("archive")
+  defer publication_cleanup(config)
   publication_seed_success(config)
   let before = publication_snapshot(config.output_dir)
   publication_change_valid_inputs(config)
@@ -306,6 +302,7 @@ test "archive template render failure is fatal and preserves the complete previo
 ///|
 test "repair after failed publication publishes new bytes and keeps incremental cache reusable" {
   let config = publication_fixture("recovery")
+  defer publication_cleanup(config)
   publication_seed_success(config)
   let before = publication_snapshot(config.output_dir)
   let old_cache = publication_load_cache(config)
@@ -359,6 +356,7 @@ test "repair after failed publication publishes new bytes and keeps incremental 
 test "metadata destination directory conflict is detected before any output is published" {
   for metadata in [".lattice-cache", ".lattice-manifest.json"] {
     let config = publication_fixture("metadata_conflict")
+    defer publication_cleanup(config)
     @fs.create_dir(config.output_dir)
     @fs.create_dir(config.output_dir + "/" + metadata)
     @fs.write_bytes_to_file(
@@ -376,6 +374,7 @@ test "metadata destination directory conflict is detected before any output is p
 ///|
 test "nested static destination file conflict preserves the successful output tree" {
   let config = publication_fixture("nested_conflict")
+  defer publication_cleanup(config)
   publication_seed_success(config)
   @fs.write_bytes_to_file(
     config.output_dir + "/static/new-assets",
@@ -392,6 +391,7 @@ test "nested static destination file conflict preserves the successful output tr
 ///|
 test "incremental deletion rebuilds former backlink targets and keeps unrelated cache hits" {
   let config = publication_fixture("deleted_backlink")
+  defer publication_cleanup(config)
   let templates_dir = match config.site.templates_dir {
     Some(path) => path
     None => abort("publication fixture must have templates")
@@ -439,6 +439,7 @@ test "incremental deletion rebuilds former backlink targets and keeps unrelated 
 ///|
 test "incremental renamed referrer invalidates old and new targets and forgets old manifest entry" {
   let config = publication_fixture("renamed_backlink")
+  defer publication_cleanup(config)
   let templates_dir = match config.site.templates_dir {
     Some(path) => path
     None => abort("publication fixture must have templates")
@@ -495,6 +496,7 @@ test "incremental renamed referrer invalidates old and new targets and forgets o
 test "incremental deleted draft referrer invalidates targets with either draft publication flag" {
   for include_drafts in [false, true] {
     let fixture = publication_fixture("draft_backlink")
+    defer publication_cleanup(fixture)
     let config : @builder.BuildConfig = { ..fixture, include_drafts, }
     let templates_dir = match config.site.templates_dir {
       Some(path) => path
@@ -546,6 +548,7 @@ test "incremental deleted draft referrer invalidates targets with either draft p
 test "dedicated 404 template wins for authored and default error content and resolves includes" {
   for authored in [true, false] {
     let config = publication_fixture("dedicated_404_template")
+    defer publication_cleanup(config)
     let templates_dir = match config.site.templates_dir {
       Some(path) => path
       None => abort("publication fixture must have templates")
@@ -591,6 +594,7 @@ test "dedicated 404 template wins for authored and default error content and res
 ///|
 test "absent dedicated 404 template retains generic template and default HTML fallbacks" {
   let config = publication_fixture("404_template_fallback")
+  defer publication_cleanup(config)
   let templates_dir = match config.site.templates_dir {
     Some(path) => path
     None => abort("publication fixture must have templates")
@@ -612,8 +616,9 @@ test "absent dedicated 404 template retains generic template and default HTML fa
 
 ///|
 test "selected 404 template parse and render failures preserve all prior output and cache" {
-  for invalid_template in ["{{unknown_slot}}", "{{data.missing.value}}"] {
+  for (invalid_template, expected) in [("{{unknown_slot}}", @lint.TemplateSlotError), ("{{data.missing.value}}", @lint.DataError)] {
     let config = publication_fixture("404_template_failure")
+    defer publication_cleanup(config)
     publication_seed_success(config)
     let before = publication_snapshot(config.output_dir)
     let cache = publication_load_cache(config)
@@ -630,7 +635,7 @@ test "selected 404 template parse and render failures preserve all prior output 
       .iter()
       .any(fn(v) {
         v.path == templates_dir + "/404.html" &&
-        v.kind == @lint.TemplateSlotError
+        v.kind == expected
       }),
     )
     assert_eq(publication_snapshot(config.output_dir), before)
@@ -639,7 +644,7 @@ test "selected 404 template parse and render failures preserve all prior output 
     assert_true(
       result.diagnostics
       .iter()
-      .any(fn(d) { d.message.contains("404") && d.message.contains("template") }),
+      .any(fn(d) { d.path == Some(templates_dir + "/404.html") && d.kind == Some(expected) }),
     )
     assert_eq(publication_snapshot(config.output_dir), before)
     assert_eq(@cache.render_store(cache), cache_before)
@@ -650,6 +655,7 @@ test "selected 404 template parse and render failures preserve all prior output 
 test "draft visibility covers derived collection outputs and page kinds" {
   for include_drafts in [false, true] {
     let fixture = publication_fixture("draft_outputs")
+    defer publication_cleanup(fixture)
     let config : @builder.BuildConfig = { ..fixture, include_drafts, }
     let templates_dir = match config.site.templates_dir {
       Some(path) => path
@@ -747,6 +753,7 @@ test "draft visibility covers derived collection outputs and page kinds" {
 test "draft collection root alias follows publication flag" {
   for include_drafts in [false, true] {
     let fixture = publication_fixture("draft_root_alias")
+    defer publication_cleanup(fixture)
     let site = match
       @config.parse(
         @fs.read_file_to_string(fixture.config_path) + "root_page = alpha\n",
@@ -772,6 +779,7 @@ test "draft collection root alias follows publication flag" {
 ///|
 test "draft flag and frontmatter transitions keep cached publication equal to full builds" {
   let fixture = publication_fixture("draft_transitions")
+  defer publication_cleanup(fixture)
   let templates = match fixture.site.templates_dir {
     Some(path) => path
     None => abort("missing templates")
@@ -834,7 +842,8 @@ test "draft flag and frontmatter transitions keep cached publication equal to fu
 
 ///|
 test "cache I/O raises typed errors and preserves round trips" {
-  let root = publication_fresh_root("cache_io")
+  let root = @fixtures.new_root("cache_io")
+  defer @fixtures.remove_tree(root)
   let store = @cache.load(root)
   assert_eq(@cache.lookup(store, "note"), None)
   @cache.remember(store, "note", "fingerprint")
@@ -903,6 +912,7 @@ fn assert_incremental_matches_clean(
 ///|
 test "incremental output matches clean build after draft toggle, markdown link edit, and alias edit" {
   let base = publication_fixture("incremental_parity")
+  defer publication_cleanup(base)
   let templates_dir = base.site.templates_dir.unwrap()
   @fs.write_string_to_file(
     templates_dir + "/page.html",
@@ -1048,7 +1058,8 @@ test "inline collection sort order, float arrays, subdirectory includes, and mix
   assert_eq(groups[0].pages[1].slug, "early-dt")
 
   // Inline [[collections]] honors sort = title:asc and resolves subdirectory includes.
-  let root = publication_fresh_root("inline_sort_and_subdirs")
+  let root = @fixtures.new_root("inline_sort_and_subdirs")
+  defer @fixtures.remove_tree(root)
   for path in [
     root + "/content",
     root + "/content/posts",

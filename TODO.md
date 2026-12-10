@@ -43,8 +43,7 @@ Done:
 
 Decided by those PRs (previously open questions):
 
-- One field, not `type: private` implying anything. `@vault.should_exclude_from_index`
-      is now explicitly documented as organizational-only (not a publication/visibility boundary).
+- `visibility` selects sources. `type: private` is organizational metadata.
 - Missing visibility is publishable in default mode and excluded in
       `--audience public`. No vault-level `default_visibility`.
 
@@ -67,7 +66,7 @@ Found by reproducing on a synthetic vault with the native CLI at `b49be8e`.
 - [x] **Fix HTML attribute escaping in `src/markdown/markdown.mbt`**: use `@strutil.escape_html_attr` instead of `escape_html_body` for footnote `id`/`href` and callout `class` attributes.
 - [x] **Fix UTF-16 handling in `@strutil.substr` and `TString`**: make `@strutil.substr` slice directly instead of looping UTF-16 code units through `unsafe_to_char()`, and make `TString(minlen, maxlen)` count Unicode scalar values with safe error-preview truncation.
 - [x] **Tighten `TUrl` schema validation in `src/schema/schema.mbt`**: reject bare `http://`/`https://`, protocol-relative `//...`, and whitespace/control characters.
-- [x] **Clean up `src/vault/vault.mbt`**: preserve literal hyphens in `category_class` (`"in-progress"` → `"in-progress"`) and explicitly document `should_exclude_from_index` as organizational-only (not a publication/visibility boundary).
+- [x] **Former vault module (since removed)**: preserve literal hyphens in `category_class` (`"in-progress"` → `"in-progress"`) and explicitly document `should_exclude_from_index` as organizational-only (not a publication/visibility boundary).
 - [x] **Remove residual `@strutil` helper duplication**: replace local `trim_ws`, `split_lines*`, and `starts_with_collections` in `frontmatter.mbt`, `collections.mbt`, `config.mbt`, and `data.mbt`.
 - [x] **Fix native unused-package warning in `src/watch/`**: move `current_unix_second` / `current_millis` / `today_ymd` to shared `watch.mbt` using `@env.now()` so `moon check --target native --deny-warn` is clean.
 - [x] **Clean & update docs**: deduplicate `ISSUES.md` and refresh `README.md` project stats.
@@ -171,8 +170,6 @@ error / **silently wrong**. Only the last category is urgent.
       are also out of scope (`docs/public-audience.md` says the builder can't judge them).
 - Does a private memory view make people more comfortable putting secrets in a
       vault that also publishes? Step 0 should land before private export is promoted.
-- CLAUDE.md still frames work around the April 2026 challenge rubric. Update it
-      to the current goal so agents stop optimizing for that rubric.
 
 ## Non-goals
 

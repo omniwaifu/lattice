@@ -12,6 +12,7 @@ pub(all) enum ViolationType {
   FrontmatterError
   CollectionsError
   DuplicateSlug
+  OutputConflict
   IOError
   MissingImageAlt
   ConfigError
@@ -33,6 +34,7 @@ pub impl Show for ViolationType with fn output(self, logger) {
     FrontmatterError => logger.write_string("FrontmatterError")
     CollectionsError => logger.write_string("CollectionsError")
     DuplicateSlug => logger.write_string("DuplicateSlug")
+    OutputConflict => logger.write_string("OutputConflict")
     IOError => logger.write_string("IOError")
     MissingImageAlt => logger.write_string("MissingImageAlt")
     ConfigError => logger.write_string("ConfigError")
@@ -50,15 +52,18 @@ pub(all) struct LintViolation {
 }
 
 ///|
-pub(all) struct CoverageWarning {
+pub(all) struct LintWarning {
   code : String
   path : String
   message : String
 }
 
 ///|
+pub type CoverageWarning = LintWarning
+
+///|
 pub(all) struct LintResult {
-  warnings : Array[CoverageWarning]
+  warnings : Array[LintWarning]
   violations : Array[LintViolation]
   messages : Array[String]
 }
@@ -87,6 +92,7 @@ pub fn violation_type_name(kind : ViolationType) -> String {
     FrontmatterError => "frontmatter"
     CollectionsError => "collections"
     DuplicateSlug => "duplicate_slug"
+    OutputConflict => "output_conflict"
     IOError => "io"
     MissingImageAlt => "missing_image_alt"
     ConfigError => "config"

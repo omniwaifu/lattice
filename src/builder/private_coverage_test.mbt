@@ -1,6 +1,7 @@
 ///|
 test "private coverage reports uninspected children without importing their content" {
   let config = private_audience_fixture("coverage")
+  defer publication_cleanup(config)
   for relative in ["posts/nested", "standalone/nested", "unknown", "curated", "curated/deeper", "data/notes"] {
     @fs.create_dir(config.content_dir + "/" + relative)
   }
@@ -41,6 +42,7 @@ test "private coverage reports uninspected children without importing their cont
 ///|
 test "an explicitly configured data root still reports its uninspected children" {
   let config = private_audience_fixture("coverage_data")
+  defer publication_cleanup(config)
   @fs.create_dir(config.content_dir + "/data/child")
   let definitions = config.collections_path.unwrap()
   @fs.write_string_to_file(definitions, @fs.read_file_to_string(definitions) +

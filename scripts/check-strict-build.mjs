@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -20,9 +20,8 @@ writeFileSync(template, '<article>{{content}}</article>');
 const page = (body, extra = '') => `---\ntitle: Fixture\n${extra}---\n${body}\n`;
 const source = join(content, 'source.md');
 const target = join(content, 'target.md');
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const run = (args = ['--strict-wikilinks']) => spawnSync(process.execPath,
-  [cli, 'build', content, '-c', config, ...args], { encoding: 'utf8', timeout: 30_000 });
+const run = (args = ['--strict-wikilinks']) => spawnSync(executable,
+  [...cliPrefix, 'build', content, '-c', config, ...args], { encoding: 'utf8', timeout: 30_000 });
 const ok = (r) => assert.equal(r.status, 0, r.stdout + r.stderr);
 const snapshot = () => {
   const files = {};
@@ -100,7 +99,7 @@ writeFileSync(source, page('[[Target#Kept]]'));
 ok(run());
 
 // Strict policy persists across watch rebuilds and permits recovery after repair.
-const child = spawn(process.execPath, [cli, 'build', content, '-c', config,
+const child = spawn(executable, [...cliPrefix, 'build', content, '-c', config,
   '--strict-wikilinks', '--watch', '--watch-interval', '100'], { stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 let exited = false;

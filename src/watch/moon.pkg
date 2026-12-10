@@ -4,6 +4,11 @@ import {
   "moonbitlang/core/path",
 }
 
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "test"
+
 options(
   "native-stub": [ "watch_native.c" ],
   targets: {

@@ -1,6 +1,7 @@
 ///|
 test "BOM-prefixed YAML and TOML notes publish across rebuilds" {
   let config = publication_fixture("bom_notes")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "\ufeff---\ntitle: Alpha\ndate: 2026-01-02\n---\nAlpha body.\n",
@@ -44,6 +45,7 @@ test "BOM-prefixed metadata retains schema error locations" {
       ),
     ] {
     let config = publication_fixture("bom_diagnostic_" + name)
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", source)
     let checked = @builder.check(config)
     assert_eq(checked.violations.length(), 1)

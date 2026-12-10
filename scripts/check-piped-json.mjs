@@ -5,7 +5,9 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writ
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const cli = resolve(process.env.LATTICE_PIPE_CLI ?? '_build/js/debug/build/kurisu/lattice/cmd/main/main.js');
+import { executable, cliPrefix as defaultPrefix, native } from './cli-under-test.mjs';
+
+const cliPrefix = !native && process.env.LATTICE_PIPE_CLI ? [resolve(process.env.LATTICE_PIPE_CLI)] : defaultPrefix;
 const root = mkdtempSync(join(tmpdir(), 'lattice-piped-json-'));
 const put = (p, text) => writeFileSync(join(root, p), text);
 const count = 4000;
@@ -17,7 +19,7 @@ function file(command, status) {
   const fd = openSync(path, 'w');
   let result;
   try {
-    result = spawnSync(process.execPath, [cli, ...command], {
+    result = spawnSync(executable, [...cliPrefix, ...command], {
       cwd: root, stdio: ['ignore', fd, 'pipe'], timeout: 30_000,
     });
   } finally { closeSync(fd); }
@@ -30,7 +32,7 @@ function file(command, status) {
 
 async function pipe(command, status, mode = 'normal') {
   const gated = mode === 'gated';
-  const child = spawn(process.execPath, [...(gated ? ['--require', gate] : []), cli, ...command], {
+  const child = spawn(executable, [...(gated ? ['--require', gate] : []), ...cliPrefix, ...command], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe', ...(gated ? ['ipc'] : [])],
   });
   const chunks = [], errors = [];
@@ -82,7 +84,7 @@ async function pipe(command, status, mode = 'normal') {
 async function parity(command, status, validate, modes = ['normal', 'gated']) {
   const expected = file(command, status);
   validate(JSON.parse(expected.toString('utf8')));
-  for (const mode of modes) {
+  for (const mode of modes.filter(mode => !native || mode !== 'gated')) {
     const actual = await pipe(command, status, mode);
     assert.equal(actual.equals(expected), true,
       `${command[0]} ${mode}: pipe ${actual.length} bytes != file ${expected.length} bytes`);
@@ -126,10 +128,10 @@ process.stdout._write = function(chunk, encoding, callback) {
     assert.equal(value.diagnostics.filter(d => d.severity === "error").length, count);
     assert.equal(value.diagnostics.filter(d => d.severity === "warning").length, 1);
   }, ['gated', 'normal', 'slow']);
-  await pipe(args('check'), 1, 'closed');
+  if (!native) await pipe(args('check'), 1, 'closed');
   put('content/notes/café-雪.md', '---\ntitle: Synthetic\n---\nSynthetic body.\n');
   await parity(args('check'), 0, value => assert.equal(value.summary.total, 0));
-  await pipe(args('check'), 0, 'closed');
+  if (!native) await pipe(args('check'), 0, 'closed');
   const inventory = await parity(args('inventory'), 0, value => assert.equal(value.ready, true));
   put('before.json', inventory); put('after.json', inventory);
   await parity(['inventory-diff', '--before', 'before.json', '--after', 'after.json', '--format', 'json'], 0,
@@ -142,6 +144,7 @@ process.stdout._write = function(chunk, encoding, callback) {
   const invalid = ['inventory', '--format', 'invalid'];
   const text = file(invalid, 1);
   assert.match(text.toString(), /inventory --format must be text or json/);
-  assert.deepEqual(await pipe(invalid, 1, 'gated'), text);
-  console.log(`Piped JSON: ${count} UTF-8 diagnostics, ${large.length} bytes, gated/normal/slow pipe parity, closed pipe, success and fatal paths passed`);
+  assert.deepEqual(await pipe(invalid, 1, native ? 'normal' : 'gated'), text);
+  const streams = native ? 'normal and slow pipes' : 'gated, normal, slow and closed pipes';
+  console.log(`Piped JSON: ${count} UTF-8 diagnostics, ${large.length} bytes, ${streams}, success and fatal paths passed`);
 } finally { rmSync(root, { recursive: true }); }

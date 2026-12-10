@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import { spawnSync } from 'node:child_process';
 
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const source = (title, heading, tags = 'Soil, Water') => `---\ntitle: ${JSON.stringify(title)}\ndate: 2026-01-02\ntags: [${tags}]\n---\n## ${heading}\n[[normal#Safe|Reference]]\n`;
 for (const mode of ['root', 'standalone', 'details']) {
   const root = mkdtempSync(join(tmpdir(), 'lattice-navigation-output-'));
@@ -44,8 +43,8 @@ for (const mode of ['root', 'standalone', 'details']) {
   writeFileSync(collections, definitions);
   const config = join(root, 'site.cfg');
   writeFileSync(config, `title = Navigation\nbase_url = https://example.test\npage_size = 1\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
-  const run = (command, extra = []) => spawnSync(process.execPath,
-    [cli, command, content, '-c', config, '--collections', collections, ...extra],
+  const run = (command, extra = []) => spawnSync(executable,
+    [...cliPrefix, command, content, '-c', config, '--collections', collections, ...extra],
     { encoding: 'utf8', timeout: 30_000 });
   const check = run('check', ['--format', 'json']);
   assert.equal(check.status, 0, check.stdout + check.stderr);
@@ -110,19 +109,26 @@ const redirectFixture = (names) => {
   writeFileSync(collections, names.map((name) => `[${name}]\nschema = title:String\ndir = ${join(content, name)}\n`).join(''));
   const config = join(root, 'site.cfg');
   writeFileSync(config, `title = Redirects\nbase_url = https://example.test\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
-  const run = (flags = []) => {
-    const result = spawnSync(process.execPath, [cli, 'build', content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    return result.stdout;
+  const invoke = (command, flags, status) => {
+    const result = spawnSync(executable, [...cliPrefix, command, content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, status, result.stdout + result.stderr);
+    return result.stdout + result.stderr;
+  };
+  const run = (flags = []) => invoke('build', flags, 0);
+  const check = (flags, status) => invoke('check', flags, status);
+  const reject = (source) => {
+    const log = check([], 1);
+    assert.doesNotMatch(log, /\[build\]|\[lattice\] (wrote|copied|building|build failed)/);
+    assert.ok(JSON.parse(check(['--format', 'json'], 1)).violations.some(v => v.kind === 'output_conflict' && v.path === source && v.line === 3));
+    const inventory = JSON.parse(invoke('inventory', ['--format', 'json'], 1));
+    assert.equal(inventory.ready, false);
+    assert.ok(inventory.diagnostics.some(d => d.code === 'E016' && d.path === source));
+    assert.match(invoke('build', [], 1), /E016/);
   };
   const entry = (url) => JSON.parse(readFileSync(join(output, 'content-index.json'), 'utf8')).find((row) => row.url === url);
   const html = (url) => readFileSync(join(output, url.slice(1), 'index.html'), 'utf8');
-  const masked = (url) => {
-    assert.ok(html(url).includes('http-equiv="refresh"') && !html(url).includes('id="source-only"'));
-    assert.deepEqual(entry(url).headings, []);
-    assert.deepEqual(entry(url).links, []);
-  };
-  return { content, run, entry, html, masked };
+  return { content, output, run, invoke, check, entry, html, reject };
 };
 for (const mode of ['collection', 'standalone', 'root', 'homepage']) {
   const fixture = redirectFixture(['notes']);
@@ -131,7 +137,8 @@ for (const mode of ['collection', 'standalone', 'root', 'homepage']) {
   const path = join(fixture.content, directory, mode === 'homepage' ? 'index.md' : 'self.md');
   const body = '## Source Only\n[[#Source Only|Reference]]\n';
   writeFileSync(path, `---\ntitle: Self\nredirect_from: [${JSON.stringify(url)}]\n---\n${body}`);
-  for (const flags of [[], [], ['--force']]) { fixture.run(flags); fixture.masked(url); }
+  fixture.reject(path);
+  assert.equal(existsSync(fixture.output), false);
   writeFileSync(path, `---\ntitle: Self\n---\n${body}`);
   fixture.run();
   assert.ok(fixture.html(url).includes('id="source-only"') && !fixture.html(url).includes('http-equiv="refresh"'));
@@ -148,14 +155,59 @@ for (const mode of ['collection', 'standalone', 'root', 'homepage']) {
   writeFileSync(join(fixture.content, 'second/victim.md'), '---\ntitle: Victim\n---\n## Source Only\n[[sender|Reference]]\n');
   fixture.run();
   assert.ok(fixture.run().includes('[skip] second/victim'));
+  const victimPath = join(fixture.output, 'second/victim/index.html');
+  const authoredPage = fixture.html('/second/victim/');
+  // A version 2 build could cache this fingerprint and publish a redirect last.
+  const stub = '<meta http-equiv="refresh" content="0;url=/first/sender/">';
+  const cachePath = join(fixture.output, '.lattice-cache');
+  const legacyCache = JSON.parse(readFileSync(cachePath, 'utf8'));
+  assert.ok(legacyCache.entries.some(e => e.slug === 'victim' && e.fingerprint));
+  legacyCache.version = 2;
+  const legacyBytes = JSON.stringify(legacyCache);
+  writeFileSync(cachePath, legacyBytes);
+  writeFileSync(victimPath, stub);
   writeFileSync(sender, '---\ntitle: Sender\nredirect_from: ["/second/victim/"]\n---\n## Sender\n');
-  assert.ok(fixture.run().includes('[skip] second/victim'));
-  fixture.masked('/second/victim/');
+  fixture.reject(sender);
+  assert.equal(fixture.html('/second/victim/'), stub);
+  assert.equal(readFileSync(cachePath, 'utf8'), legacyBytes);
   writeFileSync(sender, '---\ntitle: Sender\n---\n## Sender\n');
   fixture.run();
-  assert.ok(fixture.html('/second/victim/').includes('id="source-only"'));
+  assert.equal(fixture.html('/second/victim/'), authoredPage);
+  assert.equal(JSON.parse(readFileSync(cachePath, 'utf8')).version, 3);
   assert.deepEqual(fixture.entry('/second/victim/').headings, [{ level: 2, id: 'source-only', text: 'Source Only' }]);
   assert.deepEqual(fixture.entry('/second/victim/').links, [{ target: 'sender', url: '/first/sender/', text: 'Reference' }]);
   assert.ok(fixture.run().includes('[skip] second/victim'));
 }
-console.log('Self redirects and earlier redirects suppress overwritten navigation and recover cached source HTML');
+{
+  const fixture = redirectFixture(['notes']);
+  const first = join(fixture.content, 'notes/aaa.md');
+  const second = join(fixture.content, 'notes/zzz.md');
+  writeFileSync(second, '---\ntitle: Zzz\nredirect_from: [/old/index.html]\n---\nBody');
+  writeFileSync(first, '---\ntitle: Aaa\nredirect_from: [/old/, /old, /other/]\n---\nBody');
+  const checked = fixture.check([], 0);
+  assert.doesNotMatch(checked, /\[build\]|\[lattice\] (wrote|copied|building|build failed)/);
+  assert.match(checked, /duplicate redirect/);
+  const warnings = JSON.parse(fixture.check(['--format', 'json'], 0)).warnings;
+  assert.ok(warnings.some(w => w.code === 'W001' && w.path === second));
+  const inventory = JSON.parse(fixture.invoke('inventory', ['--format', 'json'], 0));
+  assert.equal(inventory.entries.filter(e => e.path === 'old/index.html').length, 1);
+  assert.ok(inventory.diagnostics.some(d => d.code === 'W001'));
+  assert.equal(existsSync(fixture.output), false);
+  const log = fixture.run();
+  assert.match(log, /2 redirect\(s\)/);
+  assert.ok(fixture.html('/old/').includes('url=https://example.test/notes/aaa/'));
+  writeFileSync(first, '---\ntitle: Aaa\nredirect_from: [/feed.xml]\n---\nBody');
+  fixture.reject(first);
+}
+{
+  const fixture = redirectFixture(['notes']);
+  writeFileSync(join(fixture.content, 'notes/page.md'), '---\ntitle: Page\n---\nBody');
+  mkdirSync(fixture.output);
+  mkdirSync(join(fixture.output, '.lattice-manifest.json'));
+  const report = JSON.parse(fixture.check(['--format', 'json'], 1));
+  assert.ok(report.violations.some(v => v.kind === 'io' && v.message.includes('.lattice-manifest.json')));
+  assert.equal(JSON.parse(fixture.invoke('inventory', ['--format', 'json'], 1)).ready, false);
+  assert.match(fixture.invoke('build', [], 1), /lattice-manifest/);
+  assert.equal(existsSync(join(fixture.output, 'notes')), false);
+}
+console.log('Redirect claims preserve authored, cached and generated output; check and inventory report collisions without writing.');

@@ -301,8 +301,10 @@ test "new_content_file - empty slug rejected" {
       { name: "title", field_type: @schema.TString(None, None), required: true },
     ],
   }
+  let root = @fixtures.new_root("scaffold_empty_slug")
+  defer @fixtures.remove_tree(root)
   let result = @scaffold.new_content_file(
-    "/tmp/lattice-test-new", schema, "", "2026-04-01",
+    root, schema, "", "2026-04-01",
   )
   match result {
     Err(msg) => assert_eq(msg, "slug must not be empty")
@@ -312,15 +314,13 @@ test "new_content_file - empty slug rejected" {
 
 ///|
 test "new_content_file - refuses to overwrite existing file" {
-  let test_dir = "/tmp/lattice-test-new-overwrite"
+  let test_dir = @fixtures.new_root("scaffold_new-overwrite")
+  defer @fixtures.remove_tree(test_dir)
   let schema : @schema.Schema = {
     name: "test",
     fields: [
       { name: "title", field_type: @schema.TString(None, None), required: true },
     ],
-  }
-  @fs.create_dir(test_dir) catch {
-    _ => ()
   }
   let path = test_dir + "/existing.md"
   // Create the file first
@@ -335,13 +335,12 @@ test "new_content_file - refuses to overwrite existing file" {
       assert_eq(@strutil.starts_with(msg, "file already exists"), true)
     Ok(_) => fail("expected error for existing file")
   }
-  // Clean up
-  ignore(@fs.remove_file(path))
 }
 
 ///|
 test "new_content_file - schema with required and optional fields includes field guide" {
-  let test_dir = "/tmp/lattice-test-field-guide"
+  let test_dir = @fixtures.new_root("scaffold_field-guide")
+  defer @fixtures.remove_tree(test_dir)
   let schema : @schema.Schema = {
     name: "test",
     fields: [
@@ -361,9 +360,6 @@ test "new_content_file - schema with required and optional fields includes field
       },
     ],
   }
-  @fs.create_dir(test_dir) catch {
-    _ => ()
-  }
   let file_path = @scaffold.new_content_file(
     test_dir, schema, "field-guide-test", "2026-04-29",
   )
@@ -378,24 +374,20 @@ test "new_content_file - schema with required and optional fields includes field
       assert_true(content.contains("-->"))
       assert_true(content.contains("Required fields: title, date"))
       assert_true(content.contains("Optional fields: tags, draft"))
-      // Clean up
-      ignore(@fs.remove_file(path))
     }
   }
 }
 
 ///|
 test "new_content_file - schema with only required fields omits optional line" {
-  let test_dir = "/tmp/lattice-test-field-guide-required-only"
+  let test_dir = @fixtures.new_root("scaffold_field-guide-required-only")
+  defer @fixtures.remove_tree(test_dir)
   let schema : @schema.Schema = {
     name: "test",
     fields: [
       { name: "title", field_type: @schema.TString(None, None), required: true },
       { name: "date", field_type: @schema.TDate(None, None), required: true },
     ],
-  }
-  @fs.create_dir(test_dir) catch {
-    _ => ()
   }
   let file_path = @scaffold.new_content_file(
     test_dir, schema, "required-only-test", "2026-04-29",
@@ -410,24 +402,20 @@ test "new_content_file - schema with only required fields omits optional line" {
       assert_true(content.contains("Required fields: title, date"))
       // Should NOT have "Optional fields:" line since no optional fields exist
       assert_true(!content.contains("Optional fields:"))
-      // Clean up
-      ignore(@fs.remove_file(path))
     }
   }
 }
 
 ///|
 test "new_content_file - happy path creates file with frontmatter and body stub" {
-  let test_dir = "/tmp/lattice-test-happy-path"
+  let test_dir = @fixtures.new_root("scaffold_happy-path")
+  defer @fixtures.remove_tree(test_dir)
   let schema : @schema.Schema = {
     name: "test",
     fields: [
       { name: "title", field_type: @schema.TString(None, None), required: true },
       { name: "date", field_type: @schema.TDate(None, None), required: true },
     ],
-  }
-  @fs.create_dir(test_dir) catch {
-    _ => ()
   }
   let file_path = @scaffold.new_content_file(
     test_dir, schema, "happy-path-test", "2026-04-29",
@@ -446,8 +434,6 @@ test "new_content_file - happy path creates file with frontmatter and body stub"
       assert_true(content.contains("# Title"))
       // Should contain the body stub text
       assert_true(content.contains("Write your content here."))
-      // Clean up
-      ignore(@fs.remove_file(path))
     }
   }
 }
@@ -459,18 +445,18 @@ test "new_content_file rejects path traversal slugs and theme CSS uses valid :no
     name: "posts",
     fields: [{ name: "title", field_type: @schema.TString(None, None), required: true }],
   }
+  let root = @fixtures.new_root("scaffold_css")
+  defer @fixtures.remove_tree(root)
   for bad in ["", "../../evil", "sub/note", "sub\\note", ".", "..", ".hidden"] {
-    match @scaffold.new_content_file("/tmp/lattice-scaffold-unused", schema, bad, "2026-04-29") {
+    match @scaffold.new_content_file(root + "/unused", schema, bad, "2026-04-29") {
       Err(_) => ()
       Ok(path) => fail("expected rejection for slug '" + bad + "', got: " + path)
     }
   }
-  let target = "/tmp/lattice-scaffold-css-check"
-  if !@fs.path_exists(target) {
-    match @scaffold.scaffold_site(target) {
-      Ok(_) => ()
-      Err(msg) => fail("scaffold_site failed: " + msg)
-    }
+  let target = root + "/site"
+  match @scaffold.scaffold_site(target) {
+    Ok(_) => ()
+    Err(msg) => fail("scaffold_site failed: " + msg)
   }
   let css = @fs.read_file_to_string(target + "/content/static/style.css") catch {
     @fs.IOError(msg) => fail("read css failed: " + msg)

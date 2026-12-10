@@ -23,6 +23,7 @@ fn image_alt_policy(
 ///|
 test "opt-in image alt policy checks all document locations without output writes" {
   let config = publication_fixture("image_alt_locations")
+  defer publication_cleanup(config)
   for
     (path, source) in [
       (
@@ -74,6 +75,7 @@ test "opt-in image alt policy checks all document locations without output write
 ///|
 test "image alt policy rejects a failed first build before creating output" {
   let config = publication_fixture("image_alt_first_build")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n![](/missing-alt.png)\n",
@@ -88,6 +90,7 @@ test "image alt policy rejects a failed first build before creating output" {
 ///|
 test "image alt policy permits descriptions explicit decorative shortcodes and code examples" {
   let config = publication_fixture("image_alt_valid")
+  defer publication_cleanup(config)
   let body = "![A red fox](/fox.png)\n\n" +
     "{{< image src=\"/decoration.png\" alt=\"\" >}}\n\n" +
     "`![](/inline-example.png)`\n\n" +
@@ -113,6 +116,7 @@ test "image alt policy permits descriptions explicit decorative shortcodes and c
 ///|
 test "opt-in image alt policy rejects blank shortcode text after cached default build" {
   let config = publication_fixture("shortcode_alt_cached")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   @fs.write_string_to_file(
     path,
@@ -150,6 +154,7 @@ test "opt-in image alt policy rejects blank shortcode text after cached default 
 ///|
 test "shortcode image alt policy keeps explicit decoration and native shortcode errors" {
   let config = publication_fixture("shortcode_alt_decorative")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   let header = "---\ntitle: Alpha\ndate: 2026-01-02\n---\n"
   @fs.write_string_to_file(
@@ -187,6 +192,7 @@ test "shortcode image alt policy keeps explicit decoration and native shortcode 
 ///|
 test "linked thumbnail publishes and alt failure preserves the previous build" {
   let config = image_alt_policy(publication_fixture("linked_thumbnail"))
+  defer publication_cleanup(config)
   let source = config.content_dir + "/posts/alpha.md"
   let valid = "---\ntitle: Alpha\ndate: 2026-01-02\n---\n[![Garden map](/static/map.svg)](/static/map-large.svg)\n"
   @fs.write_string_to_file(source, valid)

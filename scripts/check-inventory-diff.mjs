@@ -1,13 +1,12 @@
+import { executable, cliPrefix, native } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 const root = mkdtempSync(join(tmpdir(), 'lattice-inventory-diff-'));
 const content = join(root, 'content'), out = join(root, 'dist');
 const put = (p, s) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, s); };
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const config = join(root, 'site.cfg');
 put(config, `title = Comparison\nbase_url = https://example.test\ncollections_file = ${root}/collections.cfg\noutput_dir = ${out}\n`);
 put(join(root, 'collections.cfg'), `[notes]\ndir = ${content}/notes\nschema = title:String,draft:Optional[Bool]\n`);
@@ -16,7 +15,7 @@ put(join(content, 'notes/draft.md'), '---\ntitle: Draft\ndraft: true\n---\nUnpub
 put(join(content, 'static/raw.htm'), '<p>Static HTML</p>');
 put(join(content, 'static/file.bin'), 'Binary');
 mkdirSync(join(content, 'data'), { recursive: true });
-const invoke = (args, extra = []) => spawnSync(process.execPath, [...extra, cli, ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
+const invoke = (args, extra = []) => spawnSync(executable, [...(native ? [] : extra), ...cliPrefix, ...args], { cwd: root, encoding: 'utf8', timeout: 30000 });
 const inventory = () => { const r = invoke(['inventory', content, '-c', config, '--format', 'json']); assert.equal(r.status, 0, r.stdout + r.stderr); return JSON.parse(r.stdout); };
 const before = inventory();
 // A collection route change naturally changes pages and generated indexes.

@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // Fresh synthetic content only; preserve the fixture for inspection after a run.
@@ -26,9 +26,8 @@ const collections = join(root, 'collections.cfg');
 writeFileSync(collections, `[posts]\nschema = title:String,date:Date\ndir = ${posts}\n`);
 const config = join(root, 'site.cfg');
 writeFileSync(config, `title = Wiki Test\ncontent_index_file = content-index.json\nbase_url = https://example.test\ntemplates_dir = ${templates}\ncollections_file = ${collections}\noutput_dir = ${output}\n`);
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const run = (command, extra = []) => spawnSync(process.execPath,
-  [cli, command, content, '-c', config, '--collections', collections, ...extra],
+const run = (command, extra = []) => spawnSync(executable,
+  [...cliPrefix, command, content, '-c', config, '--collections', collections, ...extra],
   { encoding: 'utf8', timeout: 30_000 });
 const check = run('check', ['--format', 'json']);
 assert.equal(check.status, 0, check.stdout + check.stderr);

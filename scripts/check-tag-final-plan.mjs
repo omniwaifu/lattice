@@ -1,10 +1,9 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const fixture = (inline = false) => {
   const root = mkdtempSync(join(tmpdir(), 'lattice-final-tags-'));
   const content = join(root, 'content'), templates = join(root, 'templates'), output = join(root, 'dist');
@@ -16,7 +15,7 @@ const fixture = (inline = false) => {
     writeFileSync(join(root, 'collections.cfg'), collections.map((name) => `[${name}]\nschema = title:String,tags:Array[String]\ndir = ${join(content, name)}\n`).join(''));
     writeFileSync(join(root, 'site.cfg'), `title = Final tags\nbase_url = https://example.test\npage_size = 1\ncontent_index_file = content-index.json\ntemplates_dir = ${templates}\ncollections_file = ${join(root, 'collections.cfg')}\noutput_dir = ${output}\n${extra}`);
   };
-  const run = (command = 'build', flags = []) => spawnSync(process.execPath, [cli, command, content, '-c', join(root, 'site.cfg'), ...(inline ? [] : ['--collections', join(root, 'collections.cfg')]), ...flags], { encoding: 'utf8', timeout: 30_000 });
+  const run = (command = 'build', flags = []) => spawnSync(executable, [...cliPrefix, command, content, '-c', join(root, 'site.cfg'), ...(inline ? [] : ['--collections', join(root, 'collections.cfg')]), ...flags], { encoding: 'utf8', timeout: 30_000 });
   return { root, content, output, note, configure, run };
 };
 const snapshot = (directory) => {

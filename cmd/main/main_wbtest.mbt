@@ -253,15 +253,22 @@ test "surplus operands and unknown options are named before any work" {
 }
 
 ///|
-test "clap gives surplus operands and unknown options to the positional argument" {
-  // The check above depends on this parser behavior; fail loudly if it changes.
+test "clap retains surplus operands for the CLI diagnostic" {
   let parser = build_parser()
   let sv = @clap.SimpleValue::new("lattice")
-  let parsed = try Some(parser.parse(sv, ["build", "vault", "out", "--bogus", "-o", "dist", "--force"])) catch {
-    _ => None
+  let parsed = try Ok(parser.parse(sv, ["build", "vault", "out", "--bogus", "-o", "dist", "--force"])) catch {
+    err => Err(err)
   }
-  assert_eq(parsed, Some(None))
+  assert_true(parsed is Err(@clap.InvalidArgumentValueLength(_)))
   let build = sv.subcmd.unwrap()
   assert_eq(build.positional_args, ["vault", "out", "--bogus"])
   assert_eq(build.args.get("output-dir"), Some(["dist"]))
+}
+
+///|
+test "explain covers output ownership and source coverage diagnostics" {
+  for code in ["E016", "W001", "W002", "source_coverage", "private_source_coverage"] {
+    assert_true(explain_error_code(code).unwrap().contains(code))
+    assert_true(list_error_codes().contains(code))
+  }
 }

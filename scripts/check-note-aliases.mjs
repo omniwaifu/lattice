@@ -1,10 +1,10 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, unlinkSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const root = mkdtempSync(join(tmpdir(), 'lattice-note-aliases-'));
-const cli = resolve('_build/js/debug/build/kurisu/lattice/cmd/main/main.js');
 const content = join(root, 'content');
 mkdirSync(join(content, 'research'), { recursive: true });
 mkdirSync(join(root, 'templates'));
@@ -12,13 +12,13 @@ mkdirSync(join(content, 'data'));
 writeFileSync(join(root, 'templates/page.html'), '<html><body>{{content}}{{backlinks}}</body></html>');
 writeFileSync(join(root, 'collections.cfg'), `[notes]\nschema = title:String,tags:Optional[Array[String]]\ndir = ${content}/research\n`);
 const config = join(root, 'site.cfg');
-writeFileSync(config, `wikilink_aliases = true\ntitle = Knowledge\nbase_url = https://example.test\ntemplate_dir = ${root}/templates\ncollections_file = ${root}/collections.cfg\n`);
+writeFileSync(config, `wikilink_aliases = true\ntitle = Knowledge\nbase_url = https://example.test\ntemplates_dir = ${root}/templates\ncollections_file = ${root}/collections.cfg\n`);
 const output = join(root, 'dist');
 const note = join(content, 'research/research.md');
 writeFileSync(note, '---\ntitle: Research\ntags: [Research]\naliases: ["Field Guide", "Research Handbook"]\n---\n## Evidence\n\nMeasured results.\n');
 writeFileSync(join(content, 'research/hub.md'), '---\ntitle: Hub\n---\nRead [[Field Guide#Evidence|the evidence]] and [[Research Handbook]].\n');
 function run(command, extra = []) {
- return spawnSync(process.execPath, [cli, command, content, '-o', output, '--config', config, ...extra], { cwd: root, encoding: 'utf8' });
+ return spawnSync(executable, [...cliPrefix, command, content, '-o', output, '--config', config, ...extra], { cwd: root, encoding: 'utf8' });
 }
 const checked = run('check');
 assert.equal(checked.status, 0, checked.stdout + checked.stderr);

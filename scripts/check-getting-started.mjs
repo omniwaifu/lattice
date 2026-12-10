@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
@@ -17,14 +17,13 @@ const namedBlock = (path, language) => {
   return blocks(text, language)[0];
 };
 const root = mkdtempSync(join(tmpdir(), 'lattice-getting-started-'));
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const write = (path, contents) => {
   assert.equal(typeof contents, 'string', `missing snippet for ${path}`);
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), contents);
 };
 const run = (args) => {
-  const result = spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  const result = spawnSync(executable, [...cliPrefix, ...args], { cwd: root, encoding: 'utf8', timeout: 30_000 });
   assert.ifError(result.error);
   assert.equal(result.status, 0, `${args.join(' ')}\n${result.stdout}${result.stderr}`);
 };
@@ -85,7 +84,7 @@ try {
   const port = reserve.address().port;
   await new Promise(resolve => reserve.close(resolve));
   const previewArgs = preview.trim().slice('node "$LATTICE_CLI" '.length).split(/\s+/);
-  const child = spawn(process.execPath, [cli, ...previewArgs, '--port', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(executable, [...cliPrefix, ...previewArgs, '--port', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   let diagnostics = ''; child.stdout.on('data', b => diagnostics += b); child.stderr.on('data', b => diagnostics += b);
   try {
     let served = false;

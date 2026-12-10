@@ -14,6 +14,7 @@ fn public_audience_source(visibility : String, body : String, draft? : Bool = fa
 ///|
 test "public audience requires both explicit fresh output and static allowlist" {
   let config = public_audience_fixture("requirements")
+  defer publication_cleanup(config)
   let ordinary = @builder.build(config, @cache.empty(config.output_dir), audience=Some(@builder.Audience::Public))
   assert_true(ordinary.errors > 0)
   assert_false(@builder.inventory(config, audience=Some(@builder.Audience::Public)).ready)
@@ -28,6 +29,7 @@ test "public audience requires both explicit fresh output and static allowlist" 
 ///|
 test "public audience excludes private and missing visibility across source kinds" {
   let config = public_audience_fixture("source_kinds")
+  defer publication_cleanup(config)
   for (path, visibility, sentinel) in [
     ("posts/alpha.md", "public", "PUBLIC_COLLECTION_SENTINEL"),
     ("posts/beta.md", "private", "PRIVATE_COLLECTION_SENTINEL"),
@@ -67,6 +69,7 @@ test "public audience excludes private and missing visibility across source kind
 test "public audience draft readiness cannot grant private publication" {
   for include_drafts in [false, true] {
     let base = public_audience_fixture("drafts_" + include_drafts.to_string())
+    defer publication_cleanup(base)
     let config = { ..base, include_drafts, }
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", "PUBLIC_DRAFT_SENTINEL", draft=true))
     @fs.write_string_to_file(config.content_dir + "/posts/beta.md", public_audience_source("private", "PRIVATE_DRAFT_SENTINEL", draft=true))
@@ -88,6 +91,7 @@ test "public audience validates excluded frontmatter before selection" {
     "---\nvisibility: private\ntitle without separator\n---\nINVALID\n",
   ] {
     let config = public_audience_fixture("invalid_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", source)
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
     assert_true(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length() > 0)
@@ -99,6 +103,7 @@ test "public audience validates excluded frontmatter before selection" {
 ///|
 test "private collection slug cannot suppress public root discovery" {
   let config = public_audience_fixture("root_discovery")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("private", "PRIVATE_COLLISION_SENTINEL"))
   @fs.write_string_to_file(config.content_dir + "/alpha.md", public_audience_source("public", "PUBLIC_ROOT_COLLISION_SENTINEL"))
   assert_true(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
@@ -112,6 +117,7 @@ test "private collection slug cannot suppress public root discovery" {
 test "public audience mandates wiki and ordinary local Markdown checks" {
   for index, body in ["[[does-not-exist]]", "[missing](/does-not-exist/)"] {
     let config = public_audience_fixture("mandatory_links_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", body))
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
     assert_true(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length() > 0)
@@ -123,6 +129,7 @@ test "public audience mandates wiki and ordinary local Markdown checks" {
 ///|
 test "public audience checks selected 404 at its actual route" {
   let config = public_audience_fixture("public_404")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", "# Public destination\nDestination."))
   @fs.write_string_to_file(config.content_dir + "/404.md", public_audience_source("public", "PUBLIC_404_SENTINEL [destination](posts/alpha/)"))
   assert_true(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
@@ -135,11 +142,13 @@ test "public audience checks selected 404 at its actual route" {
 test "public 404 broken links block but excluded 404 embeds never enter planning" {
   for index, body in ["[[missing]]", "[missing](missing/)"] {
     let config = public_audience_fixture("broken_404_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/404.md", public_audience_source("public", body))
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
   }
   for index, visibility in ["private", ""] {
     let config = public_audience_fixture("excluded_404_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/404.md", public_audience_source(visibility, "PRIVATE_404_EMBED ![[missing.png]] [[missing]] [missing](missing/)"))
     assert_true(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
     assert_eq(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Audience::Public)).errors, 0)
@@ -151,6 +160,7 @@ test "public 404 broken links block but excluded 404 embeds never enter planning
 test "public audience resolves selected wiki aliases while denying excluded local redirects" {
   for index, reference in ["[[Secret Name]]", "[secret](/old-secret/)"] {
     let base = public_audience_fixture("denied_collision_" + index.to_string())
+    defer publication_cleanup(base)
     let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path) + "static_allowlist = []\nwikilink_aliases = true\n").unwrap(), }
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", "---\ntitle: Public\ndate: 2026-01-02\nvisibility: public\naliases: [Secret Name]\nredirect_from: [/old-secret/]\n---\n" + reference + "\n")
     @fs.write_string_to_file(config.content_dir + "/posts/beta.md", "---\ntitle: Private\ndate: 2026-01-02\nvisibility: private\naliases: [Secret Name]\nredirect_from: [/old-secret/]\n---\nPRIVATE_BODY\n")
@@ -170,6 +180,7 @@ test "public audience resolves selected wiki aliases while denying excluded loca
 ///|
 test "public check uses nonpublishing fresh destination rules" {
   let config = public_audience_fixture("check_fresh")
+  defer publication_cleanup(config)
   assert_eq(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length(), 0)
   assert_false(@fs.path_exists(config.output_dir))
   @fs.create_dir(config.output_dir)
@@ -182,6 +193,7 @@ test "public check uses nonpublishing fresh destination rules" {
 ///|
 test "omitted and explicit none audience retain legacy source compatibility" {
   let config = publication_fixture("audience_legacy")
+  defer publication_cleanup(config)
   assert_true(@builder.inventory(config).ready)
   assert_true(@builder.inventory_with_fragments(config, audience=None).0.ready)
   assert_eq(@builder.check(config, audience=None).violations.length(), 0)
@@ -193,6 +205,7 @@ test "omitted and explicit none audience retain legacy source compatibility" {
 test "public audience denies excluded homepage even when generated home exists" {
   for index, reference in ["[[index]]", "[home](/)"] {
     let config = public_audience_fixture("excluded_home_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/index.md", public_audience_source("private", "PRIVATE_HOME"))
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", reference))
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
@@ -201,8 +214,37 @@ test "public audience denies excluded homepage even when generated home exists" 
 }
 
 ///|
+test "public audience denies direct links to an excluded collection homepage alias" {
+  let base = public_audience_fixture("excluded_collection_home")
+  defer publication_cleanup(base)
+  let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path) + "static_allowlist = []\nroot_page = beta\n").unwrap() }
+  @fs.write_string_to_file(config.content_dir + "/posts/beta.md", public_audience_source("private", "Private home"))
+  @fs.write_string_to_file(config.content_dir + "/index.md", public_audience_source("public", "Alternate home"))
+  @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", "[home](/index.html)"))
+  let result = @builder.inventory(config, fresh_output=true, audience=Some(@builder.Public))
+  assert_true(result.diagnostics.any(d => d.kind == Some(@lint.PublicationVisibilityError) && d.message.contains("/index.html")))
+  assert_false(result.ready)
+}
+
+///|
+test "public typed reference to a private target reports the boundary at the field" {
+  let config = public_audience_fixture("excluded_ref")
+  defer publication_cleanup(config)
+  @fs.write_string_to_file(config.collections_path.unwrap(),
+    "[posts]\nschema = title:String,date:Date,related:Optional[Array[Ref]]\ndir = " + config.content_dir + "/posts\n")
+  @fs.write_string_to_file(config.content_dir + "/posts/beta.md", public_audience_source("private", "Private target"))
+  let source = config.content_dir + "/posts/alpha.md"
+  @fs.write_string_to_file(source,
+    "---\ntitle: Alpha\ndate: 2026-01-02\nvisibility: public\nrelated: [beta]\n---\nBody")
+  let result = @builder.check(config, audience=Some(@builder.Public))
+  assert_true(result.violations.any(v => v.kind == @lint.PublicationVisibilityError && v.path == source && v.line == Some(5)))
+  assert_false(@fs.path_exists(config.output_dir))
+}
+
+///|
 test "public audience checks excluded references before final owner pruning" {
   let config = public_audience_fixture("superseded_reference")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", "[[secret]] [secret](/secret/)"))
   @fs.write_string_to_file(config.content_dir + "/secret.md", public_audience_source("private", "PRIVATE_SECRET"))
   @fs.write_string_to_file(config.content_dir + "/posts/beta.md", "---\ntitle: Replacement\ndate: 2026-01-02\nvisibility: public\nredirect_from: [/posts/alpha/]\n---\nPublic replacement.\n")
@@ -215,6 +257,7 @@ test "public audience checks excluded references before final owner pruning" {
 test "public audience fails closed on unreadable candidate source kinds" {
   for index, relative in ["posts/broken.md", "standalone/broken.md", "broken.md", "404.md"] {
     let config = public_audience_fixture("read_error_" + index.to_string())
+    defer publication_cleanup(config)
     let path = config.content_dir + "/" + relative
     if @fs.path_exists(path) { @fs.remove_file(path) }
     @fs.create_dir(path)
@@ -229,6 +272,7 @@ test "public audience fails closed on unreadable candidate source kinds" {
 test "public audience mandates ordinary Markdown image destinations" {
   for index, body in ["![missing image](/missing.png)"] {
     let config = public_audience_fixture("missing_image_" + index.to_string())
+    defer publication_cleanup(config)
     @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", body))
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
     assert_true(@builder.check(config, audience=Some(@builder.Audience::Public)).violations.length() > 0)
@@ -239,6 +283,7 @@ test "public audience mandates ordinary Markdown image destinations" {
 ///|
 test "public 404 validates self heading and root relative destination" {
   let config = public_audience_fixture("404_fragments")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("public", "# Destination\nPublic destination."))
   @fs.write_string_to_file(config.content_dir + "/404.md", public_audience_source("public", "# Not found\n[here](#not-found) [destination](/posts/alpha/#destination)\n[[alpha]] [[alpha#Destination]] [[#Not found]]"))
   assert_true(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Audience::Public)).ready)
@@ -256,6 +301,7 @@ test "public 404 validates self heading and root relative destination" {
 ///|
 test "public audience denies excluded source paths even when copied assets match" {
   let base = publication_fixture("audience_source_asset_collision")
+  defer publication_cleanup(base)
   let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path) + "static_allowlist = [\"posts/beta.md\"]\n").unwrap(), }
   @fs.create_dir(config.content_dir + "/static/posts")
   @fs.write_string_to_file(config.content_dir + "/static/posts/beta.md", "Explicit public static content.")
@@ -271,6 +317,7 @@ test "public audience denies excluded source paths even when copied assets match
 test "public audience resolves typed references only against selected canonical sources" {
   for index, field_type in ["Array[Ref]", "Optional[Array[Ref]]"] {
     let config = public_audience_fixture("typed_reference_collision_" + index.to_string())
+    defer publication_cleanup(config)
     let collections_path = config.collections_path.unwrap()
     @fs.write_string_to_file(collections_path,
       "[posts]\nschema = title:String,date:Date,related:" + field_type + "\ndir = " + config.content_dir + "/posts\n")
@@ -292,6 +339,7 @@ test "public audience resolves typed references only against selected canonical 
 test "public root discovery deduplicates default and explicit root collection files" {
   for mode in ["default", "explicit"] {
     let base = public_audience_fixture("root_collection_" + mode)
+    defer publication_cleanup(base)
     let config = if mode == "default" { { ..base, collections_path: None } } else {
       @fs.write_string_to_file(base.collections_path.unwrap(),
         "[posts]\nschema = title:String,date:Date\ndir = " + @path.Path(base.content_dir + "/posts/../.").resolve().to_string() + "\n")
@@ -316,6 +364,7 @@ test "public root discovery deduplicates default and explicit root collection fi
 ///|
 test "public root discovery deduplicates raw standalone files without suppressing distinct slugs" {
   let base = public_audience_fixture("root_standalone")
+  defer publication_cleanup(base)
   let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path) + "static_allowlist = []\nstandalone_dir = " + @path.Path(base.content_dir + "/posts/../.").resolve().to_string() + "\n").unwrap() }
   @fs.write_string_to_file(config.content_dir + "/posts/alpha.md", public_audience_source("private", "PRIVATE_COLLECTION_SENTINEL"))
   @fs.write_string_to_file(config.content_dir + "/alpha.md", public_audience_source("public", "PUBLIC_STANDALONE_SENTINEL"))
@@ -332,6 +381,7 @@ test "public root discovery deduplicates raw standalone files without suppressin
 ///|
 test "public audience rejects relative markdown source links to private notes even with allowlisted static collision" {
   let base = publication_fixture("audience_relative_md_private")
+  defer publication_cleanup(base)
   let config = {
     ..base,
     site: @config.parse(
@@ -424,6 +474,7 @@ test "public audience rejects relative markdown source links to private notes ev
 ///|
 test "private audience rejects output directory above configured publication output_dir" {
   let base = publication_fixture("audience_private_parent_overlap")
+  defer publication_cleanup(base)
   let parent_dir = base.output_dir + "-parent"
   let nested_public = parent_dir + "/public"
   let config = {

@@ -1,6 +1,7 @@
 ///|
 test "trailing array commas preserve typed arrays through publishing" {
   let config = publication_fixture("trailing_commas")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String,date:Date,weights:Optional[Array[Int]]\ndir = " +

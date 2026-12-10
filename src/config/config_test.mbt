@@ -484,17 +484,20 @@ test "config InvalidValue for bad feed_limit value" {
 }
 
 ///|
-test "config unknown top-level keys are ignored" {
-  let src = "title = Example\n" +
-    "base_url = https://example.test\n" +
-    "unknown_key = some_value\n" +
-    "another_unknown = 42\n"
-  match @config.parse(src) {
-    Ok(cfg) => {
-      assert_eq(cfg.title, "Example")
-      assert_eq(cfg.base_url, "https://example.test")
+test "config reports the key and line for unknown site, collection, and data settings" {
+  let src = "title = Example\nbase_url = https://example.test\n"
+  for (line, context, key) in [
+    (3, "", "outptu_dir"),
+    (4, "[[collections]]\n", "shcema"),
+    (4, "[[data]]\n", "reqiured"),
+  ] {
+    match @config.parse(src + context + key + " = value\n") {
+      Err(InvalidLine(actual, message)) => {
+        assert_eq(actual, line)
+        assert_true(message.contains(key))
+      }
+      _ => fail("expected an unknown setting diagnostic")
     }
-    Err(_) => assert_true(false)
   }
 }
 

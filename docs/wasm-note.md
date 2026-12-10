@@ -24,12 +24,10 @@ collection schemas, draft publication, templates, filesystem/vault discovery,
 URL policies, or output publication. It inherits the existing Markdown syntax
 and rendering behavior. Existing public APIs are unchanged.
 
-Treat note text and link-map URLs as trusted inputs. Existing Markdown
-intentionally passes raw HTML through, and link-map URLs are not checked for
-dangerous schemes. WASM and worker isolation do not make the returned HTML safe
-for DOM insertion. If inputs are untrusted, the host must sanitize the returned
-HTML under its own policy before inserting it into the DOM. This boundary does
-not add a sanitizer or change existing rendering behavior.
+Treat note text and link-map URLs as trusted inputs. The [Markdown renderer](markdown.md)
+suppresses active schemes in link and image attributes. Authored raw HTML and
+shortcodes can still produce HTML a host would want to restrict. Sanitize
+untrusted output under the host's own policy before inserting it into the DOM.
 
 ## Host ABI and verification
 

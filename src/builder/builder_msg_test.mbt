@@ -13,13 +13,13 @@ fn count_messages_with_prefix(messages : Array[String], prefix : String) -> Int 
 
 ///|
 test "build result messages contain progress header" {
-  let root = "./_tmp_builder_messages_header"
+  let root = @fixtures.new_root("builder_messages_header")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -87,13 +87,13 @@ test "build result messages contain progress header" {
 
 ///|
 test "incremental build skips each page exactly once — no doubled [skip] messages" {
-  let root = "./_tmp_builder_incremental_skip_dedup"
+  let root = @fixtures.new_root("builder_incremental_skip_dedup")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)

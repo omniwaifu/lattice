@@ -1,6 +1,7 @@
 ///|
 test "literal path backslashes survive published and indexed bodies" {
   let fixture = publication_fixture("literal_backslashes")
+  defer publication_cleanup(fixture)
   @fs.write_string_to_file(
     fixture.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n" +

@@ -6,4 +6,5 @@ import {
 
 import {
   "kurisu/lattice/src/frontmatter" @frontmatter,
+  "kurisu/lattice/tests/fixtures" @fixtures,
 } for "test"

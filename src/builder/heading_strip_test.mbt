@@ -7,6 +7,7 @@ test "renderer boundaries publish inline HTML titles across source page kinds" {
       "# <math><mi><svg><title>Icon</title></svg></mi></math>", "# <math><annotation-xml encoding='text&#47;html'><svg><title>Icon</title></svg></annotation-xml></math>",
     ] {
     let config = publication_fixture("body_no_h1_boundary")
+    defer publication_cleanup(config)
     for
       location in [
         "/posts/alpha.md", "/standalone/about.md", "/index.md", "/404.md",
@@ -49,6 +50,7 @@ test "renderer boundaries publish inline HTML titles across source page kinds" {
 ///|
 test "body_no_h1 keeps later IDs footnotes and tag badges" {
   let config = publication_fixture("body_no_h1_metadata")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../collections.cfg",
     "[posts]\nschema = title:String,date:Date,tags:Optional[Array[String]]\ndir = " +
@@ -89,6 +91,7 @@ test "body_no_h1 retains main's raw HTML fallback" {
       ("Intro.\n\n# Later\n", "<p>Intro.</p>\n<h1 id=\"later\">Later</h1>\n"),
     ] {
     let config = publication_fixture("body_no_h1_raw")
+    defer publication_cleanup(config)
     @fs.write_string_to_file(
       config.content_dir + "/posts/alpha.md",
       "---\ntitle: Alpha\ndate: 2026-01-02\n---\n" + body,
@@ -109,6 +112,7 @@ test "body_no_h1 retains main's raw HTML fallback" {
 ///|
 test "stripped heading diagnostics still prevent publication" {
   let config = publication_fixture("body_no_h1_diagnostic")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   @fs.write_string_to_file(
     path, "---\ntitle: Alpha\ndate: 2026-01-02\n---\n# {{< image src=\"/chart.png\" >}}\n\nBody.\n",

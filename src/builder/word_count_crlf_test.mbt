@@ -21,6 +21,7 @@ test "CRLF whitespace and code fences retain word-count semantics" {
 ///|
 test "CRLF notes publish the same count and reading time as LF notes" {
   let config = publication_fixture("word_count_crlf")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../templates/page.html",
     "<p>{{word_count}} words; {{reading_time}}</p>",

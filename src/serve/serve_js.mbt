@@ -72,7 +72,10 @@ extern "js" fn serve_control_js(operation : String, port : Int, root : String) -
   #|         const type = mime[path.extname(file).toLowerCase()] || 'application/octet-stream';
   #|         if (type.startsWith('text/html')) {
   #|           const html = bytes.toString('utf8');
-  #|           bytes = Buffer.from(/<\/body\s*>/i.test(html) ? html.replace(/<\/body\s*>/i, script + '$&') : html + script);
+  #|           const closers = html.matchAll(/<\/body[\t\n\f\r ]*>/gi);
+  #|           let end = html.length;
+  #|           for (const closer of closers) end = closer.index;
+  #|           bytes = Buffer.from(html.slice(0, end) + script + html.slice(end));
   #|         }
   #|         send(code, bytes, type);
   #|       };

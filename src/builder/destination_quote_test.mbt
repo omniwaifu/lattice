@@ -1,6 +1,7 @@
 ///|
 test "quoted link and image destinations publish without extra attributes" {
   let config = publication_fixture("destination_quote")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n[x](/doc\"data-probe=\"yes?x=%22&plus=a+b#frag)\n\n![Chart](/img.png\\\"data-probe=\\\"yes?x=%2F&plus=a+b#frag)\n",

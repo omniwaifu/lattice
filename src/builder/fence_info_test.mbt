@@ -1,6 +1,7 @@
 ///|
 test "invalid fence info keeps published links and search excerpts visible" {
   let config = publication_fixture("fence_info")
+  defer publication_cleanup(config)
   let body = "```bad`info\n[[beta|Guide]]\n\nVisible paragraph.\n"
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
@@ -47,6 +48,7 @@ test "invalid fence info keeps published links and search excerpts visible" {
 ///|
 test "invalid fence info cannot hide broken wikilinks from check" {
   let config = publication_fixture("fence_info_missing")
+  defer publication_cleanup(config)
   let path = config.content_dir + "/posts/alpha.md"
   @fs.write_string_to_file(
     path, "---\ntitle: Alpha\ndate: 2026-01-02\n---\n```bad`info\n[[missing]]\n",

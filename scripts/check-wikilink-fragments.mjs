@@ -1,8 +1,8 @@
+import { executable, cliPrefix } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root = mkdtempSync(join(tmpdir(), 'lattice-fragment-check-'));
 const content = join(root, 'content');
@@ -21,8 +21,7 @@ writeFileSync(target, page('## New Heading'));
 writeFileSync(join(templates, 'page.html'), '<article>{{content}}</article>');
 const config = join(root, 'site.cfg');
 writeFileSync(config, `title = Fragment Test\nbase_url = https://example.test\ntemplates_dir = ${templates}\noutput_dir = ${output}\ncollections_file = ${collections}\n`);
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const run = (command) => spawnSync(process.execPath, [cli, command, content, '-c', config, ...(command === 'check' ? ['--format', 'json'] : [])], { encoding: 'utf8', timeout: 30_000 });
+const run = (command) => spawnSync(executable, [...cliPrefix, command, content, '-c', config, ...(command === 'check' ? ['--format', 'json'] : [])], { encoding: 'utf8', timeout: 30_000 });
 const check = () => {
   const result = run('check');
   assert.ok(result.stdout.includes('{\n  "violations"'), result.stdout + result.stderr);
@@ -89,9 +88,12 @@ writeFileSync(join(content, 'static.md'), page('## Authored'));
 writeFileSync(join(content, 'static/index.html'), '<div id="asset">Static</div>');
 assertLink('[[Static#Authored]]', false);
 assertLink('[[Static#asset]]', true);
-// A self redirect is the final owner and has no authored heading IDs.
+// A self redirect conflicts with its own page even if the fragment exists.
 writeFileSync(target, '---\ntitle: Fixture\nredirect_from: [/target/]\n---\n## Redirected\n');
-assertLink('[[Target#Redirected]]', false);
+writeFileSync(source, page('[[Target#Redirected]]'));
+assert.ok(check().violations.some(v => v.kind === 'output_conflict' && v.path === target));
+writeFileSync(target, page('## Redirected'));
+assertLink('[[Target#Redirected]]', true);
 // Final tag template data must reflect removal of overwritten tagged pages.
 writeFileSync(join(content, 'tags.md'), page('## Authored'));
 writeFileSync(join(content, 'posts.md'), '---\ntitle: Shadow\ntags: [Lost]\n---\n## Gone\n');
@@ -147,7 +149,7 @@ console.log(`Final HTML fragments, templates, overwrites and read-only check pas
   writeFileSync(collections, `[wiki]\nschema = title:String\ndir = ${notes}\n`);
   const config = join(root, 'site.cfg');
   writeFileSync(config, `title = Local Alias\nbase_url = https://example.test\noutput_dir = ${output}\ntemplates_dir = ${templates}\ncollections_file = ${collections}\n`);
-  const run = (command) => spawnSync(process.execPath, [cli, command, content, '-c', config, ...(command === 'check' ? ['--format', 'json'] : [])], { encoding: 'utf8', timeout: 30_000 });
+  const run = (command) => spawnSync(executable, [...cliPrefix, command, content, '-c', config, ...(command === 'check' ? ['--format', 'json'] : [])], { encoding: 'utf8', timeout: 30_000 });
   const valid = run('check');
   assert.equal(valid.status, 0, valid.stdout + valid.stderr);
   assert.ok(!existsSync(output), 'local-fragment check must not publish');

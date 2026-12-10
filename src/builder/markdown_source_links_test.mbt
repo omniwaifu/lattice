@@ -34,6 +34,7 @@ fn source_links_fixture(name : String) -> @builder.BuildConfig raise {
 ///|
 test "links to Markdown sources publish as page URLs" {
   let config = source_links_fixture("source_links")
+  defer publication_cleanup(config)
   let built = @builder.build(config, @cache.empty(config.output_dir))
   assert_eq(built.errors, 0)
   let alpha = @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html")
@@ -52,6 +53,7 @@ test "links to Markdown sources publish as page URLs" {
 ///|
 test "the local link audit judges source links by their published page" {
   let config = source_links_fixture("source_links_audit")
+  defer publication_cleanup(config)
   let messages = @builder.check(config, local_links=true).violations
     .map(v => v.message)
   let expected = [

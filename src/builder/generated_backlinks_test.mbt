@@ -1,6 +1,7 @@
 ///|
 test "a page template with a bare backlinks slot still renders the 404 page" {
   let config = publication_fixture("generated_backlinks")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/../templates/page.html",
     "<html><head><title>{{title}}</title></head><body>{{content}}<aside>{{backlinks}}</aside></body></html>\n",

@@ -4,7 +4,7 @@
   "rules": [
     {
       "id": "preserve_typed_content_validation",
-      "source": "AGENTS.md: Core thesis; README.md: Structural Guarantees",
+      "source": "AGENTS.md: Working contracts; README.md: Structural Guarantees",
       "severity": "advisory",
       "globs": [
         "src/schema/**/*.mbt",

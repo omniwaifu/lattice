@@ -1,6 +1,7 @@
 ///|
 test "schema fields with spaces validate their exact frontmatter keys" {
   let config = publication_fixture("spaced_fields")
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.collections_path.unwrap(),
     "[posts]\nschema = title:String, date:Date, creation date:Optional[String], review date:Optional[Date]\ndir = " +

@@ -19,7 +19,7 @@ test "visible page title is separate escaped text, not a split document title" {
   ).unwrap()
   assert_eq(
     @template.render_template(tpl, slots, Map([])).unwrap(),
-    "<title>Pipes | Site & <notes> | Site</title><h1>Pipes | Site &amp; &lt;notes&gt;</h1>",
+    "<title>Pipes | Site &amp; &lt;notes&gt; | Site</title><h1>Pipes | Site &amp; &lt;notes&gt;</h1>",
   )
   let generated = build_template_slots(
     "Archive", "", "", "", "/archive/", "Site", "", "", "", "", "https://example.test",

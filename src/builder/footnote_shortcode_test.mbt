@@ -1,6 +1,7 @@
 ///|
 test "article footnote shortcode errors reject cached edits without publication" {
   let config = publication_fixture("footnote_shortcode_edit")
+  defer publication_cleanup(config)
   let header = "---\ntitle: Research Notes\ndate: 2026-01-02\n---\n"
   let valid = header +
     "Evidence[^source].\n\n[^source]: {{< image src=\"/chart.png\" alt=\"Data chart\" >}}\n"
@@ -71,6 +72,7 @@ test "invalid rendered footnotes prevent first publication across page kinds" {
       "/posts/alpha.md", "/standalone/about.md", "/index.md", "/404.md",
     ] {
     let config = publication_fixture("footnote_shortcode_first")
+    defer publication_cleanup(config)
     let path = config.content_dir + location
     @fs.write_string_to_file(
       path, "---\ntitle: Reference\ndate: 2026-01-02\n---\nText.\n\n[^unused]: {{< unknown_note >}}\n",

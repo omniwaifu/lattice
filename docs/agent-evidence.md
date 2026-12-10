@@ -234,7 +234,7 @@ pages do not currently have this collection-schema opt-in.
 
 The publisher exports `supersedes: [{ title, url }]` only for surviving authored
 source and destination pages. Self-links and repeated destinations are omitted;
-hidden drafts and destinations replaced by generated/static/redirect output
+hidden drafts and destinations replaced by generated or static output
 are omitted. Cached rebuilds recompute this projection. Public-audience typed
 references crossing into excluded identities fail publication under the existing
 boundary audit, rather than publishing private names. This is not a claim that

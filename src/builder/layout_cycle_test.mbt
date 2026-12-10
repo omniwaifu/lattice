@@ -1,6 +1,7 @@
 ///|
 test "layout cycle diagnostics preserve published workshop output and recover" {
   let config = publication_fixture("layout_cycle")
+  defer publication_cleanup(config)
   let templates = config.site.templates_dir.unwrap()
   @fs.write_string_to_file(
     templates + "/page.html",
@@ -78,6 +79,7 @@ test "layout cycle diagnostics preserve published workshop output and recover" {
 ///|
 test "include cycle diagnostics keep their category in check and build" {
   let config = publication_fixture("include_cycle_diagnostic")
+  defer publication_cleanup(config)
   let templates = config.site.templates_dir.unwrap()
   let page = templates + "/page.html"
   @fs.write_string_to_file(

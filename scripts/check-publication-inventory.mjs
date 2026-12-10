@@ -1,11 +1,10 @@
+import { executable, cliPrefix, native } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
-const cli = fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'lattice-inventory-'));
 const content = join(root, 'content');
 const out = join(root, 'dist');
@@ -37,8 +36,8 @@ fs.openSync = (path, flags, ...args) => {
 };
 syncBuiltinESMExports();
 `);
-const run = (command, args = [], readonly = command === 'inventory') => spawnSync(process.execPath, [
-  ...(readonly ? ['--import', hook] : []), cli, command, content, '-o', out, '--config', config, ...args,
+const run = (command, args = [], readonly = command === 'inventory') => spawnSync(executable, [
+  ...(!native && readonly ? ['--import', hook] : []), ...cliPrefix, command, content, '-o', out, '--config', config, ...args,
 ], { cwd: root, encoding: 'utf8', timeout: 30_000 });
 const snapshot = (dir) => {
   if (!existsSync(dir)) return null;

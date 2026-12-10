@@ -73,7 +73,7 @@ schema = canonical_url:Url, og_url:Optional[Url]
 schema = category:Slug, subsection:Optional[Slug]
 schema = related_post:Ref[posts], featured:Optional[Ref]
 schema = related_posts:Array[Ref[posts]]
-schema = title:String, rating:Float(min=0.0,max=5.0), weight:Optional[Float]
+schema = title:String, rating:Float(min=0.0,max=5.0), confidence:Optional[Float]
 schema = title:String, published_at:Date(after=2020-01-01,before=2030-01-01)
 schema = title:String, published_at:DateTime(after=2026-01-01T00:00:00Z)
 schema = title:String(minlen=5), excerpt:String(maxlen=160)
@@ -123,8 +123,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-status = published
+title: My Post
+status: published
 ---
 ```
 
@@ -132,8 +132,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-status = pubished  # typo: missing 'l'
+title: My Post
+status: pubished  # typo: missing 'l'
 ---
 ```
 
@@ -147,7 +147,7 @@ This catches typos and domain violations at build time, not at template render t
 
 ## URL fields
 
-The `Url` type constrains a string field to URL-shaped values. A valid URL must start with `http://`, `https://`, or `/` (relative path). Empty strings are rejected.
+A `Url` field accepts an HTTP or HTTPS URL with a host, or a site-relative path beginning with a single slash. Spaces, control characters, double quotes, angle brackets, backticks and backslashes are rejected. Percent-encode these characters when they are part of a URL.
 
 Example declaration:
 
@@ -159,8 +159,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-canonical_url = https://example.com/posts/my-post
+title: My Post
+canonical_url: https://example.com/posts/my-post
 ---
 ```
 
@@ -168,8 +168,8 @@ Also valid (relative URL):
 
 ```md
 ---
-title = My Post
-canonical_url = /posts/my-post
+title: My Post
+canonical_url: /posts/my-post
 ---
 ```
 
@@ -177,8 +177,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-canonical_url = not-a-url
+title: My Post
+canonical_url: not-a-url
 ---
 ```
 
@@ -204,8 +204,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-category = getting-started
+title: My Post
+category: getting-started
 ---
 ```
 
@@ -213,8 +213,8 @@ Also valid:
 
 ```md
 ---
-title = My Post
-category = tutorial-2026
+title: My Post
+category: tutorial-2026
 ---
 ```
 
@@ -222,8 +222,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-category = Getting Started
+title: My Post
+category: Getting Started
 ---
 ```
 
@@ -266,8 +266,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-related_post = getting-started
+title: My Post
+related_post: getting-started
 ---
 ```
 
@@ -275,8 +275,8 @@ Also valid (array of refs):
 
 ```md
 ---
-title = My Post
-related_posts = [intro, advanced-guide, faq]
+title: My Post
+related_posts: [intro, advanced-guide, faq]
 ---
 ```
 
@@ -284,8 +284,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-related_post = non-existent-page
+title: My Post
+related_post: non-existent-page
 ---
 ```
 
@@ -325,10 +325,10 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-priority = 3
-score = 85
-percent = 50
+title: My Post
+priority: 3
+score: 85
+percent: 50
 ---
 ```
 
@@ -336,8 +336,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-priority = 0
+title: My Post
+priority: 0
 ---
 ```
 
@@ -363,15 +363,15 @@ The syntax is:
 Example declarations:
 
 ```cfg
-schema = title:String, rating:Float(min=0.0,max=5.0), weight:Optional[Float]
+schema = title:String, rating:Float(min=0.0,max=5.0), confidence:Optional[Float]
 ```
 
 Valid frontmatter:
 
 ```md
 ---
-title = My Post
-rating = 4.5
+title: My Post
+rating: 4.5
 ---
 ```
 
@@ -379,8 +379,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-rating = -1.0
+title: My Post
+rating: -1.0
 ---
 ```
 
@@ -413,8 +413,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My Post
-published_at = 2025-06-15
+title: My Post
+published_at: 2025-06-15
 ---
 ```
 
@@ -422,8 +422,8 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = My Post
-published_at = 2019-12-31
+title: My Post
+published_at: 2019-12-31
 ---
 ```
 
@@ -456,8 +456,8 @@ Valid frontmatter:
 
 ```md
 ---
-title = My First Post
-excerpt = A short introduction to the blog
+title: My First Post
+excerpt: A short introduction to the blog
 ---
 ```
 
@@ -465,7 +465,7 @@ Invalid frontmatter (build error):
 
 ```md
 ---
-title = Hi
+title: Hi
 ---
 ```
 
@@ -483,9 +483,9 @@ Content files start with a `---` block. In the example site:
 
 ```md
 ---
-title = Welcome to the Example Site
-date = 2024-01-15
-tags = [intro, lattice, demo]
+title: Welcome to the Example Site
+date: 2024-01-15
+tags: [intro, lattice, demo]
 ---
 # Welcome
 ```
@@ -505,10 +505,10 @@ A valid `posts` frontmatter block for the example schema:
 
 ```md
 ---
-title = Typed Frontmatter
-date = 2024-02-02
-tags = [schemas, moonbit]
-draft = false
+title: Typed Frontmatter
+date: 2024-02-02
+tags: [schemas, moonbit]
+draft: false
 ---
 ```
 
@@ -516,9 +516,9 @@ A valid `projects` frontmatter block for the example projects schema:
 
 ```md
 ---
-title = Docs Portal
-status = active
-description = Documentation site showcasing templates, tags, and navigation.
+title: Docs Portal
+status: active
+description: Documentation site showcasing templates, tags, and navigation.
 ---
 ```
 
@@ -528,8 +528,8 @@ Missing a required field:
 
 ```md
 ---
-title = Missing Date
-tags = [intro]
+title: Missing Date
+tags: [intro]
 ---
 ```
 
@@ -541,9 +541,9 @@ Wrong type:
 
 ```md
 ---
-title = Wrong Tags
-date = 2024-03-01
-tags = intro
+title: Wrong Tags
+date: 2024-03-01
+tags: intro
 ---
 ```
 
@@ -556,9 +556,9 @@ Wrong scalar type:
 
 ```md
 ---
-title = Wrong Draft
-date = 2024-03-01
-draft = "false"
+title: Wrong Draft
+date: 2024-03-01
+draft: "false"
 ---
 ```
 

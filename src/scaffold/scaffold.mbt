@@ -1162,7 +1162,7 @@ let structural_post : String =
   #|
   #|## Wikilinks
   #|
-  #|Internal links use [[my-project]] syntax, resolved against the full site index. A broken wikilink is a build error, not a 404 for your visitors.
+  #|Internal links use [[my-project]] syntax, resolved against the full site index. A broken wikilink fails `lattice check`. Ordinary builds warn. Use `lattice build --strict-wikilinks` to reject broken links before publication.
   #|
   #|## Redirects
   #|
@@ -1202,6 +1202,18 @@ let sample_project : String =
   #|- `date` — must be after 2020-01-01
   #|
   #|Try changing `priority` to `99` or `status` to `unknown` and run `lattice build ./content` to see actionable error messages.
+  #|
+
+///|
+/// The site header and 404 page both link to this root page.
+let home_page : String =
+  #|---
+  #|title: Home
+  #|---
+  #|
+  #|# Welcome
+  #|
+  #|Start with [[welcome|the welcome post]] or explore [[my-project|the sample project]].
   #|
 
 ///|
@@ -1414,6 +1426,10 @@ pub fn scaffold_site(target_dir : String) -> Result[Unit, String] {
     Err(e) => return Err(e)
   }
   match write_file(projects + "/my-project.md", sample_project) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
+  }
+  match write_file(content + "/index.md", home_page) {
     Ok(_) => ()
     Err(e) => return Err(e)
   }

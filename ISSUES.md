@@ -2,7 +2,7 @@
 
 > **Auditor**: MoonBit code auditor pass  
 > **Scope**: `src/` — all packages  
-> **Date**: 2025-07-12
+> **History**: The refactoring recorded below landed on 2026-03-28 in `5814b9c`.
 
 ---
 
@@ -10,13 +10,13 @@
 
 The codebase is a well-structured static site generator ("Lattice") written in MoonBit. The architecture is modular with clear separation of concerns. However, the audit uncovered significant code duplication, handrolled implementations that should be replaced with stdlib equivalents, and opportunities to reduce maintenance burden.
 
-**Audit results — all completed:**
+**Results from the original refactor**
+
 - ✅ Created `src/strutil/` shared utility package with 35+ centralized functions
 - ✅ Migrated **all 20 packages** to use `@strutil` instead of local duplicates
 - ✅ Fixed slug case-insensitive `.md` extension stripping bug
 - ✅ Replaced handrolled insertion sort with shared `insertion_sort` utility
 - ✅ Net reduction: **-1180 lines** (2324 removed, 1144 added including strutil package)
-- ✅ All 360 tests pass
 
 ---
 
@@ -63,7 +63,7 @@ Centralized commonly-needed string/char primitives that were previously duplicat
 | Package | Functions Migrated | Lines Removed |
 |---------|:---:|:---:|
 | `slug` | `char_at` | 5 |
-| `vault` | `char_at`, `to_lowercase`, `escape_html` | 45 |
+| `vault` (since removed) | `char_at`, `to_lowercase`, `escape_html` | 45 |
 | `wikilink` | `char_at`, `substr`, `trim`, `slugify` | 90 |
 | `tags` | `char_at`, `trim`, `escape_html` | 64 |
 | `sitemap` | `char_at`, `escape_xml_text`, `trim`, `normalize_base_url`, `absolute_url`, `is_digit` | 106 |
@@ -102,14 +102,8 @@ The html package has specialized JSON-LD rendering that escapes `<`, `>`, `&` as
 
 ### P2 — `src/builder/builder.mbt` & `src/template/template.mbt` size / duplication
 
-- `src/builder/builder.mbt` (~8.3k lines, `prepare_output` ~2.2k lines, `check` ~840 lines, parallel `process_document` and `process_document_for_lint`) is the main source of potential `check` vs `build` drift. Recent features have been cleanly split into sibling files (`private_audience.mbt`, `passage_retention.mbt`, `output_plan.mbt`, etc.); continuing that pattern will reduce maintenance risk.
-- `src/template/template.mbt` (`render_parts`) still has duplicated conditional-block rendering logic.
-
-### P2 — Slugifier punctuation handling
-
-**File:** `src/slug/slug.mbt` — `slugify_n`
-
-Latin accented characters are now transliterated (`café` → `cafe`), but URL-breaking ASCII punctuation (`?`, `#`, `%`, `:`, `"`, `<`, `>`) still passes through verbatim. Tracked for the real-vault compatibility pass in `TODO.md`.
+- The CLI uses shared preparation and destination preflight for build, check and inventory. Redirect ownership is resolved in `src/builder/redirects.mbt`. Keep these paths together when changing publication behavior.
+- `src/template/template.mbt` still has duplicated conditional-block rendering logic.
 
 ---
 
@@ -119,18 +113,18 @@ Latin accented characters are now transliterated (`café` → `cafe`), but URL-b
 - ✅ Fixed HTML attribute escaping in `src/markdown/markdown.mbt`: switched footnote `id`/`href` and callout `class` attributes from `escape_html_body` to `escape_html_attr`.
 - ✅ Fixed UTF-16 handling: `@strutil.substr` now uses native string slicing instead of looping UTF-16 code units through `unsafe_to_char`, and `TString(minlen, maxlen)` in `src/schema/schema.mbt` counts Unicode scalar values with scalar-safe error truncation.
 - ✅ Tightened `TUrl` validation in `src/schema/schema.mbt` to reject bare schemes (`http://`), protocol-relative URLs (`//...`), and whitespace/control characters.
-- ✅ Fixed `category_class` hyphen preservation in `src/vault/vault.mbt` and documented `should_exclude_from_index` as organizational-only (not a publication/visibility boundary).
+- ✅ Fixed category hyphen handling in the former vault module. Current source selection uses the reserved `visibility` field.
 - ✅ Removed residual local `trim_ws`, `split_lines*`, and `starts_with_collections` duplicates in `frontmatter`, `collections`, `config`, and `data`.
 - ✅ Deduplicated `current_unix_second` / `current_millis` / `today_ymd` into `src/watch/watch.mbt` using `@env.now()`, eliminating the native unused-package warning (`moon check --target native --deny-warn` is now clean).
 - ✅ Previously open P2 items resolved in earlier commits: RFC 3339 datetime validation in `src/rss/rss.mbt` and deprecated mutual-recursion syntax in `src/builder/builder.mbt`.
-- ✅ Deduplicated this file (previously contained two pasted copies of the July 2025 audit).
+- ✅ Deduplicated this file (previously contained two pasted copies of the original audit).
 
 ---
 
 ## Positive Observations
 
 - **Clean error types**: The project uses typed error enums/suberrors consistently (e.g., `CacheError`, `ConfigError`, `CollectionsError`, `ShortcodeError`), making error handling explicit and exhaustive.
-- **Strong test & fixture coverage**: 1,732 JS workspace tests plus 35+ end-to-end scripts in `scripts/check-baseline.sh`.
+- **Strong test & fixture coverage**: Target suites and shared JS/native CLI fixtures run through the reliability workflow.
 - **Clear module boundaries**: Each package has a focused responsibility with clean public APIs.
 - **Defensive publication architecture**: `OutputPlan::contained_path` and fail-closed visibility/audience guards enforce structural boundaries before writes.
 - **Zero warnings**: Both `moon check --target js --deny-warn` and `moon check --target native --deny-warn` pass cleanly.

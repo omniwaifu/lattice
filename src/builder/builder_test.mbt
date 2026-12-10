@@ -457,13 +457,13 @@ test "render_archive_index generates HTML with year headings and month links" {
 
 ///|
 test "build uses per-collection page template override" {
-  let root = "./_tmp_builder_collection_template"
+  let root = @fixtures.new_root("builder_collection_template")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -570,13 +570,13 @@ test "template total_pages slot parses and renders" {
 
 ///|
 test "build with paginated index template exposes page_num and total_pages" {
-  let root = "./_tmp_builder_pagination_template"
+  let root = @fixtures.new_root("builder_pagination_template")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -691,14 +691,14 @@ test "build with paginated index template exposes page_num and total_pages" {
 
 ///|
 test "build uses per-collection page_size override from inline collections" {
-  let root = "./_tmp_builder_inline_collection_page_size_override"
+  let root = @fixtures.new_root("builder_inline_collection_page_size_override")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let notes_root = content_root + "/notes"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(notes_root)
@@ -796,13 +796,13 @@ test "build uses per-collection page_size override from inline collections" {
 
 ///|
 test "build inline collections fall back to global page_size" {
-  let root = "./_tmp_builder_inline_collection_page_size_global"
+  let root = @fixtures.new_root("builder_inline_collection_page_size_global")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -879,13 +879,13 @@ test "build inline collections fall back to global page_size" {
 
 ///|
 test "build inline collections without page_size does not paginate" {
-  let root = "./_tmp_builder_inline_collection_page_size_none"
+  let root = @fixtures.new_root("builder_inline_collection_page_size_none")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1018,13 +1018,13 @@ test "count_words_markdown heading lines counted as words" {
 
 ///|
 test "build populates table_of_contents slot from content headings" {
-  let root = "./_tmp_builder_toc"
+  let root = @fixtures.new_root("builder_toc")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1108,13 +1108,13 @@ test "build populates table_of_contents slot from content headings" {
 
 ///|
 test "build table_of_contents slot is empty when page has no headings" {
-  let root = "./_tmp_builder_toc_empty"
+  let root = @fixtures.new_root("builder_toc_empty")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1193,13 +1193,13 @@ test "build table_of_contents slot is empty when page has no headings" {
 
 ///|
 test "build table_of_contents slot is empty when toc disabled" {
-  let root = "./_tmp_builder_toc_disabled"
+  let root = @fixtures.new_root("builder_toc_disabled")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1281,13 +1281,13 @@ test "build table_of_contents slot is empty when toc disabled" {
 
 ///|
 test "build table_of_contents depth filters deeper headings" {
-  let root = "./_tmp_builder_toc_depth"
+  let root = @fixtures.new_root("builder_toc_depth")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1369,13 +1369,13 @@ test "build table_of_contents depth filters deeper headings" {
 
 ///|
 test "draft post is excluded from collection index when --drafts is false" {
-  let root = "./_tmp_builder_draft_excluded"
+  let root = @fixtures.new_root("builder_draft_excluded")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1485,13 +1485,13 @@ test "draft post is excluded from collection index when --drafts is false" {
 
 ///|
 test "draft post is included when --drafts flag is true" {
-  let root = "./_tmp_builder_draft_included"
+  let root = @fixtures.new_root("builder_draft_included")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1600,13 +1600,13 @@ test "draft post is included when --drafts flag is true" {
 
 ///|
 test "page without draft key is always included" {
-  let root = "./_tmp_builder_no_draft_key"
+  let root = @fixtures.new_root("builder_no_draft_key")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1693,12 +1693,12 @@ test "page without draft key is always included" {
 
 ///|
 test "build emits json ld for content pages and homepage root copy" {
-  let root = "./_tmp_builder_json_ld"
+  let root = @fixtures.new_root("builder_json_ld")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1814,13 +1814,13 @@ test "build emits json ld for content pages and homepage root copy" {
 
 ///|
 test "template tags slot renders space-separated tag links" {
-  let root = "./_tmp_template_tags_slot"
+  let root = @fixtures.new_root("template_tags_slot")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1912,13 +1912,13 @@ test "template tags slot renders space-separated tag links" {
 
 ///|
 test "template tags slot is empty for pages without tags" {
-  let root = "./_tmp_template_tags_empty"
+  let root = @fixtures.new_root("template_tags_empty")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -1995,13 +1995,13 @@ test "template tags slot is empty for pages without tags" {
 
 ///|
 test "template year/month/day slots are empty for pages without date" {
-  let root = "./_tmp_template_date_empty"
+  let root = @fixtures.new_root("template_date_empty")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2080,13 +2080,13 @@ test "template year/month/day slots are empty for pages without date" {
 
 ///|
 test "prev/next post slots populated in collection" {
-  let root = "./_tmp_prev_next_navigation_slots"
+  let root = @fixtures.new_root("prev_next_navigation_slots")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2201,13 +2201,13 @@ test "prev/next post slots populated in collection" {
 
 ///|
 test "per-page template override via frontmatter" {
-  let root = "./_tmp_per_page_template_override"
+  let root = @fixtures.new_root("per_page_template_override")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2324,13 +2324,13 @@ test "per-page template override via frontmatter" {
 
 ///|
 test "per-page template override warns on missing template file" {
-  let root = "./_tmp_per_page_template_missing"
+  let root = @fixtures.new_root("per_page_template_missing")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2441,13 +2441,13 @@ test "per-page template override warns on missing template file" {
 
 ///|
 test "redirect pages generated from redirect_from frontmatter" {
-  let root = "./_tmp_builder_redirects"
+  let root = @fixtures.new_root("builder_redirects")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2466,6 +2466,12 @@ test "redirect pages generated from redirect_from frontmatter" {
       "---\n\n" +
       "This is the new location.\n",
     ),
+  )
+
+  let competing_source = posts_root + "/z.md"
+  @fs.write_string_to_file(
+    competing_source,
+    "---\ntitle: Another post\ndate: 2026-03-12\nredirect_from: [/old-path/]\n---\nBody.\n",
   )
 
   assert_true(
@@ -2523,7 +2529,10 @@ test "redirect pages generated from redirect_from frontmatter" {
 
   // Build should succeed
   assert_eq(result.errors, 0)
-  // Should report 2 redirects
+  assert_true(
+    result.diagnostics.any(d => d.code == Some("W001") && d.path == Some(competing_source)),
+  )
+  // The competing claim leaves the original two stubs on disk.
   assert_eq(result.redirect_count, 2)
 
   // Check redirect for /old-path/
@@ -2554,13 +2563,13 @@ test "check reports TemplateSlotError when template references undeclared schema
   // Validates the structural contract: {{page.field}} in a template must
   // correspond to a field declared in the collection schema. A mismatch is
   // caught at --check time rather than silently rendering empty at build time.
-  let root = "./_tmp_check_template_schema_mismatch"
+  let root = @fixtures.new_root("check_template_schema_mismatch")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2624,13 +2633,13 @@ test "check reports TemplateSlotError when template references undeclared schema
 
 ///|
 test "check reports no TemplateSlotError when template fields match schema" {
-  let root = "./_tmp_check_template_schema_match"
+  let root = @fixtures.new_root("check_template_schema_match")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -2695,14 +2704,14 @@ test "check reports no TemplateSlotError when template fields match schema" {
 
 ///|
 test "standalone pages render to root-level URLs without collection prefix" {
-  let root = "./_tmp_builder_standalone"
+  let root = @fixtures.new_root("builder_standalone")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let standalone_root = content_root + "/standalone"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(standalone_root)
@@ -2827,13 +2836,13 @@ test "standalone pages render to root-level URLs without collection prefix" {
 
 ///|
 test "standalone page missing title reports build error" {
-  let root = "./_tmp_builder_standalone_notitle"
+  let root = @fixtures.new_root("builder_standalone_notitle")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = content_root + "/standalone"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(data_root)
@@ -2902,13 +2911,13 @@ test "standalone page missing title reports build error" {
 
 ///|
 test "root-level index.md renders to dist/index.html as homepage" {
-  let root = "./_tmp_builder_root_index"
+  let root = @fixtures.new_root("builder_root_index")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3030,13 +3039,13 @@ test "root-level index.md renders to dist/index.html as homepage" {
 
 ///|
 test "root page slug conflicts with collection slug reports error" {
-  let root = "./_tmp_builder_root_conflict"
+  let root = @fixtures.new_root("builder_root_conflict")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3120,13 +3129,13 @@ test "root page slug conflicts with collection slug reports error" {
 
 ///|
 test "404.md in content root is not treated as root page" {
-  let root = "./_tmp_builder_root_404"
+  let root = @fixtures.new_root("builder_root_404")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3246,12 +3255,12 @@ test "reading_time_minutes returns Some(10) for 2250 words" {
 
 ///|
 test "build emits content-index.json with kind and reading_time" {
-  let root = "./_tmp_builder_content_index"
+  let root = @fixtures.new_root("builder_content_index")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3328,12 +3337,12 @@ test "build emits content-index.json with kind and reading_time" {
 
 ///|
 test "build content-index standalone page has kind standalone" {
-  let root = "./_tmp_builder_content_index_standalone"
+  let root = @fixtures.new_root("builder_content_index_standalone")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = root + "/standalone"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(data_root)
@@ -3397,12 +3406,12 @@ test "build content-index standalone page has kind standalone" {
 
 ///|
 test "build emits collection_index entry in content-index.json" {
-  let root = "./_tmp_builder_content_index_coll_idx"
+  let root = @fixtures.new_root("builder_content_index_coll_idx")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3479,14 +3488,14 @@ test "build accumulates validation errors across collection and standalone pages
   // files before reporting, not stop at the first failure. This test creates
   // a collection page with a missing required field AND a standalone page with
   // a missing required field, then asserts both errors appear in diagnostics.
-  let root = "./_tmp_builder_accumulate_errors"
+  let root = @fixtures.new_root("builder_accumulate_errors")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let standalone_root = content_root + "/standalone"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(standalone_root)
@@ -3601,13 +3610,13 @@ test "build accumulates validation errors across collection and root pages" {
   // Same as above but with root-level pages instead of standalone.
   // Root pages (content/*.md) should also be validated even when
   // collection pages have errors.
-  let root = "./_tmp_builder_accumulate_root_errors"
+  let root = @fixtures.new_root("builder_accumulate_root_errors")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -3834,13 +3843,13 @@ test "sort_collection_pages weight with equal weights preserves relative order" 
 
 ///|
 test "standalone page with per-page template override via frontmatter" {
-  let root = "./_tmp_builder_standalone_template_override"
+  let root = @fixtures.new_root("builder_standalone_template_override")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = content_root + "/standalone"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(data_root)
@@ -3934,13 +3943,13 @@ test "standalone page with per-page template override via frontmatter" {
 
 ///|
 test "root-level about.md with per-page template override via frontmatter" {
-  let root = "./_tmp_builder_root_template_override"
+  let root = @fixtures.new_root("builder_root_template_override")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4038,13 +4047,13 @@ test "root-level about.md with per-page template override via frontmatter" {
 
 ///|
 test "wikilinks between root page and collection page resolve correctly" {
-  let root = "./_tmp_builder_root_wikilinks"
+  let root = @fixtures.new_root("builder_root_wikilinks")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4140,13 +4149,13 @@ test "wikilinks between root page and collection page resolve correctly" {
 
 ///|
 test "standalone page redirect_from generates redirect stubs" {
-  let root = "./_tmp_builder_standalone_redirect"
+  let root = @fixtures.new_root("builder_standalone_redirect")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = content_root + "/standalone"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(data_root)
@@ -4222,13 +4231,13 @@ test "standalone page redirect_from generates redirect stubs" {
 
 ///|
 test "root page redirect_from generates redirect stubs" {
-  let root = "./_tmp_builder_root_redirect"
+  let root = @fixtures.new_root("builder_root_redirect")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4322,12 +4331,12 @@ test "root page redirect_from generates redirect stubs" {
 
 ///|
 test "root page content-index entry has kind page" {
-  let root = "./_tmp_builder_content_index_root_page"
+  let root = @fixtures.new_root("builder_content_index_root_page")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4409,14 +4418,14 @@ test "root page content-index entry has kind page" {
 
 ///|
 test "standalone page appears in sitemap" {
-  let root = "./_tmp_builder_standalone_sitemap"
+  let root = @fixtures.new_root("builder_standalone_sitemap")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = content_root + "/standalone"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(posts_root)
@@ -4506,13 +4515,13 @@ test "standalone page appears in sitemap" {
 
 ///|
 test "root page with description populates meta description in output" {
-  let root = "./_tmp_builder_root_description"
+  let root = @fixtures.new_root("builder_root_description")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4598,14 +4607,14 @@ test "root page with description populates meta description in output" {
 
 ///|
 test "standalone page with backlinks from collection page" {
-  let root = "./_tmp_builder_standalone_backlinks"
+  let root = @fixtures.new_root("builder_standalone_backlinks")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let standalone_root = content_root + "/standalone"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(standalone_root)
   ensure_dir_test(posts_root)
@@ -4729,13 +4738,13 @@ test "is_non_content_file does not exclude genuine content files" {
 
 ///|
 test "README.md in content root is not treated as root page" {
-  let root = "./_tmp_builder_root_readme"
+  let root = @fixtures.new_root("builder_root_readme")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4852,13 +4861,13 @@ test "render_redirect_page escapes special chars in URL" {
 
 ///|
 test "stats returns page count, word count, and schema summary for a collection" {
-  let root = "./_tmp_builder_stats"
+  let root = @fixtures.new_root("builder_stats")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -4939,13 +4948,13 @@ test "stats returns page count, word count, and schema summary for a collection"
 test "check detects broken wikilink as BrokenWikilink violation" {
   // Core structural thesis test: a [[nonexistent]] link must surface as
   // a BrokenWikilink violation in check mode, not silently disappear.
-  let root = "./_tmp_builder_check_broken_wikilink"
+  let root = @fixtures.new_root("builder_check_broken_wikilink")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -5017,13 +5026,13 @@ test "build with broken wikilink renders page as warning not error" {
   // In build mode, unresolved wikilinks produce warnings but don't abort
   // the page render. The structural thesis requires check mode for strict
   // enforcement; build mode produces output for permissive workflows.
-  let root = "./_tmp_builder_build_broken_wikilink"
+  let root = @fixtures.new_root("builder_build_broken_wikilink")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -5103,13 +5112,13 @@ test "build with broken wikilink renders page as warning not error" {
 ///|
 test "failed build preserves valid and invalid page output" {
   // Synthetic content verifies the site-wide publication gate.
-  let root = "./_tmp_builder_partial_failure"
+  let root = @fixtures.new_root("builder_partial_failure")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -5418,14 +5427,14 @@ test "check detects TRef pointing to non-existent slug" {
   // Two collections: "posts" with a TRef(None) field and "pages" with a simple
   // schema. The post references a slug that does not exist anywhere in the
   // page index — this must surface as a SchemaError in check mode.
-  let root = "./_tmp_builder_tref_nonexistent_slug"
+  let root = @fixtures.new_root("builder_tref_nonexistent_slug")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let pages_root = content_root + "/pages"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(pages_root)
@@ -5512,14 +5521,14 @@ test "check detects TRef collection constraint violation" {
   // the value references a slug that exists in "projects" — wrong collection.
   // This is the tightest structural guarantee: not just "does the slug exist?"
   // but "does it exist in the *right* collection?"
-  let root = "./_tmp_builder_tref_wrong_collection"
+  let root = @fixtures.new_root("builder_tref_wrong_collection")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let projects_root = content_root + "/projects"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(projects_root)
@@ -5618,14 +5627,14 @@ test "check passes for valid TRef field" {
   // Same setup as "nonexistent slug" test, but the referenced slug actually
   // exists in the page index — no SchemaError should be produced for the
   // TRef field.
-  let root = "./_tmp_builder_tref_valid"
+  let root = @fixtures.new_root("builder_tref_valid")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let pages_root = content_root + "/pages"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(pages_root)
@@ -5708,13 +5717,13 @@ test "check passes for valid TRef field" {
 test "check passes for absent Optional TRef" {
   // A page with an Optional[Ref(...)] field that simply omits the field.
   // No violation should be produced — the field is optional and absent.
-  let root = "./_tmp_builder_tref_optional_absent"
+  let root = @fixtures.new_root("builder_tref_optional_absent")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -5773,12 +5782,12 @@ test "check passes for absent Optional TRef" {
 
 ///|
 test "build content-index body_text populated on cache-hit rebuild" {
-  let root = "./_tmp_builder_cache_hit_body_text"
+  let root = @fixtures.new_root("builder_cache_hit_body_text")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -5882,11 +5891,11 @@ test "build content-index body_text populated on cache-hit rebuild" {
 
 ///|
 test "build emits collection and tag indexes with maximum positive page size" {
-  let root = "./_tmp_builder_pagination_max_size"
+  let root = @fixtures.new_root("builder_pagination_max_size")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(content_root + "/data")
@@ -5956,13 +5965,13 @@ test "build emits collection and tag indexes with maximum positive page size" {
 ///|
 test "check ignores wikilink examples in tilde fences but validates real links" {
   // Code examples must not become structural link errors.
-  let root = "./_tmp_builder_check_tilde_wikilink"
+  let root = @fixtures.new_root("builder_check_tilde_wikilink")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)
@@ -6033,13 +6042,13 @@ test "check ignores wikilink examples in tilde fences but validates real links" 
 ///|
 test "check validates indented fence-like paragraphs consistently with rendering" {
   // The renderer treats indented fence markers as paragraph text.
-  let root = "./_tmp_builder_check_indented_fence"
+  let root = @fixtures.new_root("builder_check_indented_fence")
+  defer @fixtures.remove_tree(root)
   let content_root = root + "/content"
   let posts_root = content_root + "/posts"
   let data_root = content_root + "/data"
   let templates_root = root + "/templates"
   let output_root = root + "/dist"
-  ensure_dir_test(root)
   ensure_dir_test(content_root)
   ensure_dir_test(posts_root)
   ensure_dir_test(data_root)

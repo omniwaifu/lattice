@@ -194,7 +194,7 @@ pub fn escape_html_body(s : String) -> String {
 }
 
 ///|
-/// Escape text for HTML attribute context (&, <, >, ").
+/// Escape text for single- or double-quoted HTML attributes.
 pub fn escape_html_attr(s : String) -> String {
   let buf = StringBuilder()
   for c in s {
@@ -203,6 +203,7 @@ pub fn escape_html_attr(s : String) -> String {
       '<' => buf.write_string("&lt;")
       '>' => buf.write_string("&gt;")
       '"' => buf.write_string("&quot;")
+      '\'' => buf.write_string("&#39;")
       _ => buf.write_char(c)
     }
   }
@@ -722,6 +723,37 @@ fn numeric_reference(s : String, pos : Int) -> (Char, Int)? {
 }
 
 ///|
+/// Decode the named and numeric character references shared by Markdown text
+/// and the publication's plain-text index. Width is measured in UTF-16 units.
+pub fn html_character_reference(s : String, pos : Int) -> (Char, Int)? {
+  guard pos >= 0 && pos < s.length() && s[pos] == '&' else { return None }
+  if starts_with_at(s, pos, "&#") { return numeric_reference(s, pos) }
+  let mut end = pos + 1
+  while end < s.length() && end - pos <= 7 && char_at(s, end).is_ascii_alphabetic() {
+    end = end + 1
+  }
+  guard end < s.length() && s[end] == ';' else { return None }
+  let value = match s[pos + 1:end] {
+    "amp" | "AMP" => '&'
+    "lt" | "LT" => '<'
+    "gt" | "GT" => '>'
+    "quot" | "QUOT" => '"'
+    "apos" => '\''
+    "copy" | "COPY" => '©'
+    "reg" | "REG" => '®'
+    "nbsp" => ' '
+    "mdash" => '—'
+    "ndash" => '–'
+    "hellip" => '…'
+    "trade" => '™'
+    "laquo" => '«'
+    "raquo" => '»'
+    _ => return None
+  }
+  Some((value, end - pos + 1))
+}
+
+///|
 /// Strip HTML tags from a string, decode basic named and valid numeric entities,
 /// and collapse whitespace into single spaces. Returns clean
 /// plaintext for content indexing. Supported inline tags preserve adjacency;
@@ -830,29 +862,7 @@ pub fn strip_html_tags_with_boundaries(
     let c = char_at(stripped, j)
     if c == '&' {
       // Attempt entity decode; fall back to literal '&' if unknown
-      let mut decoded_char = '&'
-      let mut skip = 1
-      if starts_with_at(stripped, j, "&amp;") {
-        decoded_char = '&'
-        skip = 5
-      } else if starts_with_at(stripped, j, "&lt;") {
-        decoded_char = '<'
-        skip = 4
-      } else if starts_with_at(stripped, j, "&gt;") {
-        decoded_char = '>'
-        skip = 4
-      } else if starts_with_at(stripped, j, "&quot;") {
-        decoded_char = '"'
-        skip = 6
-      } else if starts_with_at(stripped, j, "&apos;") {
-        decoded_char = '\''
-        skip = 6
-      } else if starts_with_at(stripped, j, "&#") {
-        match numeric_reference(stripped, j) {
-          Some((c, width)) => { decoded_char = c; skip = width }
-          None => ()
-        }
-      }
+      let (decoded_char, skip) = html_character_reference(stripped, j).unwrap_or(('&', 1))
       if decoded_char == ' ' || decoded_char == '\n' || decoded_char == '\t' || decoded_char == '\r' {
         if !prev_ws { out.write_char(' '); prev_ws = true }
       } else {

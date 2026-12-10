@@ -43,7 +43,7 @@ pub fn label_to_slug(tag : String) -> String {
   without_markdown_extension(tag)
   .replace_all(old="\\", new="/")
   .split("/")
-  .map(segment => slugify(segment.to_owned()))
+  .map(segment => slugify(segment.to_owned(), tag_route=true))
   .join("/")
 }
 
@@ -152,10 +152,11 @@ fn transliterate_latin(c : Char) -> String {
 }
 
 ///|
-fn slugify(s : String) -> String {
+fn slugify(s : String, tag_route? : Bool = false) -> String {
   let buf = StringBuilder()
   for c in s.iter() {
-    if c == ' ' ||
+    if (tag_route && c is ('"' | '<' | '>' | ':' | '|' | '*')) ||
+      c == ' ' ||
       c == '_' ||
       c < ' ' ||
       c == '\u{7F}' ||

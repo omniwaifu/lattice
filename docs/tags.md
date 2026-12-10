@@ -4,19 +4,19 @@ Lattice provides first-class support for tagging content through typed frontmatt
 
 ## Frontmatter Configuration
 
-Tags are defined in collection schemas as `Array[String]`:
+In `collections.cfg`, declare tags as a string array.
 
-```toml
-[collections/posts]
-schema = "title:String, date:Date, tags:Optional[Array[String]]"
-dir = "./content/posts"
+```cfg
+[posts]
+schema = title:String, date:Date, tags:Optional[Array[String]]
+dir = ./content/posts
 ```
 
-```toml
+```yaml
 ---
-title = "Understanding Lattice Architecture"
-date = "2024-03-15"
-tags = [lattice, architecture, ssg]
+title: Understanding Lattice Architecture
+date: 2024-03-15
+tags: [lattice, architecture, ssg]
 ---
 ```
 
@@ -24,8 +24,8 @@ tags = [lattice, architecture, ssg]
 
 The default field name is `tags`, but this can be configured in `site.cfg`:
 
-```toml
-tags_field = "tags"
+```cfg
+tags_field = tags
 ```
 
 ## Tag Pages
@@ -35,8 +35,10 @@ root pages and standalone pages. Root and standalone pages accept the configured
 `tags_field` as an optional `Array[String]`; a tag used only by one of these pages
 still gets its own tag page. Member links use each page's canonical URL, including
 `/` for the root `index.md`. Authored pages whose output is replaced by a later
-collection index, redirect, asset or configured index file are excluded from tag
+collection index, asset or configured index file are excluded from tag
 members and counts. Pagination preserves the remaining authored-page order.
+For flat source directories, Lattice visits filenames in lexical order on every
+target. Within each page, tags retain their frontmatter order.
 This rule also applies when the content JSON index is disabled. Tags with no
 surviving members are omitted from the tags index. Their primary tag destination
 remains as an empty page to preserve existing generated-output precedence.
@@ -56,7 +58,13 @@ For each tag, Lattice generates:
 - `/tags/{tag-slug}/index.html` — lists all pages with that tag
 - Pagination support when many pages share a tag
 
-Example: For tag `lattice`, the URL is `/tags/lattice/`.
+The tag `lattice` is served at `/tags/lattice/`. Slash and backslash separate
+nested tag components. URL delimiters (`#`, `?`, `%`), ASCII controls, spaces,
+underscores and the filename punctuation `"`, `<`, `>`, `:`, `|`, `*` become
+hyphens. Empty and dot components are rejected. The display label retains its
+authored punctuation. For example, `HTML <tags>` has the route
+`/tags/html--tags-/`. Compare inventories when upgrading a site that used these
+characters in tag names.
 
 ### Tags Index Page
 

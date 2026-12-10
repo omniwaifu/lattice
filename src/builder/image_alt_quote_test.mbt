@@ -1,6 +1,7 @@
 ///|
 test "published image descriptions retain double quotes" {
   let config = image_alt_policy(publication_fixture("image_alt_quote"))
+  defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     "---\ntitle: Alpha\ndate: 2026-01-02\n---\n![He said \"hello\" & waved](/plot.png)\n",

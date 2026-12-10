@@ -229,7 +229,8 @@ test "collections reject Enum without opening bracket" {
     "dir = content/posts\n"
   match @collections.parse(src) {
     Ok(_) => assert_true(false)
-    Err(_) => assert_true(true)
+    Err(@collections.InvalidSchema("posts", msg)) => assert_true(msg.contains("expected '['"), msg~)
+    Err(_) => fail("expected an invalid schema")
   }
 }
 
@@ -240,7 +241,8 @@ test "collections reject Enum without closing bracket" {
     "dir = content/posts\n"
   match @collections.parse(src) {
     Ok(_) => assert_true(false)
-    Err(_) => assert_true(true)
+    Err(@collections.InvalidSchema("posts", msg)) => assert_true(msg.contains("expected ']'"), msg~)
+    Err(_) => fail("expected an invalid schema")
   }
 }
 
@@ -251,7 +253,8 @@ test "collections reject Enum with unquoted value" {
     "dir = content/posts\n"
   match @collections.parse(src) {
     Ok(_) => assert_true(false)
-    Err(_) => assert_true(true)
+    Err(@collections.InvalidSchema("posts", msg)) => assert_true(msg.contains("expected quoted string"), msg~)
+    Err(_) => fail("expected an invalid schema")
   }
 }
 
@@ -400,7 +403,8 @@ test "collections reject Date with unknown bound key" {
     "dir = content/posts\n"
   match @collections.parse(src) {
     Ok(_) => assert_true(false)
-    Err(_) => assert_true(true)
+    Err(@collections.InvalidSchema("posts", msg)) => assert_true(msg.contains("unexpected content in Date() bounds"), msg~)
+    Err(_) => fail("expected an invalid schema")
   }
 }
 
@@ -698,7 +702,8 @@ test "collections reject DateTime with unknown bound key" {
     "dir = content/events\n"
   match @collections.parse(src) {
     Ok(_) => assert_true(false)
-    Err(_) => assert_true(true)
+    Err(@collections.InvalidSchema("events", msg)) => assert_true(msg.contains("unexpected content in DateTime() bounds"), msg~)
+    Err(_) => fail("expected an invalid schema")
   }
 }
 

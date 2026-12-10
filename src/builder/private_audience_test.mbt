@@ -7,6 +7,7 @@ fn private_audience_fixture(name : String) -> @builder.BuildConfig raise {
 ///|
 test "private export requires fresh output explicit assets and content index" {
   let config = private_audience_fixture("requirements")
+  defer publication_cleanup(config)
   assert_true(@builder.build(config, @cache.empty(config.output_dir), audience=Some(@builder.Private)).errors > 0)
   assert_false(@builder.inventory(config, audience=Some(@builder.Private)).ready)
   for text in ["static_allowlist = []\n", "content_index_file = content-index.json\n"] {
@@ -21,6 +22,7 @@ test "private export requires fresh output explicit assets and content index" {
 ///|
 test "private export selects all declared audiences but leaves defaults protected" {
   let config = private_audience_fixture("sources")
+  defer publication_cleanup(config)
   for (path, visibility, body) in [
     ("posts/alpha.md", "private", "PRIVATE_COLLECTION_CANARY"),
     ("posts/beta.md", "public", "PUBLIC_COLLECTION_TEXT"),
@@ -59,6 +61,7 @@ test "private export selects all declared audiences but leaves defaults protecte
 test "private export retains draft readiness separately including 404" {
   for include_drafts in [false, true] {
     let base = private_audience_fixture("draft_" + include_drafts.to_string())
+    defer publication_cleanup(base)
     let config = { ..base, include_drafts }
     for path in ["posts/alpha.md", "404.md"] {
       @fs.write_string_to_file(config.content_dir + "/" + path, public_audience_source("private", "PRIVATE_DRAFT_CANARY", draft=true))
@@ -80,6 +83,7 @@ test "private export fails closed malformed visibility even hidden or custom 404
       "---\ntitle: Bad\nvisibility: private\nbroken frontmatter\n---\nCANARY",
     ] {
       let config = private_audience_fixture("invalid")
+      defer publication_cleanup(config)
       @fs.write_string_to_file(config.content_dir + "/" + path, source)
       assert_true(@builder.check(config, audience=Some(@builder.Private)).violations.length() > 0)
       assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Private)).ready)
@@ -94,6 +98,7 @@ test "private export audits wiki local links and 404 images before writes" {
   for path in ["posts/alpha.md", "404.md"] {
     for body in ["[[absent]]", "[missing](/absent/)", "![missing](/static/absent.png)", "![[absent.png]]"] {
       let config = private_audience_fixture("links")
+      defer publication_cleanup(config)
       @fs.write_string_to_file(config.content_dir + "/" + path, public_audience_source("private", body))
       assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Private)).ready)
       assert_true(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Private)).errors > 0)
@@ -106,6 +111,7 @@ test "private export audits wiki local links and 404 images before writes" {
 test "private export refuses overwritten content index" {
   for name in ["graph.json", "404.html", "search-index.json", "posts/alpha/index.html"] {
     let base = private_audience_fixture("index_ownership")
+    defer publication_cleanup(base)
     let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path).replace(old="https://example.test", new="/") + "static_allowlist = []\ncontent_index_file = " + name + "\n").unwrap() }
     assert_false(@builder.inventory(config, fresh_output=true, audience=Some(@builder.Private)).ready)
     let result = @builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Private))
@@ -117,6 +123,7 @@ test "private export refuses overwritten content index" {
 ///|
 test "private destination and origin guard applies before every preparation" {
   let base = private_audience_fixture("destination")
+  defer publication_cleanup(base)
   let public = base.site.output_dir.unwrap()
   for destination in [public, public + "/memory", public + "/../dist/memory"] {
     let config = { ..base, output_dir: destination }
@@ -140,6 +147,7 @@ test "private destination and origin guard applies before every preparation" {
 ///|
 test "private discovery is omitted even when enabled and public defaults survive" {
   let base = private_audience_fixture("discovery")
+  defer publication_cleanup(base)
   let config = { ..base, site: @config.parse(@fs.read_file_to_string(base.config_path).replace(old="https://example.test", new="/") + "static_allowlist=[]\ncontent_index_file=content-index.json\nsite_feed_enabled=true\nrobots_txt=true\n").unwrap() }
   assert_eq(@builder.build(config, @cache.empty(config.output_dir), fresh_output=true, audience=Some(@builder.Private)).errors, 0)
   for relative in ["feed.xml", "feed.json", "posts/feed.xml", "posts/feed.json", "sitemap.xml", "robots.txt"] {
