@@ -276,6 +276,10 @@ Pagination includes:
 - Page number display
 - Clean URLs (`/tags/page/2/`, `/tags/my-tag/page/3/`)
 
+When two generated tag pages need the same retained path, preparation fails
+with E016. For example, a nested tag `alpha/page/2` conflicts with page two of
+`alpha` if that page exists. Rename the tag to give each page its own URL.
+
 ## Examples
 
 See the example site for a working tag implementation:

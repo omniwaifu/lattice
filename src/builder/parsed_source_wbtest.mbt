@@ -1,5 +1,5 @@
 ///|
-test "prepare_output parses each discovered source file at most once across all phases" {
+test "prepare_output populates the shared parse cache once per discovered source" {
   let root = @fixtures.new_root("parsed_source_wb")
   defer @fixtures.remove_tree(root)
   let content = root + "/content"

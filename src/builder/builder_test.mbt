@@ -3122,9 +3122,11 @@ test "root page slug conflicts with collection slug reports error" {
     },
     @cache.empty(output_root),
   )
-  // The root hello.md should be skipped because the slug is already claimed
-  // by the posts collection — so no error, it just silently doesn't get rendered
-  assert_eq(result.errors, 0)
+  assert_true(result.errors > 0)
+  assert_true(result.diagnostics.any(d =>
+    d.kind == Some(@lint.DuplicateSlug) && d.path == Some(content_root + "/hello.md")
+  ))
+  assert_false(@fs.path_exists(output_root + "/posts/hello/index.html"))
 }
 
 ///|

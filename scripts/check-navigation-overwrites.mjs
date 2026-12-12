@@ -162,11 +162,20 @@ for (const mode of ['collection', 'standalone', 'root', 'homepage']) {
   const cachePath = join(fixture.output, '.lattice-cache');
   const legacyCache = JSON.parse(readFileSync(cachePath, 'utf8'));
   assert.ok(legacyCache.entries.some(e => e.slug === 'victim' && e.fingerprint));
+  // Exercise the actual v3 skip path before testing v2 migration.
+  const currentBytes = readFileSync(cachePath, 'utf8');
+  assert.equal(legacyCache.version, 3);
+  writeFileSync(sender, '---\ntitle: Sender\nredirect_from: ["/second/victim/"]\n---\n## Sender\n');
+  const blocked = fixture.invoke('build', [], 1);
+  assert.match(blocked, /E016/);
+  assert.match(blocked, /\[skip\] second\/victim/);
+  assert.equal(fixture.html('/second/victim/'), authoredPage);
+  assert.equal(readFileSync(cachePath, 'utf8'), currentBytes);
+
   legacyCache.version = 2;
   const legacyBytes = JSON.stringify(legacyCache);
   writeFileSync(cachePath, legacyBytes);
   writeFileSync(victimPath, stub);
-  writeFileSync(sender, '---\ntitle: Sender\nredirect_from: ["/second/victim/"]\n---\n## Sender\n');
   fixture.reject(sender);
   assert.equal(fixture.html('/second/victim/'), stub);
   assert.equal(readFileSync(cachePath, 'utf8'), legacyBytes);

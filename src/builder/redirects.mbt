@@ -7,6 +7,17 @@ priv struct RedirectClaim {
 }
 
 ///|
+/// Redirects are publication-relative URL paths. Decode once, before comparing
+/// ownership, so a link and its redirect always refer to the same file.
+fn redirect_destination(route : String) -> Result[String, String] {
+  if !route.has_prefix("/") || route.contains("?") || route.contains("#") ||
+    route.iter().any(c => c.is_whitespace()) {
+    return Err("expected a path starting with / without whitespace, query or fragment")
+  }
+  local_link_path(route, reject_dots=true).map(redirect_url_to_output_path)
+}
+
+///|
 /// Reserve authored and generated output first, including paths reused from
 /// cache. A redirect can add a route only while that destination is free.
 fn plan_redirects(
@@ -54,8 +65,19 @@ fn plan_redirects(
   claims.sort_by((left, right) => compare_code_units(left.source, right.source))
   let owners : Map[String, RedirectClaim] = Map([])
   for claim in claims {
+    let destination = match redirect_destination(claim.route) {
+      Ok(path) => path
+      Err(message) => {
+        diagnostics.push(build_error(
+          Some(claim.source), claim.line, None,
+          "redirect_from '" + claim.route + "': " + message,
+          kind=@lint.OutputConflict,
+        ))
+        continue
+      }
+    }
     let path = output.contained_path(
-      config.output_dir + "/" + redirect_url_to_output_path(claim.route),
+      config.output_dir + "/" + destination,
       false,
     ) catch {
       @fs.IOError(message) => {

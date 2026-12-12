@@ -225,7 +225,9 @@ pub fn should_skip(
   if force_rebuild {
     return false
   }
-  if !@fs.path_exists(output_path) {
+  // A directory at a retained HTML path must reach ordinary preflight.
+  let regular = @fs.is_file(output_path) catch { _ => false }
+  if !regular {
     return false
   }
   match lookup(store, slug) {

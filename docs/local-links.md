@@ -32,7 +32,11 @@ If `base_url` is `https://example.test/wiki` or `/wiki`, relative URLs resolve f
 UTF-8 path segments and fragments are decoded once; dot segments are normalized.
 Repeated path separators, encoded separators, backslashes, control characters and malformed escapes are
 rejected rather than guessing hosting-specific behavior. Fragment-only URLs
-refer to the source's canonical published page.
+refer to the source's canonical published page. Lattice adds the configured
+mount to generated wikilinks, Markdown source links and attachment embeds.
+For example, `[End](end.md)` can publish as `/wiki/notes/end/`. Same-page
+fragments such as `#here` remain local. A published custom `404.md` participates
+in the audit at `/404.html`.
 
 For `.html` and `.htm` destinations, a nonempty fragment must exist in the final HTML,
 including template IDs. Draft destinations are absent unless `--drafts` includes
@@ -43,8 +47,11 @@ are audited even when a custom template omits a referring block.
 
 Local asset links check file existence, but fragments inside PDF, SVG or other
 non-HTML assets are not interpreted. Explicit schemes (including same-origin
-`https:` links), protocol-relative URLs, raw HTML links, image destinations and
-shortcode-generated links are outside this audit. It does not crawl the network,
+`https:` links), protocol-relative URLs, raw HTML links and shortcode-generated
+links are outside this audit. Explicit public and private audiences also audit
+Markdown image destinations. An image keeps its literal URL even if a link to
+the same `.md` path resolves to an authored page. Ordinary mode skips image
+destinations. The audit does not crawl the network,
 follow redirects, validate external availability, infer source renames, or check
 extra aliases of a page's canonical route. Custom HTML `<base>` elements are
 reported as unsupported when a page has local links.

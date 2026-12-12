@@ -52,7 +52,7 @@ to a builder field.
 | `weight`, `toc_depth` | Integer |
 | `template`, `og_image` | String |
 | `visibility` | Exactly `public` or `private` |
-| `redirect_from` | Array of strings |
+| `redirect_from` | Array of [publication paths](build-safety.md#redirect-routes) such as `[/old-note/]` |
 
 Write `draft: true` to hide an unfinished page from ordinary publication.
 Values such as `yes`, `on`, `1` and `"true"` produce validation errors.

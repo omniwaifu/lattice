@@ -456,18 +456,20 @@ pub fn sort_collection_pages(
 ///|
 fn build_wikilink_map(
   resolved : Array[@wikilink.ResolvedWikilink],
+  base_url : String,
   body? : String = "",
   page_index? : Map[String, String] = Map([]),
 ) -> Map[String, String] {
+  let base = local_link_base_path(base_url)
   let m : Map[String, String] = Map([])
   for link in resolved {
     // Markdown source links use their own key; they cannot alias a wiki target.
     let key = if link.markdown_link { @markdown.markdown_link_key(link.raw.target) } else { link.raw.target }
-    m.set(key, link.url)
+    m.set(key, mounted_href(base, link.url))
   }
   for target in @markdown.extract_image_embeds(body) {
     let key = @markdown.image_embed_key(target)
-    if page_index.get(key) is Some(url) && url != "" { m.set(key, url) }
+    if page_index.get(key) is Some(url) && url != "" { m.set(key, mounted_href(base, url)) }
   }
   m
 }
@@ -1700,12 +1702,13 @@ fn template_error_kind(error : @template.TemplateError) -> @lint.ViolationType {
 fn check_template_frontmatter_refs(
   page_template : @template.Template?,
   template_path : String,
-  definition : @collections.CollectionDef,
+  collection_name : String,
+  schema : @schema.Schema,
   diagnostics : Array[@diagnostic.Diagnostic],
 ) -> Unit {
   guard page_template is Some(tpl) else { return }
   let valid_fields : Map[String, Bool] = Map([])
-  for field in definition.schema.fields {
+  for field in schema.fields {
     valid_fields.set(field.name, true)
   }
   for field in @template.collect_frontmatter_refs(tpl) {
@@ -1721,7 +1724,7 @@ fn check_template_frontmatter_refs(
           "}}' but field '" +
           field +
           "' is not declared in the '" +
-          definition.name +
+          collection_name +
           "' collection schema",
         }),
       )
@@ -2196,12 +2199,11 @@ fn collection_excluded_paths(collections : Array[@collections.CollectionDef]) ->
 ///
 /// These are files like `content/index.md` or `content/about.md` that sit
 /// directly in the content root but aren't part of any defined collection.
-/// Excludes well-known non-content files (404.md, README.md, etc.) and files
-/// whose slugs are already claimed by collections or standalone pages.
+/// Deduplicate discovered files by path. Distinct sources with a shared slug
+/// still need visibility classification and duplicate-slug diagnostics.
 fn collect_root_sources(
   content_dir : String,
-  slug_owner : Map[String, String],
-  collected_paths? : Map[String, Bool]? = None,
+  collected_paths : Map[String, Bool],
   allow_missing_frontmatter? : Bool = false,
   excluded_paths? : Array[String] = [],
   parsed? : ParsedSources? = None,
@@ -2220,36 +2222,21 @@ fn collect_root_sources(
         i = i + 1
         continue
       }
-      // Public discovery must not confuse an already collected file with a
-      // distinct root source that happens to share its slug.
-      if collected_paths is Some(paths) &&
-        paths.contains(public_source_path_key(content_dir + "/" + filename)) {
-        i = i + 1
-        continue
-      }
-      let file_slug = @slug.filename_to_slug(filename)
-      // Only include if no collection or standalone page has claimed this slug
-      match slug_owner.get(file_slug) {
-        None => {
-          let path = content_dir + "/" + filename
-          let content = @fs.read_file_to_string(path)
-          sources.push({
-            path,
-            filename,
-            slug: file_slug,
-            content,
-            fingerprint: @cache.fingerprint_for_source(path, content),
-            stamp: @watch.file_stamp(path),
-            link_targets: extract_link_targets(
-              content,
-              file_slug,
-              allow_missing_frontmatter~,
-              path=Some(path),
-              parsed~,
-            ),
-          })
-        }
-        Some(_) => () // slug already claimed, skip
+      if !collected_paths.contains(key) {
+        let path = content_dir + "/" + filename
+        let content = @fs.read_file_to_string(path)
+        let file_slug = @slug.filename_to_slug(filename)
+        sources.push({
+          path,
+          filename,
+          slug: file_slug,
+          content,
+          fingerprint: @cache.fingerprint_for_source(path, content),
+          stamp: @watch.file_stamp(path),
+          link_targets: extract_link_targets(
+            content, file_slug, allow_missing_frontmatter~, path=Some(path), parsed~,
+          ),
+        })
       }
     }
     i = i + 1
@@ -2850,8 +2837,8 @@ fn render_404_page(
   data_store : @data.DataStore,
   authored? : Array[Bool] = [],
   image_index? : Map[String, String] = Map([]),
-  selected_404? : Array[SourceFile]? = None,
-  private_export? : Bool = false,
+  selected_404~ : Array[SourceFile],
+  diagnostics~ : Array[@diagnostic.Diagnostic],
   markdown_sources? : Map[String, String] = Map([]),
   parsed? : ParsedSources? = None,
 ) -> Result[String, @diagnostic.Diagnostic] {
@@ -2864,20 +2851,10 @@ fn render_404_page(
     Ok(None) => (template_dir + "/page.html", Ok(templates.page))
     Err(msg) => (template_dir + "/404.html", Err(msg))
   }
-  let has_custom_404 = match selected_404 { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
   let url = "/404.html"
 
-  let (title, body_html, description, leading_h1_end) = if has_custom_404 {
-    let source = match selected_404 {
-      Some(sources) => sources[0].content
-      None => @fs.read_file_to_string(page_path) catch {
-        @fs.IOError(msg) => return Err(build_io_error(Some(page_path), None, None, "cannot read 404.md: " + msg))
-      }
-    }
-    // Guard the exact rendered snapshot, or the compatibility-mode reread.
-    if publication_visibility_violation(page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), private_export~, parsed~) is Some(violation) {
-      return Err(@diagnostic.of_lint_violation(violation))
-    }
+  let (title, body_html, description, leading_h1_end) = if !selected_404.is_empty() {
+    let source = selected_404[0].content
     match parse_frontmatter_cached(parsed, page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
       Err(e) => {
         let (line, detail) = e.location(offset=1)
@@ -2888,11 +2865,22 @@ fn render_404_page(
           return Err(build_error(Some(page_path), fm.field_line(err.field),
             None, "schema: " + err.field + ": " + err.message, kind=@lint.SchemaError))
         }
-        let resolved = if selected_404 is Some(_) {
-          @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index).0
-        } else { [] }
+        for violation in image_alt_violations(fm.body, page_path, config.site) {
+          diagnostics.push(@diagnostic.of_lint_violation(violation))
+        }
+        let (resolved, errors) = @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index)
+        for err in errors {
+          let (line, column) = fragment_link_location(source, err.link)
+          let message = "[[" + err.link.target + "]]: " + err.message
+          if err.ambiguous {
+            diagnostics.push(build_error(Some(page_path), line, column, message, kind=@lint.BrokenWikilink))
+          } else {
+            diagnostics.push(build_warning(Some(page_path), line, column, message, warning=Advisory(@lint.BrokenWikilink)))
+          }
+        }
         let wl_map = build_wikilink_map(
           resolved + resolve_markdown_source_links(fm.body, page_path, markdown_sources),
+          config.site.base_url,
           body=fm.body,
           page_index=image_index,
         )
@@ -3464,11 +3452,20 @@ fn process_document(
     Ok(fm) => fm
   }
   let mut has_schema_errors = false
+  let schema = note_alias_schema(schema, site.wikilink_aliases == Some(true))
   // Step 1b: check for per-page template override
   let custom_template = match extract_template(fm) {
     Some(template_name) => {
       match template_inputs.load_file(template_name, relative=true) {
-        Ok(Some(tpl)) => Some(tpl)
+        Ok(Some(tpl)) => {
+          if check_mode {
+            check_template_frontmatter_refs(
+              Some(tpl), template_inputs.directory + "/" + template_name,
+              collection_name, schema, diagnostics,
+            )
+          }
+          Some(tpl)
+        }
         Ok(None) => {
           let message = "template file '" +
             template_name +
@@ -3520,7 +3517,7 @@ fn process_document(
     diagnostics.push(@diagnostic.of_lint_violation(v))
     has_schema_errors = true
   }
-  let schema_errors = @schema.validate(fm, note_alias_schema(schema, site.wikilink_aliases == Some(true)))
+  let schema_errors = @schema.validate(fm, schema)
   if schema_errors.length() > 0 {
     has_schema_errors = true
     let mut i = 0
@@ -3679,7 +3676,7 @@ fn process_document(
     // Body artifacts are needed even when page HTML is not requested.
     let (cache_markdown, _, cache_sections) = @markdown.render_with_text_sections(
       fm.body,
-      build_wikilink_map(resolved, body=fm.body, page_index~),
+      build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~),
       alias_reserved_ids=heading_alias_reserved_ids(custom_template),
     )
     let cache_body_text = @strutil.strip_html_tags(cache_markdown.html)
@@ -3709,7 +3706,7 @@ fn process_document(
       diagnostics,
     }
   }
-  let wl_map = build_wikilink_map(resolved, body=fm.body, page_index~)
+  let wl_map = build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~)
   // Step 5: render markdown body to HTML fragment
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
@@ -4559,16 +4556,11 @@ fn build_incremental_state(
     while j < coll.sources.length() {
       let src = coll.sources[j]
       let out = source_output_path(config, coll.definition.name, src.slug)
-      let root_out_missing = coll.definition.name != "_standalone" &&
-        coll.definition.name != "_root" &&
-        is_root_page_for_site(config.site, src.slug) &&
-        !@fs.path_exists(root_page_output_path(config))
       let changed = match previous_entries.get(src.path) {
         Some(previous) =>
           previous.mtime != src.stamp ||
           previous.out != out ||
-          !@fs.path_exists(out) ||
-          root_out_missing
+          !@fs.path_exists(out)
         None => true
       }
       if changed {
@@ -4920,12 +4912,16 @@ fn prepare_output(
         []
       }
     }
-    if explicit_audience {
-      for source in sources { collected_source_paths.set(public_source_path_key(source.path), true) }
+    for source in sources {
+      collected_source_paths.set(public_source_path_key(source.path), true)
     }
     for name in excluded {
       if output.public_projection is Some(projection) {
-        projection.denied_templates.set(template_source_key(collection_def.content_dir + "/" + name), true)
+        let slug = @slug.path_to_slug(name)
+        projection.deny_source(
+          config, collection_def.content_dir + "/" + name, slug,
+          collection_page_url(collection_def.name, slug),
+        )
       }
       output.exclude_page(
         collection_def.content_dir + "/" + name,
@@ -5009,8 +5005,8 @@ fn prepare_output(
   } else {
     []
   }
-  if explicit_audience {
-    for source in standalone_sources { collected_source_paths.set(public_source_path_key(source.path), true) }
+  for source in standalone_sources {
+    collected_source_paths.set(public_source_path_key(source.path), true)
   }
   let standalone_sources = project_public_sources(standalone_sources, "_standalone", config, output, diagnostics, parsed~)
   i = 0
@@ -5052,8 +5048,7 @@ fn prepare_output(
   // e.g. content/index.md → /, content/about.md → /about/
   let root_sources : Array[SourceFile] = collect_root_sources(
     config.content_dir,
-    if explicit_audience { Map([]) } else { slug_owner },
-    collected_paths=if explicit_audience { Some(collected_source_paths) } else { None },
+    collected_source_paths,
     allow_missing_frontmatter~,
     excluded_paths=collection_excluded_paths(collections),
     parsed~,
@@ -5072,7 +5067,7 @@ fn prepare_output(
     }
   }
   let root_sources = project_public_sources(root_sources, "_root", config, output, diagnostics, parsed~)
-  snapshot_public_404(config, output, diagnostics, parsed~)
+  let selected_404 = snapshot_404(config, output, diagnostics, parsed~)
   i = 0
   while i < root_sources.length() {
     let src = root_sources[i]
@@ -5146,9 +5141,10 @@ fn prepare_output(
   }
   // Explicit private export validates every declaration; compatibility mode
   // still rejects private intent before indexes, rendering or cache reuse.
-  let visibility_violations = if public_mode { [] }
-    else if private_mode { private_visibility_violations(config, all_sources_for_backlinks, output, parsed~) }
-    else { publication_visibility_violations(config, all_sources_for_backlinks, parsed~) }
+  let audit_sources = with_404(all_sources_for_backlinks, selected_404)
+  let visibility_violations = if public_mode { [] } else {
+    publication_visibility_violations(config, audit_sources, private_export=private_mode, parsed~)
+  }
   if visibility_violations.length() > 0 || (explicit_audience && @diagnostic.count_errors(diagnostics) > 0) {
     for violation in visibility_violations {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
@@ -5194,7 +5190,7 @@ fn prepare_output(
     }
   }
   register_recursive_names(all_sources_for_backlinks, page_index)
-  register_image_assets(config, page_index, all_sources_for_backlinks, selected_404=output.selected_404(), parsed~)
+  register_image_assets(config, page_index, audit_sources, parsed~)
   let alias_violations = if config.site.wikilink_aliases == Some(true) {
     register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter~, parsed~)
   } else { [] }
@@ -5368,7 +5364,12 @@ fn prepare_output(
         continue
       }
     }
-    if check_template_refs {
+    if check_template_refs && (coll.sources.is_empty() || coll.sources.any(src =>
+      match parsed_cache.parse_text(src.path, src.content) {
+        Ok(fm) => extract_template(fm) is None
+        Err(_) => true
+      }
+    )) {
       let tpl_path = match coll.definition.template {
         Some(path) => path
         None => templates_dir_for_build(config) + "/page.html"
@@ -5376,7 +5377,8 @@ fn prepare_output(
       check_template_frontmatter_refs(
         page_template,
         tpl_path,
-        coll.definition,
+        coll.definition.name,
+        note_alias_schema(coll.definition.schema, config.site.wikilink_aliases == Some(true)),
         diagnostics,
       )
     }
@@ -5505,58 +5507,38 @@ fn prepare_output(
           let should_skip_draft = is_draft_post && !config.include_drafts
 
           let mut source_mark = 0 // cached output has no new source write
-          let write_result = if should_skip_draft || !should_rebuild {
-            // Skip output for drafts (unless --drafts flag is set)
-            if should_skip_draft {
-              messages.push("[skip draft] " + page_context)
-              output.exclude_page(
-                src.path,
-                out_path,
-                "draft excluded; use --drafts to include",
-              )
-              if is_root_page_for_site(config.site, src.slug) {
-                output.exclude_page(
-                  src.path,
-                  root_out_path,
-                  "draft root alias excluded",
-                )
-              }
-            } else if !should_rebuild {
-              messages.push("[skip] " + page_context)
-              unchanged = unchanged + 1
+          let write_result = if should_skip_draft {
+            messages.push("[skip draft] " + page_context)
+            output.exclude_page(
+              src.path, out_path, "draft excluded; use --drafts to include",
+            )
+            if is_root_page_for_site(config.site, src.slug) {
+              output.exclude_page(src.path, root_out_path, "draft root alias excluded")
             }
             Some(out_path)
           } else {
-            let page_dir = collection_root + "/" + src.slug
             try {
-              output.ensure_dir(page_dir)
-              output.write_text(out_path, doc.html, origin=Page(src.path))
-              source_mark = output.files.length()
+              if should_rebuild {
+                output.ensure_dir(collection_root + "/" + src.slug)
+                output.write_text(out_path, doc.html, origin=Page(src.path))
+                source_mark = output.files.length()
+              } else {
+                messages.push("[skip] " + page_context)
+                unchanged += 1
+              }
+              // Only the canonical route is cached. Re-plan the alias even when
+              // yesterday's homepage still exists and belonged to another writer.
               if is_root_page_for_site(config.site, src.slug) {
-                match doc.root_html {
-                  Some(root_html) =>
-                    output.write_text(
-                      root_out_path,
-                      root_html,
-                      origin=Page(src.path),
-                    )
-                  None =>
-                    output.write_text(
-                      root_out_path,
-                      doc.html,
-                      origin=Page(src.path),
-                    )
-                }
+                output.write_text(
+                  root_out_path, doc.root_html.unwrap_or(doc.html), origin=Page(src.path),
+                )
               }
               Some(out_path)
             } catch {
               @fs.IOError(msg) => {
                 diagnostics.push(
                   build_io_error(
-                    Some(out_path),
-                    None,
-                    None,
-                    page_context + ": write failed: " + msg,
+                    Some(out_path), None, None, page_context + ": write failed: " + msg,
                   ),
                 )
                 None
@@ -6630,7 +6612,7 @@ fn prepare_output(
     }
     if error_count == 0 {
       let page_path = config.content_dir + "/404.md"
-      let has_custom_404 = match output.selected_404() { Some(sources) => !sources.is_empty(); None => @fs.path_exists(page_path) }
+      let has_custom_404 = !selected_404.is_empty()
       let authored : Array[Bool] = []
       let fortyfour_html = match
         render_404_page(
@@ -6642,8 +6624,8 @@ fn prepare_output(
           data_store,
           authored~,
           image_index=page_index,
-          selected_404=output.selected_404(),
-          private_export=private_mode,
+          selected_404~,
+          diagnostics~,
           markdown_sources~,
           parsed~,
         ) {
@@ -6738,7 +6720,7 @@ fn prepare_output(
   // validation errors prevent a complete publication/asset plan.
   if @diagnostic.count_errors(diagnostics) > 0 {
     let embed_errors : Array[@lint.LintViolation] = []
-    check_image_embeds(all_sources_for_backlinks, config, page_index, output,
+    check_image_embeds(audit_sources, config, page_index, output,
       embed_errors, unsupported_only=true, parsed~)
     for violation in embed_errors {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
@@ -6775,6 +6757,29 @@ fn prepare_output(
       dropped_slots.set(tags_index_slots[index], true)
     }
     let retained_empty = retain_authored_overwrites(output, source_output_marks, dropped_slots)
+    // A nested tag such as "page/2" can name a pagination path. Check
+    // retained slots only, after removing surplus pages from the final plan.
+    let tag_owners : Map[String, String] = Map([])
+    fn claim_tag_pages(slots : Array[Int], owner : String) -> Unit {
+      for i, slot in slots {
+        if dropped_slots.contains(slot) { continue }
+        let path = output.files[slot].0
+        let name = owner + " page " + (i + 1).to_string()
+        if tag_owners.get(path) is Some(first) {
+          diagnostics.push(build_error(
+            Some(path), None, None, name + " conflicts with " + first +
+            "; rename the tag to avoid a pagination route",
+            kind=@lint.OutputConflict,
+          ))
+        } else {
+          tag_owners.set(path, name)
+        }
+      }
+    }
+    claim_tag_pages(tags_index_slots, "tags index")
+    for (_, name, slots) in tag_output_groups {
+      claim_tag_pages(slots, "tag '" + name + "'")
+    }
     // Evaluate retained normalized writes before final navigation and cache
     // decisions; surplus aliases of authored pages keep their original owner.
     let overwritten = superseded_source_urls(output, source_output_marks, dropped_slots)
@@ -6977,11 +6982,11 @@ fn prepare_output(
       config, output, all_sources_for_backlinks, source_urls, source_output_marks, parsed_cache,
       diagnostics,
     )
-    let audit_sources = if private_mode { private_audit_sources(all_sources_for_backlinks, output) }
-      else { public_audit_sources(all_sources_for_backlinks, output) }
-    if explicit_audience { source_urls.set(config.content_dir + "/404.md", "/404.html") }
+    if !selected_404.is_empty() {
+      source_urls.set(selected_404[0].path, "/404.html")
+    }
     let image_errors : Array[@lint.LintViolation] = []
-    check_image_embeds(all_sources_for_backlinks, config, page_index, output, image_errors, parsed~)
+    check_image_embeds(audit_sources, config, page_index, output, image_errors, parsed~)
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     if strict_local_links {
       let violations : Array[@lint.LintViolation] = []
@@ -7036,11 +7041,6 @@ fn prepare_output(
     }
     error_count = @diagnostic.count_errors(diagnostics)
   } else if strict_wikilinks {
-    let audit_sources = if private_mode {
-      private_audit_sources(all_sources_for_backlinks, output)
-    } else {
-      public_audit_sources(all_sources_for_backlinks, output)
-    }
     let retained = diagnostics.filter(fn(diagnostic) {
       !(diagnostic.severity == @diagnostic.Warning &&
         diagnostic.kind == Some(@lint.BrokenWikilink))
@@ -7096,7 +7096,7 @@ fn prepare_output(
   // prevents the final output plan (for example, a Ref to a private page).
   if public_mode {
     check_public_boundary(
-      public_audit_sources(all_sources_for_backlinks, output), page_index,
+      audit_sources, page_index,
       markdown_sources, config, output, diagnostics, parsed~,
     )
     error_count = @diagnostic.count_errors(diagnostics)
@@ -7368,29 +7368,18 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     i += 1
   }
 
-  // Collect root pages
-  let slug_owner : Map[String, String] = Map([])
-  // Register all collection slugs so root pages don't double-count
-  i = 0
-  while i < collection_sources.length() {
-    let coll = collection_sources[i]
-    let mut j = 0
-    while j < coll.sources.length() {
-      slug_owner.set(coll.sources[j].slug, coll.definition.name)
-      j += 1
+  let collected_paths : Map[String, Bool] = Map([])
+  for coll in collection_sources {
+    for source in coll.sources {
+      collected_paths.set(public_source_path_key(source.path), true)
     }
-    i += 1
   }
-  // Register standalone slugs
-  i = 0
-  while i < standalone_sources.length() {
-    slug_owner.set(standalone_sources[i].slug, "_standalone")
-    i += 1
+  for source in standalone_sources {
+    collected_paths.set(public_source_path_key(source.path), true)
   }
-
   let root_sources : Array[SourceFile] = collect_root_sources(
     config.content_dir,
-    slug_owner,
+    collected_paths,
     allow_missing_frontmatter~,
     excluded_paths=collection_excluded_paths(collections),
     parsed~,

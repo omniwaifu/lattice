@@ -13,7 +13,9 @@ deletes old output. The default build behavior below remains unchanged.
 
 1. Read sources and dependencies, build the page index, and run the existing
    build validation/rendering pipeline. Incremental cache hits still render for
-   validation, although unchanged page HTML does not need to be rewritten.
+   validation. A cache hit requires a file at the canonical destination.
+   Lattice plans the `root_page` copy separately on every build, so removing
+   or hiding a higher-priority `index.md` restores that copy even on a cache hit.
 2. Accumulate generated text, binary static asset snapshots, the manifest, and
    serialized cache in memory. Archive, redirect, index, feed, search, graph,
    custom 404, and asset failures participate in the same publication gate.
@@ -33,6 +35,14 @@ templates are errors during checking. Ordinary builds warn about unresolved
 wikilinks, and may use the default template when a named file is missing.
 Runtime write failures can only be observed during publication.
 
+Discovery deduplicates the same source path across root and collection scans.
+Distinct selected notes with the same slug produce a duplicate-slug error,
+including when one sits directly in the content root.
+
+A custom `404.md` uses the same source snapshot for visibility, link checks,
+image checks and rendering. Its outbound links are checked at `/404.html`.
+It stays out of the note index and backlink graph.
+
 ## Redirect routes
 
 Use `redirect_from` on a collection, standalone, or root page to retain its
@@ -40,6 +50,13 @@ old URLs. The value is an array of strings, for example
 `redirect_from: [/old-note/, /earlier.html]`. Each route ending in `.html`
 creates that file directly. Other routes create an `index.html` below the
 route. Skipping a draft also skips its redirects.
+
+Start each route with `/` relative to the publication root, omitting any
+`base_url` prefix. Lattice decodes percent escapes once before assigning files.
+For example, `/old%20name/` writes `old name/index.html`. Empty values, raw
+whitespace, queries, fragments, repeated separators, dot segments, malformed
+escapes, encoded separators, backslashes and ASCII control characters produce
+E016 at `redirect_from`.
 
 A redirect that conflicts with a published page, generated file, static file, or
 required directory blocks preparation with E016 at the declaring field. Cached

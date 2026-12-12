@@ -10,19 +10,18 @@ pub(all) enum Audience {
 pub extend Audience with Eq::{equal, not_equal}
 
 ///|
-/// Source identities for boundary checks. Only selected_404 carries page content.
+/// Source identities for boundary checks. Never retain excluded page content.
 priv struct PublicProjection {
   denied_names : Map[String, Bool]
   denied_paths : Map[String, Bool]
   denied_sources : Map[String, Bool]
   // Includes skipped drafts and collection exclusions as well as visibility denials.
   denied_templates : Map[String, Bool]
-  selected_404 : Array[SourceFile]
 }
 
 ///|
 fn PublicProjection::new() -> PublicProjection {
-  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), denied_templates: Map([]), selected_404: [] }
+  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), denied_templates: Map([]) }
 }
 
 ///|
@@ -35,6 +34,33 @@ fn public_route_key(url : String) -> String {
   let directory = url.has_suffix("/")
   let url = url.trim_end(chars="/").to_owned()
   if directory { url + "/index.html" } else if url.has_suffix("/index.html") { url } else if url.has_suffix(".html") || url.has_suffix(".htm") { url } else { url + "/index.html" }
+}
+
+///|
+/// Collection exclusions supply identities from discovery alone. Never open
+/// omitted files to classify their metadata.
+fn PublicProjection::deny_source(
+  self : PublicProjection,
+  config : BuildConfig,
+  path : String,
+  slug : String,
+  url : String,
+) -> Unit {
+  self.denied_names.set(@wikilink.lookup_key(slug), true)
+  self.denied_paths.set(public_route_key(url), true)
+  self.denied_sources.set(source_link_key(path), true)
+  self.denied_templates.set(template_source_key(path), true)
+  // Local Markdown source spellings are identities too, even when an
+  // explicitly copied asset would otherwise satisfy the same URL.
+  let relative = @path.Path(path).relative(base=@path.Path(config.content_dir)).to_string()
+  if relative != ".." && !relative.has_prefix("../") && !@path.Path(relative).is_absolute() {
+    if local_link_path("/" + relative) is Ok(route) {
+      self.denied_paths.set(public_route_key(route), true)
+      self.denied_paths.set(route, true)
+    }
+  }
+  let canonical_source = url.trim_end(chars="/").to_owned() + ".md"
+  self.denied_paths.set(public_route_key(canonical_source), true)
 }
 
 ///|
@@ -74,21 +100,7 @@ fn project_public_sources(
     }
     let url = if collection == "_404" { "/404.html" } else { authored_source_url(collection, source.slug) }
     output.exclude_page(source.path, config.output_dir + public_url_output_path(url), reason)
-    projection.denied_names.set(@wikilink.lookup_key(source.slug), true)
-    projection.denied_paths.set(public_route_key(url), true)
-    projection.denied_sources.set(source_link_key(source.path), true)
-    projection.denied_templates.set(template_source_key(source.path), true)
-    // Local Markdown source spellings are identities too, even when an
-    // explicitly copied asset would otherwise satisfy the same URL.
-    let relative = @path.Path(source.path).relative(base=@path.Path(config.content_dir)).to_string()
-    if relative != ".." && !relative.has_prefix("../") && !@path.Path(relative).is_absolute() {
-      if local_link_path("/" + relative) is Ok(route) {
-        projection.denied_paths.set(public_route_key(route), true)
-        projection.denied_paths.set(route, true)
-      }
-    }
-    let canonical_source = url.trim_end(chars="/").to_owned() + ".md"
-    projection.denied_paths.set(public_route_key(canonical_source), true)
+    projection.deny_source(config, source.path, source.slug, url)
     // Home-page copies and aliases can otherwise mask an excluded source.
     if is_root_page_for_site(config.site, source.slug) {
       projection.denied_paths.set("/index.html", true)
@@ -101,9 +113,8 @@ fn project_public_sources(
       }
     }
     for route in extract_redirect_paths(fm) {
-      let route = "/" + redirect_url_to_output_path(route)
-      if local_link_path(route) is Ok(route) {
-        projection.denied_paths.set(public_route_key(route), true)
+      if redirect_destination(route) is Ok(path) {
+        projection.denied_paths.set("/" + path, true)
       }
     }
   }
@@ -111,39 +122,39 @@ fn project_public_sources(
 }
 
 ///|
-/// Classify once before rendering, including excluded 404 metadata. Only selected
-/// bytes survive the snapshot; render and embed checks never reread this file.
-fn snapshot_public_404(
+/// The 404 is an audit source but never a page-index or backlink candidate.
+/// Project the snapshot before loading templates, including in public mode.
+fn snapshot_404(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
   parsed? : ParsedSources? = None,
-) -> Unit {
-  guard output.public_projection is Some(projection) else { return }
+) -> Array[SourceFile] {
   let path = config.content_dir + "/404.md"
-  if !@fs.path_exists(path) { return }
+  if !@fs.path_exists(path) { return [] }
   let content = @fs.read_file_to_string(path) catch {
     @fs.IOError(message) => {
       diagnostics.push(build_io_error(Some(path), None, None, "cannot read 404.md: " + message))
-      return
+      return []
     }
   }
   let source : SourceFile = { path, filename: "404.md", slug: "404", content, fingerprint: "", stamp: 0L, link_targets: [] }
-  for source in project_public_sources([source], "_404", config, output, diagnostics, parsed~) {
-    projection.selected_404.push(source)
-  }
+  project_public_sources([source], "_404", config, output, diagnostics, parsed~)
 }
 
 ///|
-fn public_audit_sources(
+fn with_404(
   collections : Array[CollectionSources],
-  output : OutputPlan,
+  selected : Array[SourceFile],
 ) -> Array[CollectionSources] {
-  guard output.public_projection is Some(projection) else { return collections }
+  if selected.is_empty() { return collections }
   let result = collections.copy()
-  if !projection.selected_404.is_empty() {
-    result.push({ definition: { name: "_404", schema: standalone_default_schema(), content_dir: "", template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc, description: None, exclude: [] }, sources: projection.selected_404 })
-  }
+  result.push({
+    definition: { name: "_404", schema: standalone_default_schema(), content_dir: "",
+      template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc,
+      description: None, exclude: [] },
+    sources: selected,
+  })
   result
 }
 
@@ -199,16 +210,14 @@ fn check_public_boundary(
           diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: None, column: None, kind: @lint.PublicationVisibilityError, message: "[[" + link.target + "]]: reference crosses the public audience boundary" }))
         }
       }
-      for target in @markdown.extract_link_destinations(fm.body, include_images=true) {
+      for link in @markdown.link_destinations(fm.body, include_images=true) {
+        let target = link.target
         let denied_source = match markdown_source_path(target, source.path) {
-          Some((key, _)) => projection.denied_sources.contains(key)
+          // The same file may independently publish under a standalone root.
+          Some((key, _)) => projection.denied_sources.contains(key) && !markdown_sources.contains(key)
           None => false
         }
-        let destination = match
-          markdown_source_link(target, source.path, markdown_sources) {
-          Some(rewritten) => base + rewritten
-          None => target
-        }
+        let destination = published_destination(link, source.path, markdown_sources, base)
         let denied_route = match local_link_destination(destination, url, base) {
           Ok(Some((route, _))) => public_route_denied(projection, route)
           _ => false

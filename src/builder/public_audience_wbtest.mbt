@@ -24,17 +24,35 @@ test "projection retains only public bytes and diagnostic normalized identities"
 }
 
 ///|
-test "selected 404 snapshot bypasses legacy source reread and never joins page indexes" {
-  let config = public_projection_test_config()
-  let source : SourceFile = { path: "content/404.md", filename: "404.md", slug: "404",
-    content: "---\nvisibility: public\n---\nSelected snapshot", fingerprint: "", stamp: 0L, link_targets: [] }
-  assert_eq(image_embed_sources([], config, selected_404=Some([])).length(), 0)
-  let sources = image_embed_sources([], config, selected_404=Some([source]))
-  assert_eq(sources.length(), 1)
-  assert_eq(sources[0].content, source.content)
-  let output = OutputPlan::new("output", audience=Some(Public))
-  output.public_projection.unwrap().selected_404.push(source)
-  assert_eq(public_audit_sources([], output)[0].definition.name, "_404")
+test "404 rendering and link audits use the original selected snapshot" {
+  let root = @fixtures.new_root("snapshot_404")
+  defer @fixtures.remove_tree(root)
+  let config = { ..public_projection_test_config(), content_dir: root }
+  let inputs : TemplateInputs = {
+    directory: root + "/templates",
+    excluded_sources: None,
+  }
+  let templates = inputs.load_defaults().unwrap()
+  let path = root + "/404.md"
+  let original = "---\ntitle: Missing\nvisibility: public\n---\nSelected snapshot"
+  for audience in [None, Some(Audience::Public), Some(Audience::Private)] {
+    let output = OutputPlan::new(config.output_dir, audience~, fresh_output=true)
+    let diagnostics : Array[@diagnostic.Diagnostic] = []
+    @fs.write_string_to_file(path, original)
+    let selected = snapshot_404(config, output, diagnostics)
+    @fs.write_string_to_file(path, "---\nvisibility: private\n---\nReplacement")
+    let sources = with_404([], selected)
+    assert_eq(sources[0].definition.name, "_404")
+    assert_eq(sources[0].sources[0].content, original)
+    let html = render_404_page(
+      config, templates, inputs, "", "", @data.empty_store(),
+      selected_404=selected, diagnostics~,
+    ).unwrap()
+    assert_true(html.contains("Selected snapshot"))
+    assert_false(html.contains("Replacement"))
+    assert_eq(diagnostics.length(), 0)
+  }
+  assert_eq(with_404([], []).length(), 0)
   assert_eq(public_url_output_path("/404.html"), "/404.html")
 }
 

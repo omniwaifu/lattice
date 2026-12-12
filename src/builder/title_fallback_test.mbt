@@ -19,6 +19,8 @@ fn title_fallback_site(
 /// A recursive vault-style collection without authored titles.
 fn title_fallback_fixture(name : String) -> @builder.BuildConfig raise {
   let config = publication_fixture(name)
+  // The collection below owns the canonical slug "index".
+  @fs.remove_file(config.content_dir + "/index.md")
   let posts = config.content_dir + "/posts"
   @fs.write_string_to_file(
     config.collections_path.unwrap(),

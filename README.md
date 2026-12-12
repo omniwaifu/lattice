@@ -28,6 +28,10 @@ at runtime during `check` and `build`.
 3. Render pages and generated indexes, snapshot static assets, and preflight
    the destination. A successful build then publishes the prepared files.
 
+A custom `404.md` participates in link and image checks. Generated wikilinks
+and Markdown source links include the path prefix from `base_url`. See
+[local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
+
 The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
 
 ### Structural Guarantees
@@ -40,7 +44,7 @@ These are content-validation diagnostics in lattice:
 | Frontmatter type mismatch (e.g., string where int expected) | `SchemaError` — no prepared output is published |
 | Broken wikilink `[[target]]` to non-existent page | `BrokenWikilink` violation in `check`; warning in `build` |
 | Collection schema constraint violated (bounds, enum, URL format) | Precise diagnostic with constraint and rejected value |
-| Duplicate slug between collections/standalone/root | `DuplicateSlug` — only one page claims the URL |
+| Duplicate slug between collections/standalone/root | `DuplicateSlug` (E010) blocks publication, including conflicts with hidden drafts |
 | Invalid template slot name | `TemplateSlotError` diagnostic |
 | Data file missing required field | `DataError` — template never receives incomplete data |
 

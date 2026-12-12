@@ -34,8 +34,9 @@ wildcards. Entries that start with `/`, contain `\`, or have an empty, `.` or
 `..` segment are configuration errors. The same key works in inline
 `[[collections]]` declarations and in flat collections, where it can name files.
 
-Excluded files are never read. They are not validated, are not link, tag or
-alias targets, and are not published; a wikilink to one is reported as missing.
+The excluding collection never reads these files or uses them for validation,
+links, tags, aliases or publication. The public audience retains their discovered
+paths and routes to reject references even if a redirect occupies the route.
 Inventory still lists each excluded Markdown file with status `excluded` and the
 reason `excluded by the collection's exclude setting`, so nothing leaves the plan
 without a trace. A configured exclusion is deliberate, so it does not produce a

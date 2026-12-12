@@ -83,7 +83,7 @@ test "headerless public projection is excluded with denied identities and no bod
 test "body-only location scanners retain lines and BOM normalized body" {
   let source = "\ufeff\r\n# Heading\r\n\r\n![[missing.png]]\r\n"
   assert_eq(
-    image_embed_location(source, "missing.png", allow_missing_frontmatter=true),
+    image_embed_locations(source, @frontmatter.parse_with_policy(source, allow_missing_frontmatter=true).unwrap().body, ["missing.png"])[0],
     (Some(4), Some(1)),
   )
   assert_eq(

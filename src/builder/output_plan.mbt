@@ -13,7 +13,6 @@ priv struct OutputPlan {
   fresh_output : Bool
   audience : Audience?
   public_projection : PublicProjection?
-  private_404 : Array[SourceFile]
   directories : Array[String]
   requested_directories : Array[String]
   directory_index : Map[String, Bool]
@@ -35,7 +34,6 @@ fn OutputPlan::new(root : String, fresh_output? : Bool = false, audience? : Audi
     fresh_output,
     audience,
     public_projection: if audience == Some(Public) { Some(PublicProjection::new()) } else { None },
-    private_404: [],
     directories: [],
     requested_directories: [],
     directory_index: Map([]),
@@ -336,11 +334,4 @@ fn plan_static_assets(
     }
   }
   Ok(assets.length())
-}
-
-///|
-/// Explicit audiences use one validated 404 snapshot, including absence.
-fn OutputPlan::selected_404(self : OutputPlan) -> Array[SourceFile]? {
-  if self.audience == Some(Private) { Some(self.private_404) }
-  else { self.public_projection.map(p => p.selected_404) }
 }

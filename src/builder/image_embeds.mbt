@@ -34,10 +34,9 @@ fn register_image_assets(
   config : BuildConfig,
   index : Map[String, String],
   collections : Array[CollectionSources],
-  selected_404? : Array[SourceFile]? = None,
   parsed? : ParsedSources? = None,
 ) -> Unit {
-  if !image_embed_sources(collections, config, selected_404~).any(fn(source) {
+  if !collections.iter().flat_map(c => c.sources.iter()).any(fn(source) {
       match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
         Ok(fm) => !@markdown.extract_image_embeds(fm.body).is_empty()
         Err(_) => false
@@ -81,37 +80,47 @@ fn register_image_assets(
 }
 
 ///|
-fn image_embed_location(source : String, target : String, allow_missing_frontmatter? : Bool = false) -> (Int32?, Int32?) {
-  let mut cursor = 0
-  while cursor < source.length() {
-    let start = @strutil.find_str(source, cursor, "![[", source.length())
-    if start < 0 {
-      break
+/// The body is a suffix of the original source, including for BOM-only notes.
+/// Tag every candidate with its position in one diagnostic-only Markdown pass.
+/// Parsing distinguishes real embeds from escaped markers and code examples.
+/// Trust only locations that still match the unmodified parse, in AST order.
+fn image_embed_locations(
+  source : String,
+  body : String,
+  targets : Array[String],
+) -> Array[(Int?, Int?)] {
+  let positions : Map[String, (Int?, Int?)] = Map([])
+  let tagged = StringBuilder()
+  let offset = source.length() - body.length()
+  let mut line = 1
+  let mut line_start = 0
+  let mut cursor = offset
+  for i = 0; i < source.length(); i = i + 1 {
+    if source[i] == '\n' {
+      line += 1
+      line_start = i + 1
+    } else if i >= offset && source[i] == '!' && source[i:].has_prefix("![[") {
+      let id = i.to_string()
+      positions.set(id, (Some(line), Some(i - line_start + 1)))
+      tagged.write_view(source[cursor:i + 3])
+      tagged.write_string(id)
+      tagged.write_char(':')
+      cursor = i + 3
     }
-    let end = @strutil.find_str(source, start + 3, "]]", source.length())
-    if end < 0 {
-      break
-    }
-    let masked = source[:start].to_owned() + " " + source[start + 1:].to_owned()
-    fn count(text : String) -> Int32 {
-      let body = match @frontmatter.parse_with_policy(text, allow_missing_frontmatter~) {
-        Ok(fm) => fm.body
-        Err(_) => text
-      }
-      @markdown.extract_image_embeds(body).filter(fn(item) { item == target }).length()
-    }
-    // Preserve the complete parser context, including multiline code and
-    // retained footnote definitions. Mask only this candidate's image marker.
-    if count(source) > count(masked) {
-      let lines = source[:start].split("\n").to_array()
-      return (
-        Some(lines.length()),
-        Some(lines[lines.length() - 1].length() + 1),
-      )
-    }
-    cursor = end + 2
   }
-  (None, None)
+  tagged.write_view(source[cursor:])
+  let marked = @markdown.extract_image_embeds(tagged.to_string())
+  let locations : Array[(Int?, Int?)] = []
+  for i, target in targets {
+    if marked.length() == targets.length() &&
+      marked[i].split_once(":") is Some((id, text)) &&
+      @strutil.trim(text.to_owned()) == target {
+      locations.push(positions.get(id.to_owned()).unwrap_or((None, None)))
+    } else {
+      locations.push((None, None))
+    }
+  }
+  locations
 }
 
 ///|
@@ -136,12 +145,14 @@ fn check_image_embeds(
     }
     final_assets.set(image_asset_url(relative), is_asset)
   }
-  for source in image_embed_sources(collections, config, selected_404=output.selected_404()) {
+  for source in collections.iter().flat_map(c => c.sources.iter()) {
     if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
       continue
     }
     guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
-    for target in @markdown.extract_image_embeds(fm.body) {
+    let targets = @markdown.extract_image_embeds(fm.body)
+    let mut locations : Array[(Int?, Int?)] = []
+    for i, target in targets {
       if unsupported_only && image_embed_target_supported(target) { continue }
       let key = @markdown.image_embed_key(target)
       let message = if !image_embed_target_supported(target) {
@@ -165,7 +176,10 @@ fn check_image_embeds(
         }
       }
       if message is Some(message) {
-        let (line, column) = image_embed_location(source.content, target, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true))
+        if locations.is_empty() {
+          locations = image_embed_locations(source.content, fm.body, targets)
+        }
+        let (line, column) = locations[i]
         violations.push({
           path: source.path,
           line,
@@ -176,36 +190,4 @@ fn check_image_embeds(
       }
     }
   }
-}
-
-///|
-fn image_embed_sources(
-  collections : Array[CollectionSources],
-  config : BuildConfig,
-  selected_404? : Array[SourceFile]? = None,
-) -> Array[SourceFile] {
-  let sources : Array[SourceFile] = []
-  for collection in collections {
-    for source in collection.sources {
-      sources.push(source)
-    }
-  }
-  if selected_404 is Some(selected) {
-    for source in selected { sources.push(source) }
-    return sources
-  }
-  let path = config.content_dir + "/404.md"
-  if @fs.path_exists(path) {
-    let content = @fs.read_file_to_string(path) catch { _ => return sources }
-    sources.push({
-      path,
-      filename: "404.md",
-      slug: "404",
-      content,
-      fingerprint: "",
-      stamp: 0L,
-      link_targets: [],
-    })
-  }
-  sources
 }

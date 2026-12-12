@@ -9,6 +9,7 @@ for fixture in \
   check-scaffold-publication \
   check-cli-arguments \
   check-input-boundaries \
+  check-publication-regressions \
   check-piped-json \
   check-watch-pages \
   check-new-content \

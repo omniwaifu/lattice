@@ -18,9 +18,30 @@ fn local_link_base_path(base : String) -> String {
 }
 
 ///|
+/// Keep internal graph identities publication-relative. Add the configured
+/// mount only at the HTML boundary, preserving same-page fragments.
+fn mounted_href(base : String, url : String) -> String {
+  if url.has_prefix("/") { base + url } else { url }
+}
+
+///|
+fn published_destination(
+  link : @markdown.LinkDestination,
+  path : String,
+  sources : Map[String, String],
+  base : String,
+) -> String {
+  if !link.is_image && markdown_source_link(link.target, path, sources) is Some(url) {
+    mounted_href(base, url)
+  } else {
+    link.target
+  }
+}
+
+///|
 /// Normalize URL segments before mapping them into the output directory. Reject
 /// encoded separators and backslashes rather than inventing server semantics.
-fn local_link_path(path : String) -> Result[String, String] {
+fn local_link_path(path : String, reject_dots? : Bool = false) -> Result[String, String] {
   if path.contains("//") {
     return Err("repeated path separators are not supported")
   }
@@ -36,6 +57,9 @@ fn local_link_path(path : String) -> Result[String, String] {
       return Err(
         "encoded separators, backslashes and control characters are not supported",
       )
+    }
+    if reject_dots && (segment == "." || segment == "..") {
+      return Err("dot path segments are not allowed in redirects")
     }
     directory = segment == "" || segment == "." || segment == ".."
     match segment {
@@ -216,19 +240,12 @@ fn check_output_local_links(
           }
         })
       }
-      let seen : Map[String, Bool] = Map([])
-      for target in @markdown.extract_link_destinations(body, include_images=output.audience is Some(_)) {
-        if seen.contains(target) {
-          continue
-        }
-        seen.set(target, true)
-        // A link to a Markdown source is published as that page's URL; audit
-        // the URL, including the fragment as written.
-        let destination = match
-          markdown_source_link(target, source.path, markdown_sources) {
-          Some(url) => base + url
-          None => target
-        }
+      let seen : Map[@markdown.LinkDestination, Bool] = Map([])
+      for link in @markdown.link_destinations(body, include_images=output.audience is Some(_)) {
+        if seen.contains(link) { continue }
+        seen.set(link, true)
+        let target = link.target
+        let destination = published_destination(link, source.path, markdown_sources, base)
         let error = match local_link_destination(destination, source_url, base) {
           Err(error) => Some(error)
           Ok(None) => None

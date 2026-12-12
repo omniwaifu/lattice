@@ -110,12 +110,15 @@ test "cache remember, lookup, and should_skip" {
   assert_eq(@cache.lookup(store, "hello"), Some("two"))
   assert_eq(@cache.lookup(store, "about"), Some("three"))
   assert_eq(@cache.lookup(store, "missing"), None)
-  assert_false(@cache.should_skip(store, "hello", "two", ".", true))
-  assert_false(
-    @cache.should_skip(store, "hello", "two", "_definitely_missing_xyz", false),
-  )
-  assert_false(@cache.should_skip(store, "hello", "different", ".", false))
-  assert_true(@cache.should_skip(store, "hello", "two", ".", false))
+  let root = @fixtures.new_root("cache_skip")
+  defer @fixtures.remove_tree(root)
+  let file = root + "/index.html"
+  assert_false(@cache.should_skip(store, "hello", "two", root, false))
+  assert_false(@cache.should_skip(store, "hello", "two", file, false))
+  @fs.write_string_to_file(file, "hello")
+  assert_false(@cache.should_skip(store, "hello", "two", file, true))
+  assert_false(@cache.should_skip(store, "hello", "different", file, false))
+  assert_true(@cache.should_skip(store, "hello", "two", file, false))
 }
 
 ///|

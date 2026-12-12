@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -57,10 +57,10 @@ writeFileSync(collections, `[posts]\nschema = title:String,tags:Optional[Array[S
 const config = join(root, 'site.cfg');
 writeFileSync(config, `wikilink_aliases = true\ntitle = Knowledge\nbase_url = https://example.test\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
 const cli = process.env.LATTICE_NATIVE_CLI ?? process.env.LATTICE_CLI ?? fileURLToPath(new URL('../_build/js/debug/build/kurisu/lattice/cmd/main/main.js', import.meta.url));
-const build = (flags = []) => {
+const build = (flags = [], expectedStatus = 0) => {
   const result = spawnSync(process.env.LATTICE_NATIVE_CLI ? cli : process.execPath, [...(process.env.LATTICE_NATIVE_CLI ? [] : [cli]), 'build', content, '-c', config, '--collections', collections, ...flags], { encoding: 'utf8', timeout: 30_000 });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  return result.stdout;
+  assert.equal(result.status, expectedStatus, result.stdout + result.stderr);
+  return result.stdout + result.stderr;
 };
 const expected = [
   { heading: 'Operations', body: 'Scope: production infrastructure.' },
@@ -154,14 +154,18 @@ if (process.env.LATTICE_CLI) {
   const replaced = JSON.parse(readFileSync(join(output, 'content-index.json'), 'utf8'));
   assert.equal(replaced.find(entry => entry.url === '/static/').aliases, undefined);
   assert.deepEqual(lookup('asset handbook', replaced), []);
-  // A hidden root draft can share a visible standalone URL without leaking names.
+  // A hidden draft still claims its slug. Reject the collision before touching the index.
+  const beforeConflict = readFileSync(join(output, 'content-index.json'), 'utf8');
   writeFileSync(join(content, 'guide.md'), '---\ntitle: Draft mirror\ndraft: true\naliases: ["Confidential Shortcut"]\n---\nSynthetic draft.\n');
+  assert.match(build([], 1), /E010/);
+  assert.equal(readFileSync(join(output, 'content-index.json'), 'utf8'), beforeConflict);
+  renameSync(join(content, 'guide.md'), join(content, 'draft-guide.md'));
   build();
   const mirrored = JSON.parse(readFileSync(join(output, 'content-index.json'), 'utf8'));
   assert.ok(!JSON.stringify(mirrored).includes('Confidential Shortcut'));
   assert.deepEqual(lookup('emergency steps', mirrored).map(hit => hit.url), ['/guide/']);
   // Ordinary typed aliases remain non-searchable when the option is disabled.
-  for (const path of [join(content, 'index.md'), join(content, 'guide.md'), join(content, 'posts.md'), join(content, 'static.md'), ...['guide', 'hidden', 'comments'].map(name => join(standalone, `${name}.md`))]) {
+  for (const path of [join(content, 'index.md'), join(content, 'draft-guide.md'), join(content, 'posts.md'), join(content, 'static.md'), ...['guide', 'hidden', 'comments'].map(name => join(standalone, `${name}.md`))]) {
     writeFileSync(path, readFileSync(path, 'utf8').replace(/^aliases:.*\n/m, ''));
   }
   writeFileSync(collections, readFileSync(collections, 'utf8').replace('tags:Optional[Array[String]]', 'tags:Optional[Array[String]],aliases:Optional[Array[String]]'));

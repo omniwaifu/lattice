@@ -257,6 +257,11 @@ This check compares normalized paths case-insensitively on every host.
 The template tree must remain stable during a build. On the Wasm filesystem
 CLI, use templates under the working directory granted by the WASI host.
 
+`check` validates `{{page.field}}` references in per-page overrides against
+the source schema. It checks the collection default for collections that use it
+and for empty collections. Enabling `wikilink_aliases` adds `aliases` to the
+effective schema, so templates can reference `{{page.aliases}}`.
+
 A missing per-page file produces a warning and uses the default template in
 ordinary builds. An invalid path or unusable per-page template fails
 preparation. The dedicated `404.md` renderer selects `404.html`, then

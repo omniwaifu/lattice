@@ -2909,11 +2909,28 @@ pub fn extract_link_destinations(
   body : String,
   include_images? : Bool = false,
 ) -> Array[String] {
-  let targets : Array[String] = []
+  link_destinations(body, include_images~).map(d => d.target)
+}
+
+///|
+/// A link may be rewritten to a note URL while an image with the same spelling
+/// retains its authored src. Keep the two distinct during publication audits.
+#derive(Eq, Hash)
+pub(all) struct LinkDestination {
+  target : String
+  is_image : Bool
+}
+
+///|
+pub fn link_destinations(
+  body : String,
+  include_images~ : Bool,
+) -> Array[LinkDestination] {
+  let targets : Array[LinkDestination] = []
   visit_body_inlines(body, fn(inline) {
     match inline {
-      Link(_, target) => targets.push(target)
-      Image(_, target) => if include_images { targets.push(target) }
+      Link(_, target) => targets.push({ target, is_image: false })
+      Image(_, target) => if include_images { targets.push({ target, is_image: true }) }
       _ => ()
     }
   })

@@ -79,6 +79,9 @@ private memory and does not change public selection.
   same destination. Wiki names and typed references resolve against selected
   sources only: an excluded basename or alias cannot veto a selected authored
   target. Direct local URL denials remain separate from name resolution.
+  For collection exclusions, discovery records source paths and collection
+  routes without reading the files. Another configured root can independently
+  select a public file. Its own route remains available to source links.
 
 Source-derived content and metadata come only from selected sources: page bodies,
 search/content entries, aliases, redirects, graph data, feeds, tags, archives and

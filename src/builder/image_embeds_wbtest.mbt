@@ -37,11 +37,22 @@ test "image validation follows final static ownership" {
 ///|
 test "image diagnostic locations ignore code and escaped markers" {
   let source = "---\ntitle: Note\n---\n`![[missing.png]]`\n\n~~~\n![[missing.png]]\n~~~\n\nText ![[missing.png]]\n"
-  assert_eq(image_embed_location(source, "missing.png"), (Some(10), Some(6)))
+  assert_eq(image_embed_locations(source, @frontmatter.parse(source).unwrap().body, ["missing.png"])[0], (Some(10), Some(6)))
 }
 
 ///|
 test "image diagnostic locations retain multiline code context" {
   let source = "---\ntitle: Note\n---\n`before\n![[missing.png]]\nafter`\n\n![[missing.png]]\n"
-  assert_eq(image_embed_location(source, "missing.png"), (Some(8), Some(1)))
+  assert_eq(image_embed_locations(source, @frontmatter.parse(source).unwrap().body, ["missing.png"])[0], (Some(8), Some(1)))
+}
+
+///|
+test "image diagnostics locate repeated targets across escapes and retained footnotes" {
+  let body = "![[same.png]] and ![[same.png]]\n\n" +
+    "\\![[same.png]] and ⛄ ![[other.png]]\n\nFootnote[^a].\n\n[^a]: ![[same.png]]"
+  let targets = @markdown.extract_image_embeds(body)
+  assert_eq(targets, ["same.png", "same.png", "other.png", "same.png"])
+  assert_eq(image_embed_locations(body, body, targets), [
+    (Some(1), Some(1)), (Some(1), Some(19)), (Some(3), Some(22)), (Some(7), Some(7)),
+  ])
 }

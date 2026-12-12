@@ -51,17 +51,16 @@ text; valid descriptions and explicit empty decorative strings render unchanged.
 
 The check visits the same Markdown AST and footnotes used for rendering, including
 images inside headings, emphasis, lists, blockquotes, tables and definition
-lists. Code spans, fenced examples and math are excluded. Only image syntax
-recognized by Lattice's parser (`![text](url)`), plus parsed built-in `image` and
-`figure` shortcode nodes, is covered. Linked inline images such as
-`[![Map](/map.png)](/full-map.png)` with one image as the entire label also
-participate. Mixed text/image link labels retain their existing parser behavior. Reference-style image syntax is not recognized as image nodes by the
-current parser.
+lists. Code spans, fenced examples and math are excluded. Inline images,
+resolved reference-style images and parsed built-in `image` and `figure`
+shortcodes participate. This includes a single inline image used as a link
+label, such as `[![Map](/map.png)](/full-map.png)`. Mixed text/image link
+labels retain their existing parser behavior.
 Raw HTML, templates, other shortcode kinds and shortcode bodies, metadata images
 and CSS backgrounds are outside this policy. It does not assess description quality or image availability
 and is not a complete accessibility audit.
 
-Collection documents, standalone pages and root pages use the same policy. Like
+Collection documents, standalone pages, root pages and custom `404.md` use the same policy. Like
 existing schema validation, it checks sources before draft publication filtering.
 Repeated invalid images produce separate violations. Diagnostics identify the
 source path and image URL, with JSON kind `missing_image_alt`; line and column
