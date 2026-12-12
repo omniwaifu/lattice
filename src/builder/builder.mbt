@@ -600,7 +600,7 @@ fn build_backlink_index(
 ///|
 /// Render an HTML backlinks section from a list of referring pages.
 /// Returns an empty string when there are no backlinks.
-fn render_backlinks_html(backlinks : Array[BacklinkRef]) -> String {
+fn render_backlinks_html(backlinks : Array[BacklinkRef], base~ : String) -> String {
   // Directory enumeration differs across runtimes; public URLs define a stable order.
   let backlinks = backlinks.copy()
   backlinks.sort_by_key(fn(entry) { entry.url })
@@ -613,7 +613,7 @@ fn render_backlinks_html(backlinks : Array[BacklinkRef]) -> String {
   while i < backlinks.length() {
     let bl = backlinks[i]
     buf.write_string("<li>")
-    buf.write_string(@html.anchor(bl.url, bl.title))
+    buf.write_string(@html.anchor(mounted_href(base, bl.url), bl.title))
     buf.write_string(note_path_html(bl.path))
     buf.write_string("</li>\n")
     i = i + 1
@@ -815,6 +815,7 @@ pub fn aggregate_pages_by_year(
 pub fn render_archive_page_content(
   pages : Array[@graph.GraphPage],
   paths? : Map[String, String] = Map([]),
+  base? : String = "",
 ) -> String {
   let buf = StringBuilder()
   buf.write_string("<ul>\n")
@@ -822,7 +823,7 @@ pub fn render_archive_page_content(
   while i < pages.length() {
     let page = pages[i]
     buf.write_string("<li>")
-    buf.write_string(@html.anchor(page.url, page.title))
+    buf.write_string(@html.anchor(mounted_href(base, page.url), page.title))
     buf.write_string(note_path_html(paths.get(page.url)))
     match page.date {
       Some(date_str) => {
@@ -854,7 +855,7 @@ fn render_archive_page(
   data_store : @data.DataStore,
   title_paths : Map[String, String],
 ) -> Result[String, String] {
-  let content = render_archive_page_content(pages, paths=title_paths)
+  let content = render_archive_page_content(pages, paths=title_paths, base=site_mount(site))
   let title = if month == "" {
     collection_name + " — " + year
   } else {
@@ -917,7 +918,7 @@ fn render_archive_page(
   slots.set(@template.Description, description)
 
   // Archives are single pages even when they reuse a paginated index template.
-  set_pagination_slots(slots, 1, 1, None, None, archive_path)
+  set_pagination_slots(slots, 1, 1, None, None, archive_path, base=site_mount(site))
 
   match archive_template {
     Some(tpl) =>
@@ -991,7 +992,7 @@ pub fn render_archive_index(
       "/"
     let count = group.pages.length().to_string()
     buf.write_string("<li>")
-    buf.write_string(@html.anchor(href, month_label))
+    buf.write_string(@html.anchor(mounted_href(site_mount(site), href), month_label))
     buf.write_string(" (")
     buf.write_string(count)
     buf.write_string(" post")
@@ -1055,6 +1056,7 @@ pub fn render_archive_index(
     None,
     None,
     "/" + collection_name + "/archive/",
+    base=site_mount(site),
   )
 
   match archive_template {
@@ -1918,16 +1920,17 @@ fn set_pagination_slots(
   prev_url : String?,
   next_url : String?,
   page_url : String,
+  base~ : String,
 ) -> Unit {
   slots.set(@template.PageNum, page_number.to_string())
   slots.set(@template.TotalPages, total_pages.to_string())
   let prev = match prev_url {
-    Some(u) => u
+    Some(u) => mounted_href(base, u)
     None => ""
   }
   slots.set(@template.PrevPage, prev)
   let next = match next_url {
-    Some(u) => u
+    Some(u) => mounted_href(base, u)
     None => ""
   }
   slots.set(@template.NextPage, next)
@@ -2097,13 +2100,14 @@ fn tag_page_url(slug : String, page_number : Int) -> String {
 ///|
 fn build_nav_links_html(
   collections : Array[@collections.CollectionDef],
+  base? : String = "",
 ) -> String {
   let links : Array[(String, String)] = []
-  links.push(("/tags/", "tags"))
+  links.push((mounted_href(base, "/tags/"), "tags"))
   let mut i = 0
   while i < collections.length() {
     let coll = collections[i]
-    links.push((collection_index_url(coll.name), coll.name))
+    links.push((mounted_href(base, collection_index_url(coll.name)), coll.name))
     i = i + 1
   }
   @html.nav_links(links)
@@ -2325,6 +2329,7 @@ fn render_pagination_nav(
   total_pages : Int,
   prev_url : String?,
   next_url : String?,
+  base~ : String,
 ) -> String {
   if total_pages <= 1 {
     return ""
@@ -2338,12 +2343,12 @@ fn render_pagination_nav(
   nav.write_string("</p>\n<ul>\n")
   match prev_url {
     Some(url) =>
-      nav.write_string("<li>" + @html.anchor(url, "Previous") + "</li>\n")
+      nav.write_string("<li>" + @html.anchor(mounted_href(base, url), "Previous") + "</li>\n")
     None => nav.write_string("<li><span>Previous</span></li>\n")
   }
   match next_url {
     Some(url) =>
-      nav.write_string("<li>" + @html.anchor(url, "Next") + "</li>\n")
+      nav.write_string("<li>" + @html.anchor(mounted_href(base, url), "Next") + "</li>\n")
     None => nav.write_string("<li><span>Next</span></li>\n")
   }
   nav.write_string("</ul>\n</nav>\n")
@@ -2634,8 +2639,9 @@ fn render_tag_page_html(
     pagination.total_pages,
     pagination.prev_url,
     pagination.next_url,
+    base=site_mount(site),
   )
-  let body = inject_nav_before_main_close(@tags.render_tag_page(page), nav)
+  let body = inject_nav_before_main_close(@tags.render_tag_page(page, base=site_mount(site)), nav)
   let title_suffix = if pagination.total_pages > 1 {
     " (page " + pagination.page_number.to_string() + ")"
   } else {
@@ -2681,6 +2687,7 @@ fn render_tag_page_html(
         pagination.prev_url,
         pagination.next_url,
         url,
+        base=site_mount(site),
       )
       if empty_destination is Some(_) {
         for slot in [@template.PageNum, @template.TotalPages, @template.IsFirstPage, @template.IsLastPage] {
@@ -2737,8 +2744,9 @@ fn render_tags_index_html(
     pagination.total_pages,
     pagination.prev_url,
     pagination.next_url,
+    base=site_mount(site),
   )
-  let body = inject_nav_before_main_close(@tags.render_tag_index(index), nav)
+  let body = inject_nav_before_main_close(@tags.render_tag_index(index, base=site_mount(site)), nav)
   let title_suffix = if pagination.total_pages > 1 {
     " (page " + pagination.page_number.to_string() + ")"
   } else {
@@ -2778,6 +2786,7 @@ fn render_tags_index_html(
         pagination.prev_url,
         pagination.next_url,
         url,
+        base=site_mount(site),
       )
       if empty_destination is Some(_) {
         for slot in [@template.PageNum, @template.TotalPages, @template.IsFirstPage, @template.IsLastPage] {
@@ -3036,7 +3045,7 @@ fn render_collection_index(
   while i < pages.length() {
     let p = pages[i]
     body.write_string("<li>")
-    body.write_string(@html.anchor(p.url, p.title))
+    body.write_string(@html.anchor(mounted_href(site_mount(site), p.url), p.title))
     body.write_string(" <code>")
     body.write_string(@strutil.escape_html_attr(p.slug))
     body.write_string("</code></li>\n")
@@ -3049,7 +3058,7 @@ fn render_collection_index(
   while i < pages.length() {
     let p = pages[i]
     body.write_string("<section>\n<h3>")
-    body.write_string(@html.anchor(p.url, p.title))
+    body.write_string(@html.anchor(mounted_href(site_mount(site), p.url), p.title))
     body.write_string("</h3>\n")
     body.write_string("<p>Source slug: <code>")
     body.write_string(@strutil.escape_html_attr(p.slug))
@@ -3078,7 +3087,7 @@ fn render_collection_index(
         } else {
           edge.url
         }
-        body.write_string(@html.anchor(target_url, target_title))
+        body.write_string(@html.anchor(mounted_href(site_mount(site), target_url), target_title))
         body.write_string(" <code>")
         body.write_string(@strutil.escape_html_attr(edge.raw.target))
         body.write_string("</code>")
@@ -3097,6 +3106,7 @@ fn render_collection_index(
       pagination.total_pages,
       pagination.prev_url,
       pagination.next_url,
+      base=site_mount(site),
     ),
   )
   body.write_string("</main>\n")
@@ -3143,6 +3153,7 @@ fn render_collection_index(
         pagination.prev_url,
         pagination.next_url,
         page_url,
+        base=site_mount(site),
       )
       match
         @template.render_template_with_data(
@@ -3749,7 +3760,7 @@ fn process_document(
     }
     return { document: None, diagnostics }
   }
-  let tag_badges = @tags.render_page_tags(page_tags)
+  let tag_badges = @tags.render_page_tags(page_tags, base=site_mount(site))
   let body_html = markdown_result.html + tag_badges
   let body_no_h1 = rendered_body_no_h1(markdown_result.html, leading_h1_end) +
     tag_badges
@@ -3807,7 +3818,7 @@ fn process_document(
         )
         slots.set(
           @template.ReaderMetadata,
-          reader_metadata_html(date_value, updated_value, page_tags, backlink_count),
+          reader_metadata_html(date_value, updated_value, page_tags, backlink_count, base=site_mount(site)),
         )
       slots.set(@template.BodyNoH1, body_no_h1)
         slots.set(@template.Backlinks, backlinks_html)
@@ -3828,7 +3839,7 @@ fn process_document(
         let mut tag_idx = 0
         while tag_idx < page_tags.length() {
           let tag = page_tags[tag_idx]
-          let tag_url = @tags.tag_url(tag.slug)
+          let tag_url = mounted_href(site_mount(site), @tags.tag_url(tag.slug))
           tags_html.write_string(@html.anchor(tag_url, tag.value))
           if tag_idx < page_tags.length() - 1 {
             tags_html.write_string(" ")
@@ -3856,9 +3867,9 @@ fn process_document(
         slots.set(@template.Year, year_val)
         slots.set(@template.Month, month_val)
         slots.set(@template.Day, day_val)
-        slots.set(@template.PrevPostUrl, prev_post_url)
+        slots.set(@template.PrevPostUrl, mounted_href(site_mount(site), prev_post_url))
         slots.set(@template.PrevPostTitle, prev_post_title)
-        slots.set(@template.NextPostUrl, next_post_url)
+        slots.set(@template.NextPostUrl, mounted_href(site_mount(site), next_post_url))
         slots.set(@template.NextPostTitle, next_post_title)
         let page_fields = frontmatter_to_strings(fm)
         let page_field_arrays = frontmatter_to_arrays(fm)
@@ -4224,6 +4235,7 @@ fn collect_sources_with_cache(
   recursive? : Bool = false,
   exclude? : Array[String] = [],
   excluded? : Array[String] = [],
+  reserved? : String? = None,
   parsed? : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
   let sources : Array[SourceFile] = []
@@ -4261,6 +4273,8 @@ fn collect_sources_with_cache(
           raise @fs.IOError("Markdown source is a directory: " + path)
         }
       } else if filename.to_lower().has_suffix(".md") {
+        // The dedicated 404 page has its own renderer and never becomes a note.
+        if reserved is Some(key) && public_source_path_key(path) == key { continue }
         let content = @fs.read_file_to_string(path)
         let file_slug = @slug.path_to_slug(name)
         sources.push({
@@ -4843,7 +4857,7 @@ fn prepare_output(
   messages.push(
     "[lattice] using " + collections.length().to_string() + " collections",
   )
-  let nav_links_html = build_nav_links_html(collections)
+  let nav_links_html = build_nav_links_html(collections, base=site_mount(config.site))
   let custom_css = default_css()
   let data_store = match load_data_store(config, layout.data_schemas) {
     Ok(store) => store
@@ -4879,6 +4893,7 @@ fn prepare_output(
   )
 
   // Pass 1: collect sources for each collection
+  let reserved_404 = public_source_path_key(config.content_dir + "/404.md")
   let collection_sources : Array[CollectionSources] = []
   let collected_source_paths : Map[String, Bool] = Map([])
   let mut source_count = 0
@@ -4892,6 +4907,7 @@ fn prepare_output(
       allow_missing_frontmatter~,
       exclude=collection_def.exclude,
       excluded~,
+      reserved=Some(reserved_404),
       parsed~,
     ) catch {
       @fs.IOError(msg) => {
@@ -4987,6 +5003,7 @@ fn prepare_output(
     collect_sources_with_cache(
       standalone_dir,
       allow_missing_frontmatter~,
+      reserved=Some(reserved_404),
       parsed~,
     ) catch {
       @fs.IOError(msg) => {
@@ -5163,6 +5180,7 @@ fn prepare_output(
   let template_inputs : TemplateInputs = {
     directory: templates_dir_for_build(config),
     excluded_sources: output.public_projection.map(projection => projection.denied_templates),
+    excluded_roots: collection_excluded_paths(collections).map(path => template_source_key(path)),
   }
   let templates = if check_mode {
     let loaded = template_inputs.lint_defaults()
@@ -5440,7 +5458,7 @@ fn prepare_output(
       let out_path = page_output_path(config, coll.definition.name, src.slug)
       let root_out_path = root_page_output_path(config)
       let page_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
+        Some(refs) => render_backlinks_html(refs, base=site_mount(config.site))
         None => ""
       }
       let (prev_post_url, prev_post_title, next_post_url, next_post_title) = get_adjacent_pages(
@@ -5655,6 +5673,36 @@ fn prepare_output(
     i = i + 1
   }
 
+  // Standalone and root pages share one schema and render through the default
+  // page template unless they select their own. Check it once for them. A
+  // shared template may guard fields from collections that also use it, so
+  // only a field that no consumer declares (such as a typo) is reported.
+  if check_template_refs {
+    let uses_default = (sources : Array[SourceFile]) => sources.any(src =>
+      match parsed_cache.parse_text(src.path, src.content) {
+        Ok(fm) => extract_template(fm) is None
+        Err(_) => true
+      }
+    )
+    let consumer = if uses_default(standalone_sources) { Some("_standalone") }
+      else if uses_default(root_sources) { Some("_root") }
+      else { None }
+    if consumer is Some(name) {
+      let schema = standalone_default_schema(tag_field=tags_field_name(config.site))
+      let fields = schema.fields.copy()
+      for coll in collection_sources {
+        if coll.definition.template is None { fields.append(coll.definition.schema.fields) }
+      }
+      check_template_frontmatter_refs(
+        templates.page,
+        templates_dir_for_build(config) + "/page.html",
+        name,
+        note_alias_schema({ ..schema, fields, }, config.site.wikilink_aliases == Some(true)),
+        diagnostics,
+      )
+    }
+  }
+
   // Validate and render standalone pages (not in any collection).
   // Always run validation even when prior errors exist, so users see ALL
   // violations in one pass rather than fixing them incrementally.
@@ -5667,7 +5715,7 @@ fn prepare_output(
       source_urls.set(src.path, page_url)
       let out_path = standalone_output_path(config.output_dir, src.slug)
       let page_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
+        Some(refs) => render_backlinks_html(refs, base=site_mount(config.site))
         None => ""
       }
       let doc_outcome = process_document(
@@ -5819,7 +5867,7 @@ fn prepare_output(
       source_urls.set(src.path, page_url)
       let out_path = root_output_path(config.output_dir, src.slug)
       let page_backlinks_html = match backlink_index.get(src.slug) {
-        Some(refs) => render_backlinks_html(refs)
+        Some(refs) => render_backlinks_html(refs, base=site_mount(config.site))
         None => ""
       }
       let doc_outcome = process_document(
@@ -6726,6 +6774,18 @@ fn prepare_output(
       diagnostics.push(@diagnostic.of_lint_violation(violation))
     }
   }
+  // The dedicated 404 has no route of its own to redirect to. Reject the
+  // field instead of accepting it and planning nothing.
+  for source in selected_404 {
+    if parsed_cache.parse_text(source.path, source.content) is Ok(fm) &&
+      fm.fields.contains("redirect_from") {
+      diagnostics.push(build_error(
+        Some(source.path), fm.field_line("redirect_from"), None,
+        "redirect_from is not supported on 404.md; the error page has no route to redirect to",
+        kind=@lint.OutputConflict,
+      ))
+    }
+  }
   error_count = @diagnostic.count_errors(diagnostics)
   if error_count == 0 {
     let dropped_slots : Map[Int, Bool] = Map([])
@@ -6942,6 +7002,7 @@ fn prepare_output(
       final_passages,
       cache_store, next_cache_store, messages, config.force_rebuild || incremental.force_full_rebuild,
       title_paths~,
+      base=site_mount(config.site),
     )
     if content_index_slot is Some(slot) {
       let (path, _) = output.files[slot]
@@ -7273,6 +7334,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   )
 
   // Pass 1: collect sources for each collection
+  let reserved_404 = public_source_path_key(config.content_dir + "/404.md")
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
   let parsed_cache = ParsedSources::new(allow_missing_frontmatter~)
   let parsed = Some(parsed_cache)
@@ -7285,6 +7347,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
       recursive=collection_def.recursive,
       allow_missing_frontmatter~,
       exclude=collection_def.exclude,
+      reserved=Some(reserved_404),
       parsed~,
     ) catch {
       @fs.IOError(msg) => {
@@ -7341,7 +7404,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let standalone_sources : Array[SourceFile] = if @fs.path_exists(
       standalone_dir,
     ) {
-    collect_sources_with_cache(standalone_dir, allow_missing_frontmatter~, parsed~) catch {
+    collect_sources_with_cache(standalone_dir, allow_missing_frontmatter~, reserved=Some(reserved_404), parsed~) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_io_error(

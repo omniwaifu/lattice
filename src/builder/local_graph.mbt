@@ -1,5 +1,5 @@
 ///|
-fn local_graph_html(data : String) -> String {
+fn local_graph_html(data : String, base? : String = "") -> String {
   let value = @json.parse(data[:]) catch { _ => return "" }
   guard value is Object(fields) && fields.get("nodes") is Some(Array(nodes)) && nodes.length() > 1 else { return "" }
   let center = match nodes[0] { Object(n) => match n.get("slug") { Some(String(slug)) => slug; _ => "" }; _ => "" }
@@ -18,7 +18,7 @@ fn local_graph_html(data : String) -> String {
       }
       let direction = if incoming && outgoing { "both directions" } else if incoming { "links here" } else { "linked from here" }
       let path = match node.get("path") { Some(String(path)) => Some(path); _ => None }
-      items.write_string("<li>" + @html.anchor(url, title) + note_path_html(path) + " <small>— " + direction + "</small></li>")
+      items.write_string("<li>" + @html.anchor(mounted_href(base, url), title) + note_path_html(path) + " <small>— " + direction + "</small></li>")
     }
   }
   "<details class=\"local-graph\" data-local-graph=\"" + @html.escape_html_attr(data) + "\"><summary>Connections around this note</summary><p>Authored links to and from this note. Showing up to 30 neighbors, ordered by slug. Arrows point from the referring note to its destination.</p><div class=\"graph-enhancement\"></div><ul class=\"graph-links\">" + items.to_string() + "</ul></details>"

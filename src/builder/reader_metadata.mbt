@@ -65,6 +65,7 @@ fn reader_metadata_html(
   updated : String?,
   tags : Array[@tags.TagRef],
   backlink_count : Int32,
+  base? : String = "",
 ) -> String {
   let parts : Array[String] = []
   let day = match date {
@@ -91,7 +92,7 @@ fn reader_metadata_html(
   }
   if !tags.is_empty() {
     let links = tags.map(fn(tag) {
-      @html.anchor(@tags.tag_url(tag.slug), tag.value)
+      @html.anchor(mounted_href(base, @tags.tag_url(tag.slug)), tag.value)
     })
     parts.push(
       "<span class=\"reader-tags\"><span>Tags:</span> " +

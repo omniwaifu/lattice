@@ -44,7 +44,7 @@ These frontmatter formats are subsets of YAML and TOML.
 
 These optional fields have the following types in collection, standalone and
 root notes, including the custom 404. A collection schema can add constraints
-to a builder field.
+to a builder field. The custom 404 rejects `redirect_from` with E016.
 
 | Field | Value |
 | --- | --- |

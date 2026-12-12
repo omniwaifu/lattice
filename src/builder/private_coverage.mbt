@@ -30,9 +30,15 @@ fn source_coverage_warnings(
   let ordered_roots = roots.keys().collect()
   ordered_roots.sort()
   for root in ordered_roots {
+    // A recursive collection covers a root below it unless that root sits in
+    // one of the collection's own excluded subtrees.
     if collections.any(c => c.recursive && (
       root == public_source_path_key(c.content_dir) ||
-      root.has_prefix(public_source_path_key(c.content_dir) + "/")
+      (root.has_prefix(public_source_path_key(c.content_dir) + "/") &&
+      !c.exclude.any(path => {
+        let excluded = public_source_path_key(@strutil.join_path(c.content_dir, path))
+        root == excluded || root.has_prefix(excluded + "/")
+      }))
     )) { continue }
     if !@fs.path_exists(root) { continue }
     let children = @fs.read_dir(root) catch {

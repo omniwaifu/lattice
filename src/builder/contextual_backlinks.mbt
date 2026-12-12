@@ -90,6 +90,7 @@ fn contextual_backlink_items(
   documents : Map[String, ProcessedDocument],
   page_index : Map[String, String],
   overwritten : Map[String, Bool],
+  base~ : String,
 ) -> (String, Int) {
   let refs = refs.copy()
   refs.sort_by_key(entry => entry.url)
@@ -103,7 +104,7 @@ fn contextual_backlink_items(
       Some((_, Some(fragment))) => entry.url + "#" + @percent.encode(fragment)
       _ => entry.url
     }
-    items.write_string("<li>" + @html.anchor(href, entry.title) + note_path_html(entry.path))
+    items.write_string("<li>" + @html.anchor(mounted_href(base, href), entry.title) + note_path_html(entry.path))
     if context is Some((text, _)) {
       items.write_string("<p class=\"backlink-context\">" + @html.escape_html_body(text) + "</p>")
     }
@@ -114,8 +115,8 @@ fn contextual_backlink_items(
 
 ///|
 /// Replace only the exact generated list in an active backlink section.
-fn contextual_backlink_html(html : String, refs : Array[BacklinkRef], items : String, count : Int, ranges : Array[(Int, Int, Int)]) -> String {
-  let original = render_backlinks_html(refs)
+fn contextual_backlink_html(html : String, refs : Array[BacklinkRef], items : String, count : Int, ranges : Array[(Int, Int, Int)], base~ : String) -> String {
+  let original = render_backlinks_html(refs, base~)
   let old_body = match original.split_once(">") { Some((_, body)) => body.to_owned(); None => return html }
   let replacements : Array[(String, String)] = []
   let _ = published_html_fragments(html, on_tag=fn(start, tag, id, _) {
@@ -159,6 +160,7 @@ fn finalize_contextual_backlinks(
   messages : Array[String],
   force : Bool,
   title_paths? : Map[String, String] = Map([]),
+  base? : String = "",
 ) -> Int {
   let last_write : Map[String, Int] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
@@ -170,16 +172,16 @@ fn finalize_contextual_backlinks(
     if output.origins[i] is Page(source) && sources.get(source) is Some((slug, url, context)) &&
       output.files[i].1 is Text(html) && (index.contains(slug) || related.contains(source) || html.contains("<!--lattice-local-graph-->")) {
       let ranges = if marks.get(url) is Some((path, _)) && output.files[i].0 == path { final_passages.get(url).unwrap_or([]) } else { [] }
-      let graph_html = match local_graphs.get(url) { Some(data) => local_graph_html(data); None => "" }
+      let graph_html = match local_graphs.get(url) { Some(data) => local_graph_html(data, base~); None => "" }
       let html = replace_passages(html, "<!--lattice-local-graph-->", graph_html, ranges)
-      let with_related = replace_passages(html, "<!--lattice-related-notes-->", related_notes_html(related.get(source).unwrap_or([]), url, documents, page_index, overwritten, title_paths~), ranges)
+      let with_related = replace_passages(html, "<!--lattice-related-notes-->", related_notes_html(related.get(source).unwrap_or([]), url, documents, page_index, overwritten, title_paths~, base~), ranges)
       let final_html = if overwritten.contains(url) {
         with_related
       } else {
         match index.get(slug) {
           Some(refs) => {
-            let (items, count) = contextual_backlink_items(refs, url, documents, page_index, overwritten)
-            contextual_backlink_html(with_related, refs, items, count, ranges)
+            let (items, count) = contextual_backlink_items(refs, url, documents, page_index, overwritten, base~)
+            contextual_backlink_html(with_related, refs, items, count, ranges, base~)
           }
           None => with_related
         }

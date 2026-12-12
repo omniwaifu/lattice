@@ -44,6 +44,7 @@ fn published_markdown_sources(
 fn markdown_source_path(
   target : String,
   source_path : String,
+  lenient? : Bool = false,
 ) -> (String, String?)? {
   if target == "" ||
     target.has_prefix("/") ||
@@ -61,6 +62,21 @@ fn markdown_source_path(
   // A colon before the first slash is a scheme (`https:`, `obsidian:`) or ambiguous.
   if path.split("/").next() is Some(first) && first.contains(":") {
     return None
+  }
+  // Leave syntax the local link audit rejects as written, so it is reported
+  // rather than normalized away: repeated separators, and segments that decode
+  // to a separator or backslash. The public boundary audit passes `lenient`
+  // to still recognize which source such a link names.
+  if !lenient {
+    if path.contains("//") {
+      return None
+    }
+    for segment in path.split("/") {
+      let decoded = @percent.decode(segment.to_owned()) catch { _ => return None }
+      if decoded.contains("/") || decoded.contains("\\") {
+        return None
+      }
+    }
   }
   let decoded = @percent.decode(path) catch { _ => return None }
   if !decoded.to_lower().has_suffix(".md") ||

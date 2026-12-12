@@ -113,7 +113,7 @@ pub fn extract(
 }
 
 ///|
-pub fn render_page_tags(tags : Array[TagRef]) -> String {
+pub fn render_page_tags(tags : Array[TagRef], base? : String = "") -> String {
   if tags.length() == 0 {
     return ""
   }
@@ -123,7 +123,7 @@ pub fn render_page_tags(tags : Array[TagRef]) -> String {
   while i < tags.length() {
     let tag = tags[i]
     out.write_string("<li>")
-    out.write_string(@html.anchor(tag_url(tag.slug), tag.value))
+    out.write_string(@html.anchor(mounted(base, tag_url(tag.slug)), tag.value))
     out.write_string("</li>\n")
     i = i + 1
   }
@@ -132,7 +132,7 @@ pub fn render_page_tags(tags : Array[TagRef]) -> String {
 }
 
 ///|
-pub fn render_tag_page(page : TagPage) -> String {
+pub fn render_tag_page(page : TagPage, base? : String = "") -> String {
   let out = StringBuilder()
   out.write_string("<main>\n")
   out.write_string("<h1>Tag: ")
@@ -146,7 +146,7 @@ pub fn render_tag_page(page : TagPage) -> String {
   while i < page.pages.length() {
     let p = page.pages[i]
     out.write_string("<li>")
-    out.write_string(@html.anchor(p.url, p.title))
+    out.write_string(@html.anchor(mounted(base, p.url), p.title))
     out.write_string(" <code>")
     out.write_string(@strutil.escape_html_body(p.slug))
     out.write_string("</code></li>\n")
@@ -157,7 +157,15 @@ pub fn render_tag_page(page : TagPage) -> String {
 }
 
 ///|
-pub fn render_tag_index(index : TagIndex) -> String {
+///|
+/// Generated links carry the publication mount (`/wiki`); URLs stay relative
+/// to the publication root everywhere else.
+fn mounted(base : String, url : String) -> String {
+  if url.has_prefix("/") { base + url } else { url }
+}
+
+///|
+pub fn render_tag_index(index : TagIndex, base? : String = "") -> String {
   let out = StringBuilder()
   out.write_string("<main>\n")
   out.write_string("<h1>Tags</h1>\n")
@@ -171,7 +179,7 @@ pub fn render_tag_index(index : TagIndex) -> String {
   while i < index.tags.length() {
     let t = index.tags[i]
     out.write_string("<li>")
-    out.write_string(@html.anchor(tag_url(t.slug), t.tag))
+    out.write_string(@html.anchor(mounted(base, tag_url(t.slug)), t.tag))
     out.write_string(" (")
     out.write_string(t.count.to_string())
     out.write_string(")</li>\n")

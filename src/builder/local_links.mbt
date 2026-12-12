@@ -25,6 +25,12 @@ fn mounted_href(base : String, url : String) -> String {
 }
 
 ///|
+/// The publication mount for generated navigation, e.g. `/wiki`, or empty.
+fn site_mount(site : @config.SiteConfig) -> String {
+  local_link_base_path(site.base_url)
+}
+
+///|
 fn published_destination(
   link : @markdown.LinkDestination,
   path : String,

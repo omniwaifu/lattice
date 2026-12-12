@@ -49,7 +49,8 @@ Use `redirect_from` on a collection, standalone, or root page to retain its
 old URLs. The value is an array of strings, for example
 `redirect_from: [/old-note/, /earlier.html]`. Each route ending in `.html`
 creates that file directly. Other routes create an `index.html` below the
-route. Skipping a draft also skips its redirects.
+route. Skipping a draft also skips its redirects. A custom `404.md` has no route
+of its own, so `redirect_from` there produces E016.
 
 Start each route with `/` relative to the publication root, omitting any
 `base_url` prefix. Lattice decodes percent escapes once before assigning files.

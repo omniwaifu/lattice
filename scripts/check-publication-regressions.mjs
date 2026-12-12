@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { executable, cliPrefix } from './cli-under-test.mjs';
@@ -183,6 +183,144 @@ try {
   write('templates/page.html', '{{page.unused}}{{content}}');
   run('check');
 
+  // A collection exclusion withholds Markdown templates below an excluded
+  // directory in flat and recursive discovery, as files, includes and layouts.
+  // Ordinary HTML templates in the same directory remain usable.
+  for (const recursive of ['false', 'true']) {
+    for (const [field, template] of [
+      ['template: Templates/secret.md\n', null],
+      ['template: wrap.html\n', '{{include:Templates/secret.md}}'],
+      ['template: wrap.html\n', '{{layout: Templates/secret.md}}{{content}}'],
+    ]) {
+      setup('', 'exclude = Templates\nrecursive = ' + recursive + '\n');
+      write('site.cfg', readFileSync(path('site.cfg'), 'utf8').replace('templates_dir = templates', 'templates_dir = content/notes'));
+      mkdirSync(path('content/notes/Templates'));
+      note('notes/Templates/secret', 'CANARY {{content}}', '', 'private');
+      if (template) write('content/notes/wrap.html', template);
+      note('notes/start', 'Begin', field);
+      const withheld = report('check', ['--audience', 'public'], 1);
+      assert.ok(withheld.violations.some(v => v.message.includes('excluded from the public audience')), JSON.stringify(withheld));
+      reject('template_slot', 'public');
+    }
+    write('content/notes/Templates/plain.html', '<b>{{content}}</b>');
+    note('notes/start', 'Begin', 'template: Templates/plain.html\n');
+    run('check', ['--audience', 'public']);
+    run('build', ['--audience', 'public', '--fresh-output']);
+    assert.match(read('notes/start/index.html'), /<b><p>Begin<\/p>/);
+    assert.doesNotMatch(read('notes/start/index.html'), /CANARY/);
+  }
+
+  // The dedicated 404 is never also a note of a collection rooted at content.
+  for (const recursive of ['false', 'true']) {
+    setup();
+    write('collections.cfg', '[notes]\ndir = content\nschema = title:String,tags:Optional[Array[String]]\nrecursive = ' + recursive + '\n');
+    note('404', '[Home](style.css)');
+    note('start', 'Start');
+    run('check');
+    const planned = report('inventory', [], 0).entries.filter(e => e.source === 'content/404.md');
+    assert.deepEqual(planned.map(e => e.path), ['404.html']);
+    run('build', ['--strict-local-links', '--strict-wikilinks']);
+    assert.match(read('404.html'), /href="style.css"/);
+    assert.equal(existsSync(path('out/notes/404')), false);
+    assert.ok(!JSON.parse(read('content-index.json')).some(e => e.url.includes('404')));
+  }
+
+  // A literal % in an excluded filename still identifies its source route.
+  setup('', 'exclude = 100%.md\n');
+  note('notes/100%', 'Excluded', '', 'private');
+  note('notes/start', '[link](/notes/100%25.md)', 'redirect_from: [/notes/100%25.md/]\n');
+  reject('publication_visibility', 'public');
+
+  // Generated navigation carries the publication mount, fresh and cached.
+  setup('page_size = 1\narchive_pages = true\n', '', '/wiki');
+  write('templates/page.html', '<nav>{{nav_links}}</nav><main>{{content}}</main>{{related_notes}}<!--lattice-local-graph--><a href="{{prev_post_url}}">p</a><a href="{{next_post_url}}">n</a>');
+  write('templates/index.html', '{{content}}<a href="{{prev_page}}">p</a><a href="{{next_page}}">n</a>');
+  note('notes/start', '[[end]] [Go](end.md)', 'tags: [alpha]\ndate: 2026-01-01\nrelated: [end]\n');
+  note('notes/end', '[[start]]', 'tags: [alpha]\ndate: 2026-01-02\n');
+  write('collections.cfg', readFileSync(path('collections.cfg'), 'utf8').replace('tags:Optional[Array[String]]', 'tags:Optional[Array[String]],date:Optional[Date],related:Optional[Array[Ref[notes]]]'));
+  const hrefs = () => {
+    const found = [];
+    const walk = dir => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const file = join(dir, entry.name);
+        if (entry.isDirectory()) walk(file);
+        else if (entry.name.endsWith('.html')) {
+          for (const match of readFileSync(file, 'utf8').matchAll(/(?:href|src)="(\/[^"]*)"/g)) found.push([file, match[1]]);
+        }
+      }
+    };
+    walk(path('out'));
+    return found;
+  };
+  for (const flags of [['--strict-local-links', '--strict-wikilinks'], []]) {
+    run('check');
+    run('build', flags);
+    const found = hrefs();
+    for (const page of ['notes/index.html', 'notes/end/index.html', 'tags/alpha/index.html', 'tags/index.html']) {
+      assert.ok(found.some(([file]) => file === path('out/' + page)), page);
+    }
+    for (const [file, href] of found) {
+      assert.ok(href.startsWith('/wiki/') && !href.startsWith('/wiki/wiki/'), file + ': ' + href);
+    }
+    assert.match(read('notes/index.html'), /href="\/wiki\/notes\/page\/2\/"/);
+    assert.match(read('notes/end/index.html'), /href="\/wiki\/notes\/start\/"/);
+    assert.ok(found.some(([file]) => file.includes('/archive/')), 'archive page');
+    assert.match(read('notes/start/index.html'), /class="related-notes"[^]*href="\/wiki\/notes\/end\/"/);
+    assert.match(read('notes/start/index.html'), /class="graph-links"><li><a href="\/wiki\/notes\/end\/"/);
+  }
+
+  // Private coverage checks a child root inside a recursive collection's exclusion.
+  setup('standalone_dir = content/notes/pages\n', 'recursive = true\nexclude = pages\n');
+  mkdirSync(path('content/notes/pages/folder'), { recursive: true });
+  note('notes/pages/about', 'About');
+  note('notes/pages/folder/last', 'Nested');
+  const covered = d => d.code === 'private_source_coverage' && d.path.endsWith('pages/folder');
+  assert.ok(report('check', ['--audience', 'private'], 0).warnings.some(covered));
+  assert.ok(report('inventory', ['--audience', 'private', '--fresh-output'], 0).diagnostics.some(covered));
+
+  // Root and standalone pages consume the default page template too.
+  setup();
+  write('collections.cfg', readFileSync(path('collections.cfg'), 'utf8').replace('tags:Optional[Array[String]]', 'tags:Optional[Array[String]],venue:Optional[String]'));
+  note('notes/start', 'Start', 'template: good.html\n');
+  write('templates/good.html', '{{content}}');
+  write('templates/page.html', '{{page.tilte}}{{content}}');
+  note('about', 'About');
+  const typo = report('check', [], 1);
+  assert.ok(typo.violations.some(v => v.path === 'templates/page.html' && v.kind === 'template_slot' && v.message.includes('tilte')), JSON.stringify(typo));
+  // A field guarded for the collection that shares the template remains valid.
+  note('notes/start', 'Start');
+  write('templates/page.html', '{{?page.venue}}{{page.venue}}{{/?page.venue}}{{content}}');
+  run('check');
+
+  // Source links keep syntax the local link audit rejects as written.
+  setup('', 'recursive = true\n');
+  mkdirSync(path('content/notes/folder'));
+  note('notes/folder/end', 'OK');
+  for (const link of ['folder%2Fend.md', 'folder//end.md', 'folder%5Cend.md']) {
+    note('notes/start', '[Go](' + link + ')');
+    assert.ok(report('check', [], 1).violations.some(v => v.kind === 'broken_local_link'), link);
+    run('build', ['--strict-local-links'], 1);
+    assert.equal(existsSync(path('out')), false);
+  }
+  note('notes/start', '[Go](folder/end.md)');
+  run('build', ['--strict-local-links']);
+  assert.match(read('notes/start/index.html'), /href="\/notes\/folder\/end\/"/);
+  // The public boundary audit still names the withheld source such a link spells.
+  rmSync(path('out'), { recursive: true });
+  note('notes/folder/end', 'Withheld', '', 'private');
+  for (const link of ['folder%2Fend.md', 'folder//end.md']) {
+    note('notes/start', '[Go](' + link + ')');
+    const crossing = report('check', ['--audience', 'public'], 1);
+    assert.ok(crossing.violations.some(v => v.kind === 'publication_visibility'), JSON.stringify(crossing));
+  }
+
+  // The dedicated 404 has no route to redirect to.
+  for (const value of ['[/old-error/]', '[relative]']) {
+    setup();
+    note('404', 'Lost', 'redirect_from: ' + value + '\n');
+    reject('output_conflict');
+  }
+
   setup();
   const lines = Array.from({ length: 200 }, (_, i) => '![[missing-' + i + '.png]]');
   note('notes/start', lines.join('\n'));
@@ -196,4 +334,4 @@ try {
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
-console.log('Publication ownership, visibility, link audits, redirects, tags, template checks and embed locations passed');
+console.log('Publication ownership, visibility, link audits, redirects, tags, template checks, mounted navigation, private coverage and embed locations passed');

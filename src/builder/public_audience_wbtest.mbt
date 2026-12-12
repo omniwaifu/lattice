@@ -31,6 +31,7 @@ test "404 rendering and link audits use the original selected snapshot" {
   let inputs : TemplateInputs = {
     directory: root + "/templates",
     excluded_sources: None,
+    excluded_roots: [],
   }
   let templates = inputs.load_defaults().unwrap()
   let path = root + "/404.md"

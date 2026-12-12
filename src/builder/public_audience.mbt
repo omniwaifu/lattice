@@ -51,13 +51,14 @@ fn PublicProjection::deny_source(
   self.denied_sources.set(source_link_key(path), true)
   self.denied_templates.set(template_source_key(path), true)
   // Local Markdown source spellings are identities too, even when an
-  // explicitly copied asset would otherwise satisfy the same URL.
+  // explicitly copied asset would otherwise satisfy the same URL. This is a
+  // filesystem name, not a URL: authored links are decoded before comparison,
+  // so a literal `%` in the filename must not be decoded here.
   let relative = @path.Path(path).relative(base=@path.Path(config.content_dir)).to_string()
   if relative != ".." && !relative.has_prefix("../") && !@path.Path(relative).is_absolute() {
-    if local_link_path("/" + relative) is Ok(route) {
-      self.denied_paths.set(public_route_key(route), true)
-      self.denied_paths.set(route, true)
-    }
+    let route = "/" + relative.split("/").filter(part => part != "" && part != ".").map(part => part.to_owned()).collect().join("/")
+    self.denied_paths.set(public_route_key(route), true)
+    self.denied_paths.set(route, true)
   }
   let canonical_source = url.trim_end(chars="/").to_owned() + ".md"
   self.denied_paths.set(public_route_key(canonical_source), true)
@@ -212,7 +213,7 @@ fn check_public_boundary(
       }
       for link in @markdown.link_destinations(fm.body, include_images=true) {
         let target = link.target
-        let denied_source = match markdown_source_path(target, source.path) {
+        let denied_source = match markdown_source_path(target, source.path, lenient=true) {
           // The same file may independently publish under a standalone root.
           Some((key, _)) => projection.denied_sources.contains(key) && !markdown_sources.contains(key)
           None => false

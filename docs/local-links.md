@@ -33,7 +33,11 @@ UTF-8 path segments and fragments are decoded once; dot segments are normalized.
 Repeated path separators, encoded separators, backslashes, control characters and malformed escapes are
 rejected rather than guessing hosting-specific behavior. Fragment-only URLs
 refer to the source's canonical published page. Lattice adds the configured
-mount to generated wikilinks, Markdown source links and attachment embeds.
+mount to generated wikilinks, Markdown source links and attachment embeds,
+and to generated navigation: `{{nav_links}}`, collection indexes, archives,
+tag pages, pagination, backlinks, related notes, local graphs and the
+`{{prev_page}}`, `{{next_page}}`, `{{prev_post_url}}` and `{{next_post_url}}`
+slots. JSON indexes and graph data keep publication-relative URLs.
 For example, `[End](end.md)` can publish as `/wiki/notes/end/`. Same-page
 fragments such as `#here` remain local. A published custom `404.md` participates
 in the audit at `/404.html`.

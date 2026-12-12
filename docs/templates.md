@@ -259,7 +259,10 @@ CLI, use templates under the working directory granted by the WASI host.
 
 `check` validates `{{page.field}}` references in per-page overrides against
 the source schema. It checks the collection default for collections that use it
-and for empty collections. Enabling `wikilink_aliases` adds `aliases` to the
+and for empty collections. Root and standalone pages that render through the
+default `page.html` check it too: a field must be declared by their schema or
+by a collection that shares the template, so a guarded collection field passes
+and a misspelled one fails. Enabling `wikilink_aliases` adds `aliases` to the
 effective schema, so templates can reference `{{page.aliases}}`.
 
 A missing per-page file produces a warning and uses the default template in
