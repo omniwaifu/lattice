@@ -29,7 +29,8 @@ at runtime during `check` and `build`.
    the destination. A successful build then publishes the prepared files.
 
 A custom `404.md` participates in link and image checks. Generated wikilinks
-and Markdown source links include the path prefix from `base_url`. See
+and Markdown source links include the path prefix from `base_url`; templates
+add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
 
 The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.

@@ -38,7 +38,7 @@ Follow [[getting-started|Getting started]] for a tour of this wiki.
 
 ## Find a passage
 
-[Browse the library and search](/static/search/) by words or tags.
+[Browse the library and search](static/search/) by words or tags.
 The same navigation stays available as you move between notes.
 `],
   ['content/guides/getting-started.md', `---

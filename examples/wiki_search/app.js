@@ -1,7 +1,7 @@
 // Optional graph assets must never prevent the existing reader/search startup.
-function enhanceLocalGraph() { import('./graph.js').then(module => module.enhanceLocalGraph()).catch(() => {}); }
+function enhanceLocalGraph() { import('./graph.js').then(module => module.enhanceLocalGraph(siteRoot)).catch(() => {}); }
 import { installNavigation } from './navigation.js';
-import { buildCatalogue } from './catalogue.js';
+import { buildCatalogue, publicationHref } from './catalogue.js';
 
 const form = document.querySelector('#lattice-search');
 const controls = document.querySelector('#lattice-controls');
@@ -27,6 +27,8 @@ const overview = document.querySelector('.overview-link');
 // Keep shell-relative URLs stable when the reading pane changes location.
 for (const link of document.querySelectorAll('.masthead a[href], .overview-link, .map-link')) link.href = link.href;
 form.dataset.index = new URL(form.dataset.index, document.baseURI).href;
+// The templates render base_url's path here; older templates without it publish at /.
+const siteRoot = new URL(form.dataset.siteRoot ?? '/', document.baseURI).href;
 const stateKey = `lattice-reader:${new URL(form.dataset.index, document.baseURI).href}`;
 let saved = {};
 try { saved = JSON.parse(sessionStorage.getItem(stateKey)) || {}; } catch { /* Storage is optional. */ }
@@ -190,7 +192,7 @@ addCodeCopyControls();
 function renderCatalogue(entries) {
   catalogueEntries = entries;
   const navigationScroll = navigation.scrollTop;
-  const pages = buildCatalogue(entries, document.baseURI, overview.href);
+  const pages = buildCatalogue(entries, siteRoot, overview.href);
   const groups = new Map();
   for (const page of pages) {
     if (!groups.has(page.collection)) groups.set(page.collection, []);
@@ -301,12 +303,13 @@ function appendHits(focusNew = false) {
     const title = document.createElement('a');
     // The retrieval core copies caller-supplied URLs. Only web URLs navigate.
     try {
-      const url = new URL(hit.url, document.baseURI);
+      const href = publicationHref(hit.url, siteRoot);
+      const url = new URL(href, document.baseURI);
       if (url.protocol === 'https:' || url.protocol === 'http:') {
-        title.setAttribute('href', hit.url);
+        title.setAttribute('href', href);
         if (typeof hit.fragment === 'string' && hit.fragment && !url.hash) {
           // Only publisher-supplied targets are used; never slug section labels.
-          title.setAttribute('href', `${hit.url}#${encodeURIComponent(hit.fragment)}`);
+          title.setAttribute('href', `${href}#${encodeURIComponent(hit.fragment)}`);
         }
       }
     } catch { /* Invalid citations remain text, without disabling other hits. */ }
@@ -427,7 +430,7 @@ start();
 enhanceLocalGraph();
 installNavigation({
   readPosition: () => readingPosition || { left: scrollX, top: scrollY },
-  urls: () => new Set([new URL(overview.href).href, ...buildCatalogue(catalogueEntries, document.baseURI, overview.href).map(page => page.url)]),
+  urls: () => new Set([new URL(overview.href).href, ...buildCatalogue(catalogueEntries, siteRoot, overview.href).map(page => page.url)]),
   enhance: () => {
     setNavigation(false, false);
     overview.toggleAttribute('aria-current', new URL(overview.href).pathname === location.pathname);

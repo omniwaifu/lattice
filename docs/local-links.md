@@ -37,7 +37,9 @@ mount to generated wikilinks, Markdown source links and attachment embeds,
 and to generated navigation: `{{nav_links}}`, collection indexes, archives,
 tag pages, pagination, backlinks, related notes, local graphs and the
 `{{prev_page}}`, `{{next_page}}`, `{{prev_post_url}}` and `{{next_post_url}}`
-slots. JSON indexes and graph data keep publication-relative URLs.
+slots. Templates add it to their own root links with `{{base_path}}`. JSON
+indexes and graph data keep publication-relative URLs; the wiki reader resolves
+them below the site root named by its search form's `data-site-root`.
 For example, `[End](end.md)` can publish as `/wiki/notes/end/`. Same-page
 fragments such as `#here` remain local. A published custom `404.md` participates
 in the audit at `/404.html`.

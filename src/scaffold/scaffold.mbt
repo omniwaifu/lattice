@@ -28,7 +28,7 @@ let tmpl_head : String =
   #|<link rel="preconnect" href="https://fonts.googleapis.com" />
   #|<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   #|<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;1,8..60,300;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  #|<link rel="stylesheet" href="/static/style.css" />
+  #|<link rel="stylesheet" href="{{base_path}}/static/style.css" />
   #|<style>
   #|{{custom_css}}
   #|</style>
@@ -40,11 +40,11 @@ let tmpl_header : String =
   #|<header class="site-header">
   #|  <div class="site-header__inner">
   #|    <div class="site-header__brand">
-  #|      <a href="/" class="site-header__title">{{site_name}}</a>
+  #|      <a href="{{base_path}}/" class="site-header__title">{{site_name}}</a>
   #|    </div>
   #|    <nav class="site-nav" aria-label="Main navigation">
   #|      {{#each data.nav.links}}
-  #|      <a href="/{{item}}/" class="site-nav__link">{{item}}</a>
+  #|      <a href="{{base_path}}/{{item}}/" class="site-nav__link">{{item}}</a>
   #|      {{/each}}
   #|    </nav>
   #|  </div>

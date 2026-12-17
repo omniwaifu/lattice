@@ -1896,6 +1896,8 @@ fn build_template_slots(
   slots.set(@template.Description, description)
   slots.set(@template.Url, url)
   slots.set(@template.SiteName, site_name)
+  // Path prefix from base_url ("" or "/wiki") for template-authored root links.
+  slots.set(@template.BasePath, local_link_base_path(base_url))
   slots.set(@template.NavLinks, nav_links)
   slots.set(@template.CustomCss, custom_css)
   slots.set(@template.TagName, tag_name)

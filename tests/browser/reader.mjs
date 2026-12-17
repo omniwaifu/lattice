@@ -61,18 +61,17 @@ const run = (path, args) => {
   assert.equal(result.status, 0, result.stdout + result.stderr);
 };
 run('scripts/package-search.mjs', [join(content, 'static/search')]);
-for (const name of ['page.html', 'wiki-navigation.html']) {
-  writeFileSync(join(templates, name), readFileSync(new URL(`examples/wiki_search/${name}`, repository), 'utf8')
-    .replaceAll('/static/search/', '/wiki/static/search/').replace('/content-index.json', '/wiki/content-index.json'));
-}
+// The site is published below /wiki/; base_url carries the prefix into templates and links.
+for (const name of ['page.html', 'wiki-navigation.html']) writeFileSync(join(templates, name), readFileSync(new URL(`examples/wiki_search/${name}`, repository), 'utf8'));
 cpSync(join(templates, 'page.html'), join(templates, 'index.html'));
 const collections = join(root, 'collections.cfg');
 writeFileSync(collections, ['Guides', 'Systems', 'Practices'].map(name => `[${name}]\ndir = ${join(content, name.toLowerCase())}\nschema = title:String,description:String,date:Optional[Date],updated:Optional[Date],tags:Optional[Array[String]],related:Optional[Array[Ref]]\n`).join('\n'));
 const config = join(root, 'site.cfg');
-writeFileSync(config, `wikilink_aliases = true\ntitle = Fieldnotes\nbase_url = https://example.test\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
+writeFileSync(config, `wikilink_aliases = true\ntitle = Fieldnotes\nbase_url = https://example.test/wiki\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
 run('_build/js/debug/build/kurisu/lattice/cmd/main/main.js', ['build', content, '-c', config, '--collections', collections]);
 const index = JSON.parse(readFileSync(join(output, 'content-index.json')));
-const urlFor = title => index.find(entry => entry.title === title).url;
+// Index URLs are publication-relative; the server publishes them below /wiki.
+const urlFor = title => '/wiki' + index.find(entry => entry.title === title).url;
 const mime = { '.png': 'image/png', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm' };
 const assets = new Map();
 function register(directory, prefix = '') {
@@ -85,9 +84,9 @@ function register(directory, prefix = '') {
 register(output);
 let failWasm = false;
 const server = createServer((request, response) => {
-  const pathname = new URL(request.url, 'http://localhost').pathname.replace(/^\/wiki(?=\/)/, '');
-  const file = assets.get(pathname);
-  if (!file || (failWasm && pathname.endsWith('.wasm'))) { response.writeHead(404); response.end(); return; }
+  const requested = new URL(request.url, 'http://localhost').pathname;
+  const file = requested.startsWith('/wiki/') ? assets.get(requested.slice('/wiki'.length)) : undefined;
+  if (!file || (failWasm && requested.endsWith('.wasm'))) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' });
   response.end(readFileSync(file));
 });
@@ -238,7 +237,7 @@ try {
   assert.equal(await reader.locator('#lattice-tags input:checked').inputValue(), selectedTag);
   assert.equal(await reader.locator('main').evaluate(element => element === document.activeElement), true);
   assert.equal(await reader.title(), 'Publishing a note | Fieldnotes');
-  assert.equal(await reader.locator('link[rel=canonical]').getAttribute('href'), 'https://example.test/Guides/publishing-a-note/');
+  assert.equal(await reader.locator('link[rel=canonical]').getAttribute('href'), 'https://example.test/wiki/Guides/publishing-a-note/');
   assert.equal(await reader.locator('meta[property="og:title"]').getAttribute('content'), 'Publishing a note | Fieldnotes');
   assert.ok((await reader.locator('script[type="application/ld+json"]').textContent()).includes('Publishing a note'));
   await reader.goBack(); await reader.waitForURL(`${origin}${urlFor('Getting started')}`);
@@ -421,7 +420,7 @@ try {
     const attachment = page.locator('article img[alt="diagram.png"]');
     await attachment.evaluate(image => image.decode());
     assert.equal(await attachment.evaluate(image => image.naturalWidth), 1);
-    assert.equal(await attachment.getAttribute('src'), '/static/diagram.png');
+    assert.equal(await attachment.getAttribute('src'), '/wiki/static/diagram.png');
     const copy = page.locator('article').getByRole('button', { name: 'Copy code', exact: true }).first();
     assert.equal(await copy.count(), 1, 'Readers need a copy control for code examples');
     const code = page.locator('article pre > code').first();

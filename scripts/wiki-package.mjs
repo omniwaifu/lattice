@@ -24,7 +24,9 @@ export async function prepareWikiAssets() {
   ];
   const files = await Promise.all(sources.map(async ([name, source]) => [name, await readFile(new URL(source, import.meta.url))]));
   const navigation = (await readFile(new URL('../examples/wiki_search/wiki-navigation.html', import.meta.url), 'utf8'))
-    .replaceAll('/static/search/', './').replace('/content-index.json', '../../content-index.json');
+    .replaceAll('{{base_path}}/static/search/', './').replace('{{base_path}}/content-index.json', '../../content-index.json')
+    .replace('data-site-root="{{base_path}}/"', 'data-site-root="../../"');
+  if (navigation.includes('{{')) throw new Error('wiki-navigation.html has a template slot the landing page cannot fill');
   files[0][1] = Buffer.from(files[0][1].toString('utf8').replace('<!-- wiki-navigation -->', navigation));
   return files;
 }

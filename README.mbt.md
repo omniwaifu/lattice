@@ -17,7 +17,8 @@ output. It reports preparation warnings as well as validation errors. Use
 one content directory. Set the output directory with `-o <dir>`.
 
 A custom `404.md` participates in link and image checks. Generated wikilinks
-and Markdown source links include the path prefix from `base_url`. See
+and Markdown source links include the path prefix from `base_url`; templates
+add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
 
 Use `build --audience public --fresh-output -o <new-dir>` to publish explicitly

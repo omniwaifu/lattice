@@ -31,13 +31,13 @@ writeFileSync(join(notes, 'literal.md'), '---\ntitle: Literal <img src=x>\n---\n
 for (const [name, tags] of [['case-a', '[Database, Équipe]'], ['case-b', '[database, équipe]'], ['case-c', '[DATABASE, ÉQUIPE]']]) {
   writeFileSync(join(notes, `${name}.md`), `---\ntitle: ${name}\ntags: ${tags}\n---\n## Tag probe\ntagprobe\n`);
 }
-writeFileSync(join(templates, 'page.html'), readFileSync(new URL('examples/wiki_search/page.html', repository), 'utf8').replaceAll('/static/search/', '/wiki/static/search/'));
-writeFileSync(join(templates, 'wiki-navigation.html'), readFileSync(new URL('examples/wiki_search/wiki-navigation.html', repository), 'utf8').replaceAll('/static/search/', '/wiki/static/search/').replace('/content-index.json', '/wiki/content-index.json'));
+// The site is published below /wiki/; base_url carries the prefix into templates and links.
+for (const name of ['page.html', 'wiki-navigation.html']) writeFileSync(join(templates, name), readFileSync(new URL(`examples/wiki_search/${name}`, repository), 'utf8'));
 writeFileSync(join(templates, '404.html'), '{{content}}');
 const collections = join(root, 'collections.cfg');
 writeFileSync(collections, `[notes]\nschema = title:String,tags:Optional[Array[String]],description:Optional[String]\ndir = ${notes}\n`);
 const config = join(root, 'site.cfg');
-writeFileSync(config, `wikilink_aliases = true\ntitle = Wiki\nbase_url = https://example.test\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
+writeFileSync(config, `wikilink_aliases = true\ntitle = Wiki\nbase_url = https://example.test/wiki\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
 const built = run('_build/js/debug/build/kurisu/lattice/cmd/main/main.js', ['build', content, '-c', config, '--collections', collections]);
 assert.equal(built.status, 0, built.stdout + built.stderr);
 for (const name of ['index.html', 'app.js', 'boot.js', 'navigation.js', 'graph.js', 'graph-worker.js', 'graph-core.js', 'worker.js', 'host.js', 'renderer.wasm', 'page.css', 'shell.css', 'catalogue.js']) {
@@ -72,7 +72,7 @@ const assets = new Map([
   ['/wiki/static/search/renderer.wasm', ['static/search/renderer.wasm', 'application/wasm']],
   ['/wiki/static/search/shell.css', ['static/search/shell.css', 'text/css']],
   ['/wiki/static/search/page.css', ['static/search/page.css', 'text/css']],
-  ['/notes/ops/', ['notes/ops/index.html', 'text/html']],
+  ['/wiki/notes/ops/', ['notes/ops/index.html', 'text/html']],
 ]);
 let indexMode = 'unavailable';
 let releaseFirst;
@@ -174,30 +174,30 @@ try {
     ['Data', 'Database', 'Legacy', 'Reliability', 'Équipe', 'équipe']);
   await page.getByLabel('Legacy', { exact: true }).check();
   await query('legacyprobe'); await complete();
-  assert.deepEqual(await urls(), ['/legacy/']);
+  assert.deepEqual(await urls(), ['/wiki/legacy/']);
   await page.getByLabel('Legacy', { exact: true }).uncheck();
   await page.getByLabel('Database', { exact: true }).check();
   await query('tagprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/case-a/', '/notes/case-b/', '/notes/case-c/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-a/', '/wiki/notes/case-b/', '/wiki/notes/case-c/']);
   await page.getByLabel('Database', { exact: true }).uncheck();
   await page.getByLabel('Équipe', { exact: true }).check();
   await query('tagprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/case-a/', '/notes/case-c/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-a/', '/wiki/notes/case-c/']);
   await page.getByLabel('équipe', { exact: true }).check();
   await query('tagprobe'); await complete(); await status('No matching sections.');
   await page.getByLabel('Équipe', { exact: true }).uncheck();
   await query('tagprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/case-b/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-b/']);
   await page.getByLabel('équipe', { exact: true }).uncheck();
 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 }); await ready();
     await query('disaster playbook'); await complete();
-    assert.deepEqual(await urls(), ['/notes/ops/']);
+    assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
     assert.equal(await page.locator('#lattice-results h2 a').textContent(), 'Operations');
     await query('disaster checksums'); await complete();
-    assert.deepEqual(await urls(), ['/notes/ops/']);
-    assert.equal(await page.locator('#lattice-results h2 a').getAttribute('href'), '/notes/ops/#recovery-drills');
+    assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
+    assert.equal(await page.locator('#lattice-results h2 a').getAttribute('href'), '/wiki/notes/ops/#recovery-drills');
   }
 
   const more = page.getByRole('button', { name: 'Show more results', exact: true });
@@ -215,11 +215,11 @@ try {
     assert.equal(await page.evaluate(() => window.firstSearchResult === document.querySelector('#lattice-results > li')), true,
       'Showing another batch must preserve existing result nodes');
     assert.equal(await page.locator('#lattice-results h2 a').nth(10).evaluate(link => link === document.activeElement), true);
-    assert.equal(await page.locator('#lattice-results h2 a').nth(10).getAttribute('href'), '/batchprobe/10/#section-10');
+    assert.equal(await page.locator('#lattice-results h2 a').nth(10).getAttribute('href'), '/wiki/batchprobe/10/#section-10');
     if (process.env.LATTICE_PREVIEW_DIR) await page.screenshot({ path: join(process.env.LATTICE_PREVIEW_DIR, `search-more-${width}.png`) });
     await more.focus(); await page.keyboard.press('Enter');
     assert.equal(await page.locator('#lattice-results > li').count(), 23);
-    assert.deepEqual(await urls(), Array.from({ length: 23 }, (_, i) => `/batchprobe/${String(i).padStart(2, '0')}/`));
+    assert.deepEqual(await urls(), Array.from({ length: 23 }, (_, i) => `/wiki/batchprobe/${String(i).padStart(2, '0')}/`));
     assert.equal(await page.locator('#lattice-results h2 a').nth(20).evaluate(link => link === document.activeElement), true);
     assert.equal(await more.isHidden(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -258,9 +258,9 @@ try {
   assert.equal(await page.locator('#lattice-results > li').count(), 0);
 
   await query('recovery'); await complete();
-  const expected = ['/notes/ops/', '/notes/guide/', '/notes/model/'];
+  const expected = ['/wiki/notes/ops/', '/wiki/notes/guide/', '/wiki/notes/model/'];
   assert.deepEqual(await page.locator('#lattice-results h2 a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-    ['/notes/ops/#recovery-drills', '/notes/guide/#preparation', '/notes/model/#catalog']);
+    ['/wiki/notes/ops/#recovery-drills', '/wiki/notes/guide/#preparation', '/wiki/notes/model/#catalog']);
   assert.deepEqual(await urls(), expected);
   assert.equal(await page.locator('#lattice-results .section').first().textContent(), 'Recovery drills');
   await query('recovery'); await complete();
@@ -268,19 +268,19 @@ try {
   await page.getByLabel('Database', { exact: true }).check();
   await page.getByLabel('Reliability', { exact: true }).check();
   await query('recovery'); await complete();
-  assert.deepEqual(await urls(), ['/notes/ops/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
   await page.getByLabel('Data', { exact: true }).check();
   await query('recovery'); await complete(); await status('No matching sections.');
   for (const checkbox of await page.locator('#lattice-tags input').all()) await checkbox.uncheck();
   await page.getByLabel('Data', { exact: true }).check();
   await query('recovery'); await complete();
-  assert.deepEqual(await urls(), ['/notes/model/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/model/']);
   await page.getByLabel('Data', { exact: true }).uncheck();
   await query('priorityprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/priority/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/priority/']);
   assert.equal(await page.locator('#lattice-results .section').textContent(), 'Priorities');
   await query('glossaryprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/orphan/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/orphan/']);
   assert.ok((await page.locator('#lattice-results .snippet').textContent()).includes(': standalone marker'));
   await query('exclusionprobe'); await complete(); await status('No matching sections.');
   await query('literal'); await complete();
@@ -293,7 +293,7 @@ try {
   assert.equal(await page.locator('#lattice-results').getByRole('link').count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Read note:/ }).count(), 0);
   await query('encodedfragmentprobe'); await complete();
-  assert.equal(await page.locator('#lattice-results h2 a').getAttribute('href'), `/encoded/#${encodeURIComponent('café & 100% #🌱')}`);
+  assert.equal(await page.locator('#lattice-results h2 a').getAttribute('href'), `/wiki/encoded/#${encodeURIComponent('café & 100% #🌱')}`);
   await query('externalpreviewprobe'); await complete();
   assert.deepEqual(await urls(), ['https://example.org/note/']);
   assert.equal(await page.getByRole('button', { name: /^Read note:/ }).count(), 0);
@@ -334,14 +334,14 @@ try {
   assert.equal(await page.getByLabel('Database', { exact: true }).isChecked(), true);
   await page.getByLabel('Équipe', { exact: true }).check();
   await query('tagprobe'); await complete();
-  assert.deepEqual(await urls(), ['/notes/case-a/', '/notes/case-c/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-a/', '/wiki/notes/case-c/']);
   // A rebuilt index can choose a different display spelling for the same tag.
   indexMode = 'casechanged';
   await page.reload(); await ready(); await complete();
   assert.equal(await page.getByLabel('database', { exact: true }).isChecked(), true);
   assert.equal(await page.getByLabel('Équipe', { exact: true }).isChecked(), true);
   assert.equal(await page.getByLabel('équipe', { exact: true }).isChecked(), false);
-  assert.deepEqual(await urls(), ['/notes/case-a/', '/notes/case-c/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-a/', '/wiki/notes/case-c/']);
   indexMode = 'valid';
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Browse & search' }).click();
@@ -364,7 +364,7 @@ try {
   assert.equal(await page.getByLabel('Database', { exact: true }).isChecked(), true);
   assert.equal(await page.getByLabel('Équipe', { exact: true }).isChecked(), true);
   assert.equal(await page.getByLabel('équipe', { exact: true }).isChecked(), false);
-  assert.deepEqual(await urls(), ['/notes/case-a/', '/notes/case-c/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/case-a/', '/wiki/notes/case-c/']);
   await page.getByLabel('Équipe', { exact: true }).uncheck();
   await page.getByLabel('Database', { exact: true }).uncheck();
   await query('recovery'); await complete();
@@ -382,8 +382,8 @@ try {
   await ready(); await complete();
   assert.equal(await page.getByRole('searchbox').inputValue(), 'recovery');
   assert.equal(await page.getByLabel('Database', { exact: true }).isChecked(), true);
-  assert.deepEqual(await urls(), ['/notes/ops/']);
-  assert.equal(new URL(page.url()).pathname, '/notes/ops/');
+  assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
+  assert.equal(new URL(page.url()).pathname, '/wiki/notes/ops/');
   assert.equal(new URL(page.url()).hash, '#recovery-drills');
   assert.equal(await page.locator('article :target').getAttribute('id'), 'recovery-drills');
   await page.goBack(); await ready(); await complete();
@@ -441,7 +441,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goBack(); await ready();
   await query('basil'); await complete();
-  assert.deepEqual(await urls(), ['/notes/ops/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
   await page.clock.install();
   await page.evaluate(() => { window.holdNextResult = true; });
   await query('recovery');
@@ -450,7 +450,7 @@ try {
   await status(unavailable);
   await page.getByRole('button', { name: 'Retry loading search' }).click(); await ready();
   await query('basil'); await complete();
-  assert.deepEqual(await urls(), ['/notes/ops/']);
+  assert.deepEqual(await urls(), ['/wiki/notes/ops/']);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   for (const mode of ['excluded-only', 'empty']) {

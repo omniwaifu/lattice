@@ -1,7 +1,8 @@
 // Browser services only: the independently compiled MoonBit module owns topology
 // selection and layout. No perpetual simulation; opening/resetting requests a frame.
+import { publicationHref } from './catalogue.js';
 let dispose = () => {};
-export function enhanceLocalGraph() {
+export function enhanceLocalGraph(siteRoot = new URL('/', location.href).href) {
   dispose();
   const region=document.querySelector('[data-local-graph]');
   if(!region)return;
@@ -36,7 +37,7 @@ export function enhanceLocalGraph() {
     const defs=document.createElementNS(ns,'defs');const marker=document.createElementNS(ns,'marker');let arrowId='lattice-graph-arrow';while(document.getElementById(arrowId))arrowId+='-';marker.id=arrowId;marker.setAttribute('viewBox','0 0 10 10');marker.setAttribute('refX','18');marker.setAttribute('refY','5');marker.setAttribute('markerWidth','5');marker.setAttribute('markerHeight','5');marker.setAttribute('orient','auto');const arrow=document.createElementNS(ns,'path');arrow.setAttribute('d','M 0 0 L 10 5 L 0 10 z');marker.append(arrow);defs.append(marker);layer.append(defs);
     for(const edge of graph.edges){const line=document.createElementNS(ns,'line');line.dataset.source=edge.source;line.dataset.target=edge.target;line.setAttribute('marker-end',`url(#${arrowId})`);layer.append(line);}
     for(const node of graph.nodes){
-      const url=new URL(node.url,location.href);if(url.origin!==location.origin||!['http:','https:'].includes(url.protocol))continue;
+      const url=new URL(publicationHref(node.url,siteRoot),location.href);if(url.origin!==location.origin||!['http:','https:'].includes(url.protocol))continue;
       const a=document.createElementNS(ns,'a');a.setAttribute('href',url.href);a.setAttribute('aria-label',named(node));a.dataset.slug=node.slug;a.dataset.url=node.url;
       if(node.url===current)a.setAttribute('aria-current','page');
       const circle=document.createElementNS(ns,'circle');circle.setAttribute('r',node.url===current?'8':'6');

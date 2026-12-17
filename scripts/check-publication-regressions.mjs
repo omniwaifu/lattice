@@ -233,8 +233,9 @@ try {
 
   // Generated navigation carries the publication mount, fresh and cached.
   setup('page_size = 1\narchive_pages = true\n', '', '/wiki');
-  write('templates/page.html', '<nav>{{nav_links}}</nav><main>{{content}}</main>{{related_notes}}<!--lattice-local-graph--><a href="{{prev_post_url}}">p</a><a href="{{next_post_url}}">n</a>');
-  write('templates/index.html', '{{content}}<a href="{{prev_page}}">p</a><a href="{{next_page}}">n</a>');
+  const theme = '<link rel="stylesheet" href="{{base_path}}/static/style.css"><a href="{{base_path}}/">Home</a>';
+  write('templates/page.html', theme + '<nav>{{nav_links}}</nav><main>{{content}}</main>{{related_notes}}<!--lattice-local-graph--><a href="{{prev_post_url}}">p</a><a href="{{next_post_url}}">n</a>');
+  write('templates/index.html', theme + '{{content}}<a href="{{prev_page}}">p</a><a href="{{next_page}}">n</a>');
   note('notes/start', '[[end]] [Go](end.md)', 'tags: [alpha]\ndate: 2026-01-01\nrelated: [end]\n');
   note('notes/end', '[[start]]', 'tags: [alpha]\ndate: 2026-01-02\n');
   write('collections.cfg', readFileSync(path('collections.cfg'), 'utf8').replace('tags:Optional[Array[String]]', 'tags:Optional[Array[String]],date:Optional[Date],related:Optional[Array[Ref[notes]]]'));
@@ -267,6 +268,14 @@ try {
     assert.ok(found.some(([file]) => file.includes('/archive/')), 'archive page');
     assert.match(read('notes/start/index.html'), /class="related-notes"[^]*href="\/wiki\/notes\/end\/"/);
     assert.match(read('notes/start/index.html'), /class="graph-links"><li><a href="\/wiki\/notes\/end\/"/);
+    assert.match(read('notes/start/index.html'), /href="\/wiki\/static\/style.css"><a href="\/wiki\/">Home/);
+  }
+  // At the domain root, {{base_path}} is empty rather than "/".
+  for (const base of ['/', 'https://example.test', 'https://example.test/']) {
+    setup('', '', base);
+    write('templates/page.html', '<link rel="stylesheet" href="{{base_path}}/static/style.css"><a href="{{base_path}}/">Home</a>{{content}}');
+    run('build');
+    assert.match(read('notes/start/index.html'), /href="\/static\/style.css"><a href="\/">Home/, base);
   }
 
   // Private coverage checks a child root inside a recursive collection's exclusion.

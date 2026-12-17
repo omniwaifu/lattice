@@ -34,6 +34,7 @@ The current implementation supports these built-in slots:
 - `{{description}}` - page description from frontmatter or site config fallback
 - `{{url}}` - canonical page URL
 - `{{site_name}}` - site title from config
+- `{{base_path}}` - path prefix from `base_url`, without a trailing slash: `/wiki` for `https://example.test/wiki`, empty for a site at the domain root. Write template-authored root links as `{{base_path}}/static/style.css` so they also work when the site is published below a path.
 - `{{head_meta}}` - escaped Open Graph title, description (when nonempty), URL and type, plus a canonical link; place this once inside `<head>`. URLs use the configured `base_url` and the page's published route.
 
 The `date_part` filter extracts `year`, `month`, or `day` from a valid date or

@@ -10,6 +10,7 @@ pub(all) enum TemplateSlot {
   Description
   Url
   SiteName
+  BasePath
   NavLinks
   CustomCss
   TagName
@@ -53,6 +54,7 @@ pub impl Show for TemplateSlot with fn output(self, logger) {
     Description => logger.write_string("Description")
     Url => logger.write_string("Url")
     SiteName => logger.write_string("SiteName")
+    BasePath => logger.write_string("BasePath")
     NavLinks => logger.write_string("NavLinks")
     CustomCss => logger.write_string("CustomCss")
     TagName => logger.write_string("TagName")
@@ -384,6 +386,9 @@ fn slot_from_name(name : String) -> Result[TemplateSlot, TemplateError] {
   }
   if name == "site_name" {
     return Ok(SiteName)
+  }
+  if name == "base_path" {
+    return Ok(BasePath)
   }
   if name == "nav_links" {
     return Ok(NavLinks)

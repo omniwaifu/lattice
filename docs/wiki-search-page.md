@@ -169,8 +169,10 @@ It does not replace files in an existing site or deploy anything.
 
 The page defaults to `../../content-index.json`, relative to its own URL. This
 loads the index at `/static/search/` and when both are hosted under a path
-prefix. Citations remain exactly as stored in the index. If the index name or page location differs, edit the form's `data-index`
-attribute in the packaged `index.html`. You can also edit the page title there
+prefix. Result links and the page directory add that prefix to the index's
+publication-relative URLs; citations remain exactly as stored in the index. If the
+index name or page location differs, edit the form's `data-index` and
+`data-site-root` attributes in the packaged `index.html`. You can also edit the page title there
 and the styles in `shell.css`. Keep the worker, adapter and binary together at
 their packaged relative paths. Load only an index you intend to make available to visitors;
 this page inherits the index's publication and draft rules.
@@ -273,11 +275,15 @@ into your site's templates directory. The page template uses Lattice's existing
 include mechanism. The packager uses that same navigation fragment to assemble
 the static landing page; it does not add a runtime template engine.
 
-The supplied templates default to `/static/search/` for assets and the overview,
-and `/content-index.json` for the index. Adjust these paths in **both** template
-files for your deployment prefix or chosen directory. The packaged landing page
-uses relative asset/index URLs. Keep its `data-index` equivalent to the published
-template's index URL so tab-local search state stays shared.
+The supplied templates load assets and the overview from `/static/search/` and
+the index from `/content-index.json`, each below `{{base_path}}`. A site whose
+`base_url` includes a path, such as `https://example.test/wiki`, therefore needs
+no template edits. The search form's `data-site-root` names the site root; the
+reader resolves index and graph URLs, which are publication-relative, below it.
+If you move the reader to another directory, adjust these paths in **both**
+template files. The packaged landing page uses relative asset, index and site-root
+URLs. Keep its `data-index` equivalent to the published template's index URL so
+tab-local search state stays shared.
 
 All page links point to published HTML. With the current shared templates, ordinary
 same-site clicks load that HTML into the reading pane while keeping search, tag

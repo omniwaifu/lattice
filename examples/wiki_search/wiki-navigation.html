@@ -1,13 +1,13 @@
 <a class="skip" href="#lattice-main-content">Skip to content</a>
 <header class="masthead">
-  <a class="brand" href="/static/search/"><span class="mark" aria-hidden="true">L</span><span><strong>Lattice</strong> / Wiki</span></a>
+  <a class="brand" href="{{base_path}}/static/search/"><span class="mark" aria-hidden="true">L</span><span><strong>Lattice</strong> / Wiki</span></a>
   <button id="lattice-navigation-toggle" type="button" aria-controls="lattice-navigation" aria-expanded="false" hidden>Browse &amp; search</button>
   <span class="edition">Notes, connected.</span>
 </header>
 <aside id="lattice-navigation" class="search-column" aria-label="Wiki navigation">
-  <a class="overview-link" href="/static/search/">Overview <span aria-hidden="true">←</span></a>
-  <a class="map-link" href="/static/search/map.html">Map <span aria-hidden="true">↗</span></a>
-  <form id="lattice-search" role="search" aria-label="Wiki search" data-index="/content-index.json">
+  <a class="overview-link" href="{{base_path}}/static/search/">Overview <span aria-hidden="true">←</span></a>
+  <a class="map-link" href="{{base_path}}/static/search/map.html">Map <span aria-hidden="true">↗</span></a>
+  <form id="lattice-search" role="search" aria-label="Wiki search" data-index="{{base_path}}/content-index.json" data-site-root="{{base_path}}/">
     <fieldset id="lattice-controls" disabled>
       <label for="lattice-query">Search notes</label>
       <div class="query"><input id="lattice-query" type="search" autocomplete="off" placeholder="Find a passage…"><button type="submit">Search</button></div>
