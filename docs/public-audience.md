@@ -108,6 +108,7 @@ trusted publication inputs. Keep private content out of them. In particular:
 
 - Raw HTML, CSS URLs/imports, scripts, shortcode bodies, template literals and
   data slots are not covered by the ordinary parsed-Markdown reference audit.
+  The `src` of built-in `image`, `figure` and `video` shortcodes is covered.
 - Explicit-scheme and protocol-relative URLs, including absolute same-origin
   links, are outside that local URL audit. Review them separately.
 - A public label can itself disclose information even if its target is external.

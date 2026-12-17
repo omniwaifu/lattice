@@ -2904,7 +2904,8 @@ fn visit_body_inlines(body : String, visit : (Inline) -> Unit) -> Unit {
 
 ///|
 /// Destinations parsed as ordinary Markdown links (including autolinks and footnotes).
-/// Image destinations are opt-in; code, raw HTML and shortcode bodies stay opaque.
+/// Image destinations, including the `src` of renderable image, figure and video
+/// shortcodes, are opt-in; code, raw HTML and shortcode bodies stay opaque.
 pub fn extract_link_destinations(
   body : String,
   include_images? : Bool = false,
@@ -2931,10 +2932,27 @@ pub fn link_destinations(
     match inline {
       Link(_, target) => targets.push({ target, is_image: false })
       Image(_, target) => if include_images { targets.push({ target, is_image: true }) }
+      Shortcode(call) =>
+        if include_images && shortcode_media_src(call) is Some(target) {
+          targets.push({ target, is_image: true })
+        }
       _ => ()
     }
   })
   targets
+}
+
+///|
+/// The authored `src` of an image, figure or video shortcode that renders.
+/// Malformed calls keep their E008 diagnostic instead of a link audit.
+fn shortcode_media_src(call : @shortcode.ShortcodeCall) -> String? {
+  if (call.name == "image" || call.name == "figure" || call.name == "video") &&
+    call.params.get("src") is Some(@shortcode.StringParam(src)) &&
+    @shortcode.render(call) is Ok(_) {
+    Some(src)
+  } else {
+    None
+  }
 }
 
 ///|

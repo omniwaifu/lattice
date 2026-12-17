@@ -122,6 +122,46 @@ try {
     assert.match(read('notes/end/index.html'), /id="target"/);
   }
 
+  // Authored image and media sources are not rewritten. Below a base path, a
+  // root-relative src must include it; ordinary check reports only that escape.
+  const media = src => [
+    '![Plot](' + src + 'plot.png)', '{{< image src="' + src + 'plot.png" alt="Plot" >}}',
+    '{{< figure src="' + src + 'chart.png" alt="Chart" caption="Chart" >}}', '{{< video src="' + src + 'clip.mp4" >}}',
+  ];
+  for (const [index, line] of media('/static/').entries()) {
+    setup('', '', '/wiki', ['plot.png', 'chart.png', 'clip.mp4']);
+    mkdirSync(path('content/static'));
+    for (const name of ['plot.png', 'chart.png', 'clip.mp4']) write('content/static/' + name, name);
+    note('notes/start', line);
+    const found = report('check', [], 1).violations;
+    assert.ok(found.some(v => v.kind === 'broken_local_link' && v.message.includes('outside the configured publication base path')), index + JSON.stringify(found));
+    run('build', ['--strict-local-links'], 1);
+    run('build');
+    rmSync(path('out'), { recursive: true });
+    reject('broken_local_link', 'public');
+    // The same source is correct when it includes the mount, or at the domain root.
+    note('notes/start', media('/wiki/static/')[index]);
+    run('check');
+    run('build', ['--strict-local-links']);
+    rmSync(path('out'), { recursive: true });
+    run('check', ['--audience', 'public']);
+    setup('', '', '/', ['plot.png', 'chart.png', 'clip.mp4']);
+    mkdirSync(path('content/static'));
+    for (const name of ['plot.png', 'chart.png', 'clip.mp4']) write('content/static/' + name, name);
+    note('notes/start', line);
+    run('check');
+    run('check', ['--audience', 'public']);
+    // Ordinary mode still skips unplanned images; explicit audiences require them.
+    note('notes/start', media('/static/missing-')[index]);
+    run('check');
+    reject('broken_local_link', 'public');
+  }
+  // Public pages cannot embed media from a withheld note's route.
+  setup();
+  note('notes/secret', 'Withheld', '', 'private');
+  note('notes/start', '{{< image src="/notes/secret/" alt="Secret" >}}');
+  reject('publication_visibility', 'public');
+
   setup();
   note('notes/end', 'Note, not an image');
   note('notes/start', '[Go](end.md) ![End][ref]\n\n[ref]: end.md');

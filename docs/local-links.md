@@ -53,11 +53,14 @@ are audited even when a custom template omits a referring block.
 
 Local asset links check file existence, but fragments inside PDF, SVG or other
 non-HTML assets are not interpreted. Explicit schemes (including same-origin
-`https:` links), protocol-relative URLs, raw HTML links and shortcode-generated
-links are outside this audit. Explicit public and private audiences also audit
-Markdown image destinations. An image keeps its literal URL even if a link to
-the same `.md` path resolves to an authored page. Ordinary mode skips image
-destinations. The audit does not crawl the network,
+`https:` links), protocol-relative URLs, raw HTML links and shortcode bodies
+are outside this audit. Image destinations are Markdown images and the `src` of
+the built-in `image`, `figure` and `video` shortcodes. They keep their literal
+URL, even if a link to the same `.md` path resolves to an authored page, so below
+a base path a root-relative `src` must include it. Explicit public and private
+audiences audit image destinations like links. Ordinary mode does not require
+them to be planned files, but still reports one outside the configured base path,
+such as `/static/plot.png` on a site at `/wiki`. The audit does not crawl the network,
 follow redirects, validate external availability, infer source renames, or check
 extra aliases of a page's canonical route. Custom HTML `<base>` elements are
 reported as unsupported when a page has local links.

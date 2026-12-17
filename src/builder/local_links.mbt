@@ -81,6 +81,9 @@ fn local_link_path(path : String, reject_dots? : Bool = false) -> Result[String,
 }
 
 ///|
+let outside_base_path = "destination is outside the configured publication base path"
+
+///|
 fn local_link_destination(
   target : String,
   source_url : String,
@@ -176,7 +179,7 @@ fn local_link_destination(
     Err(error) => return Err(error)
   }
   if base != "" && normalized != base && !normalized.has_prefix(base + "/") {
-    return Err("destination is outside the configured publication base path")
+    return Err(outside_base_path)
   }
   let relative = normalized[base.length():].to_owned()
   Ok(Some((if relative == "" { "/" } else { relative }, fragment)))
@@ -247,12 +250,18 @@ fn check_output_local_links(
         })
       }
       let seen : Map[@markdown.LinkDestination, Bool] = Map([])
-      for link in @markdown.link_destinations(body, include_images=output.audience is Some(_)) {
+      for link in @markdown.link_destinations(body, include_images=true) {
         if seen.contains(link) { continue }
         seen.set(link, true)
         let target = link.target
         let destination = published_destination(link, source.path, markdown_sources, base)
-        let error = match local_link_destination(destination, source_url, base) {
+        let resolved = local_link_destination(destination, source_url, base)
+        // Ordinary mode does not require image files to be planned, but an image
+        // outside the configured base path cannot load from the published site.
+        if link.is_image && output.audience is None && !(resolved is Err(e) && e == outside_base_path) {
+          continue
+        }
+        let error = match resolved {
           Err(error) => Some(error)
           Ok(None) => None
           Ok(Some((url, fragment))) =>
