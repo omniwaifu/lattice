@@ -55,11 +55,36 @@ pub(all) struct LintViolation {
 pub(all) struct LintWarning {
   code : String
   path : String
+  line : Int?
+  column : Int?
   message : String
 }
 
 ///|
 pub type CoverageWarning = LintWarning
+
+///|
+/// Stable diagnostic code for a violation kind, as `lattice explain` accepts.
+pub fn violation_code(kind : ViolationType) -> String {
+  match kind {
+    MissingRequiredFrontmatter => "E001"
+    SchemaError => "E002"
+    FrontmatterError => "E003"
+    BrokenWikilink => "E004"
+    BrokenLocalLink => "E014"
+    DanglingTagReference => "E005"
+    TemplateSlotError => "E006"
+    DataError => "E007"
+    ShortcodeError => "E008"
+    CollectionsError => "E009"
+    DuplicateSlug => "E010"
+    OutputConflict => "E016"
+    IOError => "E011"
+    MissingImageAlt => "E012"
+    ConfigError => "E013"
+    PublicationVisibilityError => "E015"
+  }
+}
 
 ///|
 pub(all) struct LintResult {
@@ -197,7 +222,7 @@ pub fn summarize(result : LintResult) -> ViolationSummary {
 /// ```json
 /// {
 ///   "violations": [
-///     {"path": "...", "line": 12, "column": null, "kind": "schema", "message": "..."}
+///     {"path": "...", "line": 12, "column": null, "kind": "schema", "code": "E002", "message": "..."}
 ///   ],
 ///   "summary": {
 ///     "total": 1,
@@ -236,6 +261,8 @@ pub fn format_violations_json(result : LintResult, include_messages? : Bool = fa
     }
     buf.write_string(", \"kind\": ")
     @strutil.write_json_string(buf, violation_type_name(v.kind))
+    buf.write_string(", \"code\": ")
+    @strutil.write_json_string(buf, violation_code(v.kind))
     buf.write_string(", \"message\": ")
     @strutil.write_json_string(buf, v.message)
     buf.write_string("}")
@@ -291,7 +318,14 @@ pub fn format_violations_json(result : LintResult, include_messages? : Bool = fa
     buf.write_string(",\n  \"warnings\": [")
     for index, warning in result.warnings {
       if index > 0 { buf.write_string(", ") }
-      let json : Json = { "code": warning.code, "path": warning.path, "message": warning.message, "severity": "warning" }
+      let json : Json = {
+        "code": warning.code,
+        "path": warning.path,
+        "line": warning.line.map(n => Json::number(n.to_double())).unwrap_or(Json::null()),
+        "column": warning.column.map(n => Json::number(n.to_double())).unwrap_or(Json::null()),
+        "message": warning.message,
+        "severity": "warning",
+      }
       buf.write_string(json.stringify())
     }
     buf.write_string("]")

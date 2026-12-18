@@ -345,7 +345,10 @@ node "$LATTICE_CLI" check ./content --config ./lattice.toml --format json
 Stdout is one JSON object containing `violations` and `summary`, with no progress
 messages or ANSI colors. Exit status is `0` when clean and `1` when validation or
 project loading fails. Each violation includes `path`, nullable `line` and
-`column`, `kind`, and `message`; the summary counts violations by kind and file.
+`column`, `kind`, its stable `code` (such as `E004`, for `lattice explain`) and
+`message`; the summary counts violations by kind and file. When there are
+warnings, a `warnings` array lists each one's `code`, `path`, nullable `line` and
+`column`, and `message`.
 Site configuration errors use kind `config` (`lattice explain E013`), collection
 configuration errors use `collections`, and missing/unreadable configuration
 files use `io`. Existing content violation kinds are unchanged. Inline collection

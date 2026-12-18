@@ -167,24 +167,7 @@ pub fn format_diagnostic(d : Diagnostic) -> String {
 
 ///|
 pub fn code_for_violation(kind : @lint.ViolationType) -> String {
-  match kind {
-    @lint.MissingRequiredFrontmatter => "E001"
-    @lint.SchemaError => "E002"
-    @lint.FrontmatterError => "E003"
-    @lint.BrokenWikilink => "E004"
-    @lint.BrokenLocalLink => "E014"
-    @lint.DanglingTagReference => "E005"
-    @lint.TemplateSlotError => "E006"
-    @lint.DataError => "E007"
-    @lint.ShortcodeError => "E008"
-    @lint.CollectionsError => "E009"
-    @lint.DuplicateSlug => "E010"
-    @lint.OutputConflict => "E016"
-    @lint.IOError => "E011"
-    @lint.MissingImageAlt => "E012"
-    @lint.ConfigError => "E013"
-    @lint.PublicationVisibilityError => "E015"
-  }
+  @lint.violation_code(kind)
 }
 
 ///|

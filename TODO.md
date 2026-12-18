@@ -136,7 +136,9 @@ error / **silently wrong**. Only the last category is urgent.
 ### 3. `lattice check` as the lint step for agent-written vaults
 
 - [ ] Audit `check --format json` for what an agent fix-loop needs: stable codes,
-      file and line, and a one-line fix hint per diagnostic.
+      file and line, and a one-line fix hint per diagnostic. Violations now carry
+      `code` and warnings carry `line`/`column`; fix hints are still per-kind
+      text from `lattice explain`.
 - [ ] Add only rules that step 1 shows are needed. Likely: uncollected Markdown,
       orphan notes, alias/title collisions, `supersedes` cycles or self-references
       (as warnings, not truth checks). Out of scope: contradiction detection.

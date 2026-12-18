@@ -135,7 +135,7 @@ writeFileSync(alpha, '---\ntitle: Garden\ndate: 2026-01-02\n---\n[[Missing#Intro
 const invalid = run('check', ['--format', 'json']);
 assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
 assert.deepEqual(JSON.parse(invalid.stdout.slice(invalid.stdout.indexOf('{\n  "violations"'))).violations, [{
-  path: alpha, line: 5, column: 1, kind: 'broken_wikilink',
+  path: alpha, line: 5, column: 1, kind: 'broken_wikilink', code: 'E004',
   message: "[[Missing#Intro]]: target 'Missing#Intro' not found in page index",
 }]);
 console.log(`CLI cross-note headings, backlinks, graph, content text and diagnostic passed (${root})`);

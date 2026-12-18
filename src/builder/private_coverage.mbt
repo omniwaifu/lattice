@@ -82,6 +82,6 @@ fn source_coverage_warning(path : String, reason : String, private_export~ : Boo
 ///|
 fn lint_warnings(diagnostics : Array[@diagnostic.Diagnostic]) -> Array[@lint.LintWarning] {
   diagnostics.filter(d => d.severity == @diagnostic.Warning).map(d => {
-    code: d.code.unwrap(), path: d.path.unwrap_or(""), message: d.message,
+    code: d.code.unwrap(), path: d.path.unwrap_or(""), line: d.line, column: d.column, message: d.message,
   })
 }

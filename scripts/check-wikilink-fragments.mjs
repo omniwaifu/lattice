@@ -30,7 +30,7 @@ const check = () => {
 };
 const missing = check();
 assert.equal(missing.status, 1, `renamed heading must fail check: ${missing.stdout}${missing.stderr}`);
-assert.deepEqual(missing.violations, [{ path: source, line: 4, column: 1, kind: 'broken_wikilink', message: "[[Target#Old Heading]]: fragment 'old-heading' not found in published page '/target/'" }]);
+assert.deepEqual(missing.violations, [{ path: source, line: 4, column: 1, kind: 'broken_wikilink', code: 'E004', message: "[[Target#Old Heading]]: fragment 'old-heading' not found in published page '/target/'" }]);
 assert.ok(!existsSync(output), 'check must not create output/cache/manifest');
 writeFileSync(source, page('Paragraph.\n  [[ Target#Old Heading | read more ]]'));
 const spaced = check();
@@ -164,7 +164,7 @@ console.log(`Final HTML fragments, templates, overwrites and read-only check pas
   const invalid = run('check');
   assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
   assert.deepEqual(JSON.parse(invalid.stdout.slice(invalid.stdout.indexOf('{\n  "violations"'))).violations, [{
-    path: note, line: 5, column: 1, kind: 'broken_wikilink',
+    path: note, line: 5, column: 1, kind: 'broken_wikilink', code: 'E004',
     message: "[[#collection-only]]: fragment 'collection-only' not found in published page '/wiki/notes/'",
   }]);
   assert.deepEqual(snapshot(output), before, 'invalid local-fragment check must not touch output');
