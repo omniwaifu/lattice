@@ -211,3 +211,17 @@ test('non-issued results keep diagnostic candidate contexts without a selected c
     if (result.candidates.length) assert.deepEqual(result.candidates[0].context.superseded_by, [{ title: correction.title, url: correction.url }]);
   }
 });
+
+test('a publication below a base path keeps that path in the citation', async () => {
+  const targets = [];
+  const validateTarget = async url => { targets.push(url); return { ok: true }; };
+  for (const origin of ['https://example.test/wiki', 'https://example.test/wiki/']) {
+    const result = await collectEvidence({ ...request, origin, validateTarget });
+    assert.equal(result.status, 'ready');
+    assert.equal(result.citation.url, 'https://example.test/wiki/guide/#restore');
+  }
+  assert.deepEqual(targets, ['https://example.test/wiki/guide/#restore', 'https://example.test/wiki/guide/#restore']);
+  const root = await collectEvidence({ ...request, origin: 'https://example.test/', validateTarget });
+  assert.equal(root.citation.url, 'https://example.test/guide/#restore');
+  await assert.rejects(collectEvidence({ ...request, origin: 'https://example.test/wiki?x=1', validateTarget }), /without credentials, query or fragment/);
+});

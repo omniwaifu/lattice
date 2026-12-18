@@ -22,13 +22,18 @@ export async function collectEvidence({ indexJson, query, search, validateTarget
   // Even a higher score does not establish which passage answers the question.
   if (candidates.length !== 1) return { status: 'ambiguous', query, candidates, citation: null };
   const evidence = candidates[0];
+  // `origin` is the publication root: its base_url, which may include a path
+  // such as https://example.test/wiki. Index URLs are relative to that root.
   const base = new URL(origin);
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw new Error('Use an HTTP(S) publication origin without credentials');
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+    throw new Error('Use an HTTP(S) publication origin without credentials, query or fragment');
+  }
+  const basePath = base.pathname.replace(/\/+$/, '');
   if (typeof evidence.page !== 'string' || !evidence.page.startsWith('/') || evidence.page.startsWith('//') || /[\\?#\u0000-\u0020]/.test(evidence.page)) {
     return { status: 'invalid_target', query, candidates, citation: null };
   }
-  const target = new URL(evidence.page, base);
-  if (target.origin !== base.origin) return { status: 'invalid_target', query, candidates, citation: null };
+  const target = new URL(basePath + evidence.page, base);
+  if (target.origin !== base.origin || !target.pathname.startsWith(basePath + '/')) return { status: 'invalid_target', query, candidates, citation: null };
   if (evidence.fragment) target.hash = encodeURIComponent(evidence.fragment);
   const validation = await validateTarget(target.href, evidence.fragment, evidence.publication, { binding: evidence.retention, heading: evidence.heading, body: evidence.passage });
   const pairing = validation.pairing ?? { status: 'unknown', reason: 'Host did not compare publication bytes' };

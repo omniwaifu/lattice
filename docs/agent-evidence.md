@@ -59,7 +59,9 @@ Set `LATTICE_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of bundl
 Chromium. Browser sandboxing stays enabled. The host reads the supplied index
 locally and fetches only the chosen publication target for validation; ordinary
 page subresources may also load in the browser. JavaScript on the publication is
-disabled during validation. Use a trusted publication origin and index.
+disabled during validation. Use a trusted publication origin and index. For a
+site published below a path, pass its `base_url`, such as
+`https://example.test/wiki`; citations keep that path.
 
 The JSON output has `status`, `query` and `candidates`. A `ready` result additionally
 contains `citation: { title, url }` and the selected candidate's complete `context`
@@ -121,8 +123,8 @@ matching passages remain `ambiguous`, even when their scores differ or they belo
 to the same page. Retrieval is capped at 50 candidates, so this is not an exhaustive
 report of every match in a large corpus.
 
-For a single candidate, the host accepts only a root-relative canonical URL on the
-chosen HTTP(S) origin. It URL-encodes an emitted fragment; it never derives one from
+For a single candidate, the host accepts only a root-relative canonical URL,
+resolved below the chosen HTTP(S) publication root. It URL-encodes an emitted fragment; it never derives one from
 a heading label. Browser validation requires a successful HTML response at the
 indexed canonical URL and, when present, exactly one matching DOM ID. Missing,
 duplicate or fake comment/script IDs fail as `invalid_target`; redirects away from
