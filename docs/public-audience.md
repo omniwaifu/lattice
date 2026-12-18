@@ -73,8 +73,8 @@ private memory and does not change public selection.
 - The template loader checks each file, include and layout against the source
   inventory. Private and unlabelled notes, skipped drafts and collection-excluded
   Markdown files cannot supply template text when the directories overlap.
-- Parsed wikilinks, ordinary local Markdown links/image destinations and typed
-  schema references are checked without needing the optional strict-link flags. A reference to an excluded note cannot be made
+- Parsed wikilinks, [note embeds](obsidian-syntax.md#note-embeds), ordinary local
+  Markdown links/image destinations and typed schema references are checked without needing the optional strict-link flags. A reference to an excluded note cannot be made
   valid by placing an unrelated generated page, redirect or static file at the
   same destination. Wiki names and typed references resolve against selected
   sources only: an excluded basename or alias cannot veto a selected authored

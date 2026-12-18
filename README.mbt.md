@@ -36,6 +36,11 @@ folders with stable coverage warning codes. Leave out folders that hold no notes
 such as Obsidian's `Templates/`, with `exclude = Templates`; inventory still lists
 each excluded note.
 
+Obsidian `%%comments%%` are removed before parsing and never published. Block
+references (`[[note#^id]]`), nested heading links, `==highlights==`, sized image
+embeds and note embeds (`![[note#Heading]]`) follow
+[Obsidian syntax](docs/obsidian-syntax.md); an embed is checked like a link.
+
 The wiki reader bundles a [physics map](docs/physics-map.md) of published notes,
 with MoonBit simulation, dragging, pinning, zoom/pan and title/path search. It uses
 the existing public graph export and preserves nested note routes.

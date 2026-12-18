@@ -85,12 +85,15 @@ error / **silently wrong**. Only the last category is urgent.
       bare names. Cross-collection canonical slug conflicts remain errors.
 - [x] Verify `[[folder/note]]` path links and public-only basename resolution
       through the CLI. See [recursive collections](docs/recursive-collections.md).
-- [ ] Remaining compatibility: `![[note]]` transclusions,
-      `![[image.png|300]]` sizing, block refs `[[note#^id]]`, heading links with
-      punctuation, links that rely on Obsidian's case-insensitive matching,
-      unquoted YAML dates and remaining filename/heading edge cases. See the
-      [public vault compatibility pass](docs/public-vault-compatibility.md) for observed
-      scalar tags, qualified links and the tested filename-slug behavior.
+- [x] Obsidian syntax (2026-12-17): `%%comments%%` were published as text and
+      are now removed before parsing; block refs `[[note#^id]]`, nested heading
+      links, `==highlights==`, `![[image.png|300]]` sizing and alt text, and note
+      embeds `![[note]]` / `#Heading` / `#^id`. Heading links with punctuation,
+      case-insensitive note names and unquoted dates already behaved correctly.
+      See [Obsidian syntax](docs/obsidian-syntax.md).
+- [ ] Remaining compatibility: filename/heading edge cases not yet observed in
+      a real vault. See the [public vault compatibility pass](docs/public-vault-compatibility.md)
+      for observed scalar tags, qualified links and the tested filename-slug behavior.
 - [x] Run read-only check and inventory on a copied, unchanged public corpus.
 - [x] Account for unchanged public corpora under the same minimal Optional
       schema: 110/110 and 103/103 discovered, zero final planned pages because

@@ -2397,7 +2397,7 @@ fn collapse_whitespace_builder(s : String) -> String {
 
 ///|
 fn extract_excerpt_builder(markdown_body : String) -> String {
-  for block in @markdown.parse_blocks(@strutil.split_lines(markdown_body)) {
+  for block in @markdown.parse_blocks(@strutil.split_lines(@markdown.strip_comments(markdown_body))) {
     if block is @markdown.Paragraph(inlines) {
       let excerpt = collapse_whitespace_builder(@markdown.plain_text_inlines(inlines))
       if !excerpt.is_empty() { return excerpt }
@@ -2410,7 +2410,7 @@ fn extract_excerpt_builder(markdown_body : String) -> String {
 /// Count words in a markdown body, skipping fenced code blocks.
 /// Words are whitespace-delimited runs of non-whitespace characters.
 pub fn count_words_markdown(body : String) -> Int {
-  let ls = @strutil.split_lines(body)
+  let ls = @strutil.split_lines(@markdown.strip_comments(body))
   let mut count = 0
   let mut i = 0
   while i < ls.length() {
@@ -2878,6 +2878,14 @@ fn render_404_page(
         }
         for violation in image_alt_violations(fm.body, page_path, config.site) {
           diagnostics.push(@diagnostic.of_lint_violation(violation))
+        }
+        if unterminated_comment_warning(source, fm.body, page_path) is Some(diagnostic) {
+          diagnostics.push(diagnostic)
+        }
+        // The 404 page renders without other notes' content.
+        for raw in @markdown.note_embeds(fm.body) {
+          let (line, column) = line_col_of_first(source, "![[" + raw + "]]")
+          return Err(build_error(Some(page_path), line, column, "note embed ![[" + raw + "]]: the 404 page cannot embed notes", kind=@lint.BrokenWikilink))
         }
         let (resolved, errors) = @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index)
         for err in errors {
@@ -3397,6 +3405,50 @@ fn load_data_store(
 }
 
 ///|
+/// An unclosed Obsidian `%%` hides the rest of the note (it is never published),
+/// but that is easy to do by accident, so say where the hidden text starts.
+/// Like a broken wikilink, it fails `check` and warns in `build`.
+fn unterminated_comment_warning(
+  source : String,
+  body : String,
+  path : String,
+  check_mode? : Bool = false,
+) -> @diagnostic.Diagnostic? {
+  if !@markdown.has_unterminated_comment(body) {
+    return None
+  }
+  // The opener is the last `%%`: everything after it is already comment text.
+  let mut at = -1
+  let mut from = 0
+  while from < body.length() {
+    let found = @strutil.find_str(body, from, "%%", body.length())
+    if found < 0 {
+      break
+    }
+    at = found
+    from = found + 2
+  }
+  let offset = source.length() - body.length() + at.max(0)
+  let mut line = 1
+  let mut line_start = 0
+  for i in 0..<offset.min(source.length()) {
+    if source[i] == '\n' {
+      line += 1
+      line_start = i + 1
+    }
+  }
+  let column = Some(offset - line_start + 1)
+  let message = "unclosed %% comment hides the rest of the note; close it with %%"
+  Some(
+    if check_mode {
+      build_error(Some(path), Some(line), column, message, kind=@lint.UnclosedComment)
+    } else {
+      build_warning(Some(path), Some(line), column, message, warning=Advisory(@lint.UnclosedComment))
+    },
+  )
+}
+
+///|
 fn image_alt_violations(
   body : String,
   path : String,
@@ -3445,6 +3497,7 @@ fn process_document(
   markdown_sources? : Map[String, String] = Map([]),
   parsed? : ParsedSources? = None,
   check_mode? : Bool = false,
+  embeds? : EmbedContext? = None,
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
@@ -3529,6 +3582,10 @@ fn process_document(
   for v in image_alt_violations(fm.body, source_path, site) {
     diagnostics.push(@diagnostic.of_lint_violation(v))
     has_schema_errors = true
+  }
+  if unterminated_comment_warning(source, fm.body, source_path, check_mode~) is Some(diagnostic) {
+    diagnostics.push(diagnostic)
+    if check_mode { has_schema_errors = true }
   }
   let schema_errors = @schema.validate(fm, schema)
   if schema_errors.length() > 0 {
@@ -3680,6 +3737,15 @@ fn process_document(
   let weight_value = extract_weight(fm)
   let author_value = extract_author(fm)
   let og_image_value = extract_og_image(fm)
+  let embed_html : Map[String, String] = Map([])
+  if embeds is Some(context) {
+    let embed_diagnostics : Array[@diagnostic.Diagnostic] = []
+    note_embed_html(context, fm.body, source, source_path, [url], embed_html, embed_diagnostics)
+    if !embed_diagnostics.is_empty() {
+      has_schema_errors = true
+      diagnostics.append(embed_diagnostics)
+    }
+  }
   // If any schema/tag/editorial errors accumulated, skip rendering but return
   // all diagnostics so the caller can report every violation at once.
   if has_schema_errors {
@@ -3687,9 +3753,13 @@ fn process_document(
   }
   if !render_page_html {
     // Body artifacts are needed even when page HTML is not requested.
+    let cache_links = build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~)
+    for key, html in embed_html {
+      cache_links.set(key, html)
+    }
     let (cache_markdown, _, cache_sections) = @markdown.render_with_text_sections(
       fm.body,
-      build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~),
+      cache_links,
       alias_reserved_ids=heading_alias_reserved_ids(custom_template),
     )
     let cache_body_text = @strutil.strip_html_tags(cache_markdown.html)
@@ -3720,6 +3790,9 @@ fn process_document(
     }
   }
   let wl_map = build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~)
+  for key, html in embed_html {
+    wl_map.set(key, html)
+  }
   // Step 5: render markdown body to HTML fragment
   let section_offsets : Array[Int?] = []
   let section_ranges : Array[(Int, Int)] = []
@@ -5245,6 +5318,7 @@ fn prepare_output(
     if visible_urls.contains(url) { published_page_index.set(key, url) }
   }
   let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config, parsed~)
+  let embeds = embed_context(all_sources_for_backlinks, config, page_index, markdown_sources, parsed~)
   let title_paths = title_contexts(all_sources_for_backlinks, config, parsed~)
   let backlink_index = build_backlink_index(
     all_sources_for_backlinks, published_page_index,
@@ -5495,6 +5569,7 @@ fn prepare_output(
         fallback_title=title_fallback_for(config.site.title_fallback, src),
         parsed~,
         check_mode~,
+        embeds=Some(embeds),
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -5747,6 +5822,7 @@ fn prepare_output(
         markdown_sources~,
         parsed~,
         check_mode~,
+        embeds=Some(embeds),
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -5899,6 +5975,7 @@ fn prepare_output(
         markdown_sources~,
         parsed~,
         check_mode~,
+        embeds=Some(embeds),
       )
       let mut diag_idx = 0
       while diag_idx < doc_outcome.diagnostics.length() {
@@ -7383,7 +7460,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
         Ok(fm) => fm.body
         Err(_) => coll.sources[j].content
       }
-      word_count += @strutil.count_words_text(body)
+      word_count += @strutil.count_words_text(@markdown.strip_comments(body))
       j += 1
     }
     collection_stats.push({
@@ -7429,7 +7506,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
       Ok(fm) => fm.body
       Err(_) => standalone_sources[i].content
     }
-    standalone_words += @strutil.count_words_text(body)
+    standalone_words += @strutil.count_words_text(@markdown.strip_comments(body))
     i += 1
   }
 
@@ -7468,7 +7545,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
       Ok(fm) => fm.body
       Err(_) => root_sources[i].content
     }
-    root_words += @strutil.count_words_text(body)
+    root_words += @strutil.count_words_text(@markdown.strip_comments(body))
     i += 1
   }
 

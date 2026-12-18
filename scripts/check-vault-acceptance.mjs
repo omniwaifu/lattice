@@ -81,14 +81,17 @@ export function vaultAcceptance() {
   assert.ok(html(entry.url).includes('id="revised-findings"'));
   assert.ok(index.find(e => e.url === entry.url).sections.some(s => s.fragment === 'revised-findings'));
   const repaired = snapshot(output);
-  writeFileSync(workingEvidence, readFileSync(workingEvidence, 'utf8') + '\n![[overview]]\n');
-  assert.ok(JSON.parse(run(['check', '--format', 'json'], false).stdout).violations.some(v => /unsupported target/.test(v.message)));
+  writeFileSync(workingEvidence, readFileSync(workingEvidence, 'utf8') + '\nSee ![[overview]] inline.\n');
+  assert.ok(JSON.parse(run(['check', '--format', 'json'], false).stdout).violations.some(v => /must be on a line of its own/.test(v.message)));
   run(['build', '--strict-wikilinks'], false);
   assert.deepEqual(snapshot(output), repaired);
-  writeFileSync(workingEvidence, evidence.replace('## Findings', '## Revised findings'));
+  writeFileSync(workingEvidence, evidence.replace('## Findings', '## Revised findings') + '\n\n![[overview]]\n');
   run(['check']); run(['build']);
+  const embedded = html(entry.url);
+  assert.match(embedded, new RegExp(`<div class="note-embed">\\n<p class="note-embed-source"><a href="${overviewEntry.url}">Study overview</a></p>`));
+  assert.ok(embedded.includes(`${entry.url}#revised-findings`), 'the embedded note keeps its own resolved links');
   assert.deepEqual(snapshot(vault), original);
-  console.log('Vault acceptance: curated copy, source preservation, aliases/callouts/images, drafts, static inventory, heading repair and unsupported transclusion passed');
+  console.log('Vault acceptance: curated copy, source preservation, aliases/callouts/images, drafts, static inventory, heading repair and note embeds passed');
   return { root, output, evidenceUrl: entry.url, overviewUrl: overviewEntry.url };
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) vaultAcceptance();

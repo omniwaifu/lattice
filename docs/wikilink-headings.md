@@ -46,6 +46,10 @@ retain the authored target and source in diagnostics: `[[Missing#Intro]]` fails
 `check`, warns in `build`, and suppresses portable-renderer HTML with a wikilink
 diagnostic. The change leaves those existing publication policies intact.
 
+A nested path such as `[[Beta#Care#Watering]]` links to its last heading,
+`#watering`, and `[[Beta#^id]]` links to a [block](obsidian-syntax.md#block-references)
+with the id `^id`. Both follow Obsidian.
+
 Cross-note heading URLs use the caller's existing page index; local headings
 use a fragment URL in the current document. Resolution does not validate
 whether a heading exists or introduce a heading catalog. `#` denotes a fragment

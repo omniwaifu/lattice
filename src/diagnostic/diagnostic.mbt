@@ -204,6 +204,8 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       Some("check site configuration syntax, required fields and values")
     @lint.PublicationVisibilityError =>
       Some("private publication is not supported; keep private notes and attachments outside the public build inputs")
+    @lint.UnclosedComment =>
+      Some("close the %% comment with %%; everything after an unclosed %% is hidden")
     @lint.MissingImageAlt =>
       Some(
         "add descriptive alt text; for decorative images use an image/figure shortcode with explicit alt=\"\"",

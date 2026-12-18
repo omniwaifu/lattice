@@ -56,6 +56,33 @@ pub fn lookup_key(target : String) -> String {
 }
 
 ///|
+/// The published fragment for a wikilink's text after `#`. Obsidian nests
+/// headings as `Heading#Subheading`, and the last one names the target. A `#`
+/// with a space on either side is part of the heading text instead, so
+/// `C# basics` and `Issue #5` keep linking to those headings. `^id` names a
+/// block, published as the id `^id`.
+pub fn fragment_for(heading : String) -> String? {
+  let mut start = 0
+  for i in 0..<heading.length() {
+    if heading[i] == '#' &&
+      i > 0 &&
+      i + 1 < heading.length() &&
+      !heading[i - 1].to_char().unwrap_or(' ').is_whitespace() &&
+      !heading[i + 1].to_char().unwrap_or(' ').is_whitespace() {
+      start = i + 1
+    }
+  }
+  let last = heading[start:].trim().to_owned()
+  if last.is_empty() || last.iter().all(c => c == '#') {
+    None
+  } else if last.has_prefix("^") {
+    Some(last)
+  } else {
+    Some(@markdown.heading_anchor(last))
+  }
+}
+
+///|
 fn with_heading_fragment(url : String, target : String) -> String {
   match target.split_once("#") {
     None => url
@@ -65,10 +92,9 @@ fn with_heading_fragment(url : String, target : String) -> String {
         Some((base, _)) => base.to_owned()
         None => url
       }
-      if heading.trim().is_empty() {
-        base
-      } else {
-        base + "#" + @markdown.heading_anchor(heading.to_owned())
+      match fragment_for(heading.to_owned()) {
+        Some(fragment) => base + "#" + fragment
+        None => base
       }
     }
   }

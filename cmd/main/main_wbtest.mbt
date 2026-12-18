@@ -267,7 +267,7 @@ test "clap retains surplus operands for the CLI diagnostic" {
 
 ///|
 test "explain covers output ownership and source coverage diagnostics" {
-  for code in ["E016", "W001", "W002", "source_coverage", "private_source_coverage"] {
+  for code in ["E016", "W001", "W002", "E017", "source_coverage", "private_source_coverage"] {
     assert_true(explain_error_code(code).unwrap().contains(code))
     assert_true(list_error_codes().contains(code))
   }

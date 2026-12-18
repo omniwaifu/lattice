@@ -270,6 +270,10 @@ synthetic `scripts/check-collection-exclude.mjs` covers the excluded rows.
 | `#`-prefixed frontmatter tags; `?`, `%`, `#` in tags | Supported; normalized routes |
 | Scalar `tags`, mixed scalar/list properties | Rejected with a clear error |
 | Ambiguous bare links, `.base`/PDF embeds | Rejected with a clear error |
+| `%%comments%%` | Removed before parsing; never published |
+| Block references `[[note#^id]]`, nested `[[note#A#B]]` | Supported; checked like heading fragments |
+| `==highlights==`, `![[image.png\|300]]` sizing and alt text | Supported |
+| Note embeds `![[note]]`, `#Heading`, `#^id` | Supported; boundary, drafts and cycles checked |
 | Template folders inside a collection root | Supported with `exclude = Templates`; listed as excluded by inventory |
 | Links to `.md` source paths | Published as page URLs; missing sources stay as written |
 | Mismatched fragments, links to missing notes | Reported by `check`; ordinary `build` publishes them |

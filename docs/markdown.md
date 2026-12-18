@@ -32,8 +32,8 @@ alignment row, definition lists, footnotes, display math, and trusted raw HTML.
 
 Single and double asterisks mark emphasis and strong text. They can nest, as in
 `*a **b** c*`. The renderer also supports underscore emphasis, strikethrough,
-backtick code spans, hard breaks, backslash-escaped ASCII punctuation and
-inline math. Decimal and hexadecimal character references and these common
+backtick code spans, `==highlights==`, hard breaks, backslash-escaped ASCII
+punctuation and inline math. Decimal and hexadecimal character references and these common
 semicolon-terminated named references decode in prose and ordinary link
 destinations.
 
@@ -73,7 +73,8 @@ delimiter-pairing rules, tab-stop indentation, and the full HTML named-entity
 table are outside this dialect. Use a Unicode character or a numeric reference
 for a named entity absent from the list above.
 
-Vault extensions include wikilinks, local attachment embeds, Obsidian callouts
-and Lattice shortcodes. See the [vault workflow](vault-workflows.md),
+Vault extensions include wikilinks, local attachment embeds, Obsidian callouts,
+`%%comments%%`, `^block` references, note embeds and Lattice shortcodes. See
+[Obsidian syntax](obsidian-syntax.md), the [vault workflow](vault-workflows.md),
 [ordinary local-link checks](local-links.md), and
 [heading links](wikilink-headings.md) for their publication behavior.

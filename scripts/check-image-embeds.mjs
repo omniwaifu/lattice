@@ -41,7 +41,7 @@ const snapshot = path => readdirSync(path, { withFileTypes: true }).flatMap(e =>
 const before = snapshot(output);
 assert.notEqual(run('build', ['--drafts']).status, 0);
 assert.deepEqual(snapshot(output), before);
-for (const [target, message] of [['missing.png', /not found/], ['../secret.png', /unsupported/], ['https://example.test/x.png', /unsupported/], ['other', /unsupported/], ['document.pdf', /unsupported/], ['vector.svg', /unsupported/], ['diagram.png|300', /unsupported/], ['diagram.png#part', /unsupported/]]) {
+for (const [target, message] of [['missing.png', /not found/], ['../secret.png', /unsupported/], ['https://example.test/x.png', /unsupported/], ['other.txt', /unsupported/], ['document.pdf', /unsupported/], ['vector.svg', /unsupported/], ['diagram.png#part', /unsupported/], ['missing.png|300', /not found/]]) {
   writeFileSync(source, `---\ntitle: Guide\n---\n\`![[${target}]]\`\n\n![[${target}]]\n`);
   const checked = run('check', ['--format', 'json']);
   assert.notEqual(checked.status, 0, target);
@@ -68,9 +68,17 @@ writeFileSync(source, '---\ntitle: Guide\n---\n![[attachments/diagram.png]]\n');
 // The other pages still use the ambiguous basename: fix those explicitly too.
 writeFileSync(join(content, 'standalone/manual.md'), '---\ntitle: Manual\n---\n![[attachments/diagram.png]]\n');
 ok('check'); ok('build');
+// Obsidian size and alt options keep the attachment lookup and render as attributes.
+writeFileSync(source, '---\ntitle: Guide\n---\n![[attachments/diagram.png|Flow chart|320x200]]\n\n![[attachments/diagram.png|240]]\n');
+ok('check'); ok('build');
+{
+  const html = readFileSync(join(output, 'notes/guide/index.html'), 'utf8');
+  assert.match(html, /<img src="\/attachments\/diagram.png" alt="Flow chart" width="320" height="200" \/>/);
+  assert.match(html, /<img src="\/attachments\/diagram.png" alt="attachments\/diagram.png" width="240" \/>/);
+}
 unlinkSync(join(content, 'attachments/diagram.png'));
 assert.notEqual(run('check').status, 0, 'stale published files cannot satisfy an embed');
-console.log('Image embeds: static-only resolution, bytes, canonical paths, cached builds, draft policy, ambiguity, unsupported syntax and read-only diagnostics passed');
+console.log('Image embeds: static-only resolution, bytes, canonical paths, cached builds, draft policy, ambiguity, size options, unsupported syntax and read-only diagnostics passed');
 
 // An unrelated schema error must not hide intrinsically unsupported embeds.
 // These diagnostics need parsed source, not a complete static output plan.

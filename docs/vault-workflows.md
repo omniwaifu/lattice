@@ -76,9 +76,10 @@ and search citation. Aliases identify canonical notes, not historical headings,
 and do not create redirects. Use [inventory comparisons](publication-inventory.md)
 for public path changes; they do not track heading history.
 
-Supported syntax includes normal wikilinks, opt-in aliases, callouts and the local
-raster embeds described below. Note transclusion (`![[another-note]]`), plugin
-queries and Obsidian theme behavior are not imported. Unsupported image-embed
+Supported syntax includes normal wikilinks, opt-in aliases, callouts, the local
+raster embeds described below and the [Obsidian syntax](obsidian-syntax.md) for
+comments, block references, highlights and note embeds. Plugin queries and
+Obsidian theme behavior are not imported. Unsupported image-embed
 forms produce diagnostics; other unsupported plugin syntax is not necessarily
 recognized or rejected. Review the rendered output rather than treating a clean
 check as proof of full Obsidian compatibility.
@@ -90,8 +91,8 @@ can leave partial output, and removed sources can leave stale files. Consult
 outside the original vault; this workflow does not deploy or delete anything.
 
 The repository's `scripts/check-vault-acceptance.mjs` reproduces this workflow
-with generated synthetic notes, including a heading rename, rejected transclusion
-and repair. It checks source bytes before/after commands and retained output on
+with generated synthetic notes, including a heading rename, an inline note embed
+that is rejected, a note embed and repair. It checks source bytes before/after commands and retained output on
 validation failure. The browser acceptance uses its final publication to verify
 canonical citations, images and callout interaction.
 
@@ -103,13 +104,15 @@ For nested files or ambiguous names, use a static-relative path such as
 `![[figures/diagram.png]]`, or qualify it with the configured directory name:
 `![[static/figures/diagram.png]]`. Paths are case-sensitive; spaces and Unicode
 are preserved and URL-encoded in published destinations. The target spelling
-becomes escaped alt text. Normal Markdown images remain available when you need
-custom alt text or other image syntax.
+becomes escaped alt text. Obsidian's options set the size and alt text:
+`![[diagram.png|320]]`, `![[diagram.png|320x200]]` or
+`![[diagram.png|Flow chart|320]]` (see [embed options](obsidian-syntax.md#image-embed-options)).
+Normal Markdown images remain available for other image syntax.
 
 This supports PNG, JPEG, GIF, WebP, AVIF and BMP attachments on collection,
-standalone, root and custom 404 pages. It does not implement note transclusion,
-SVG/PDF/audio/video embeds, remote URLs, sizing (`|300`), fragments or parent-path
-traversal. Unsupported, missing and ambiguous references fail `check` and
+standalone, root and custom 404 pages. It does not implement SVG/PDF/audio/video
+embeds, remote URLs, fragments or parent-path traversal. A target without such a
+file extension, such as `![[another-note]]`, is a [note embed](obsidian-syntax.md#note-embeds). Unsupported, missing and ambiguous references fail `check` and
 `build` with source locations, including when an old output file still exists.
 Code examples, escaped syntax and raw HTML are not treated as embeds. Image
 references do not create page backlinks or graph edges.

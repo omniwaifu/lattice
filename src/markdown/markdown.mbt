@@ -16,6 +16,7 @@ pub enum Inline {
   Italic(Array[Inline])
   BoldItalic(Array[Inline])
   Strikethrough(Array[Inline])
+  Highlight(Array[Inline]) // Obsidian ==highlight==
   InlineCode(String)
   Link(Array[Inline], String) // display inlines, url
   Image(String, String) // alt text, url
@@ -26,6 +27,7 @@ pub enum Inline {
   Math(String) // inline math: $...$, content is LaTeX source
   InlineHtml(String) // raw inline HTML tag — emitted verbatim, not escaped
   HardBreak
+  BlockId(String) // Obsidian `^id` block identifier; marks its block, renders no text
 }
 
 ///|
@@ -183,10 +185,11 @@ pub fn plain_text_inline(inline : Inline) -> String {
     Italic(inner) => plain_text_inlines(inner)
     BoldItalic(inner) => plain_text_inlines(inner)
     Strikethrough(inner) => plain_text_inlines(inner)
+    Highlight(inner) => plain_text_inlines(inner)
     InlineCode(code) => code
     Link(inlines, _) => plain_text_inlines(inlines)
     Image(alt, _) => alt
-    ImageEmbed(target) => target
+    ImageEmbed(raw) => image_embed_options(raw).0.unwrap_or(image_embed_target(raw))
     WikiRef(target, display) =>
       match display {
         Some(text) => text
@@ -197,6 +200,7 @@ pub fn plain_text_inline(inline : Inline) -> String {
     Math(_) => "" // math is opaque, not meaningful as plain text
     InlineHtml(_) => "" // raw HTML tags are opaque to plain-text consumers
     HardBreak => " "
+    BlockId(_) => ""
   }
 }
 
@@ -268,6 +272,26 @@ fn find_code_span_close(s : String, from : Int, limit : Int, width : Int) -> Int
     pos = end
   }
   -1
+}
+
+///|
+/// The closing `==` of a highlight: exactly two `=`, after a non-space, within
+/// the same inline range. Code spans inside are left to the inner parse.
+fn highlight_close(s : String, from : Int, to : Int) -> Int? {
+  let mut pos = from
+  while pos + 1 < to {
+    let found = @strutil.find_str(s, pos, "==", to)
+    if found < 0 {
+      return None
+    }
+    let run_end = found + s[found:to].iter().take_while(c => c == '=').count()
+    if run_end - found == 2 && found > from &&
+      !@strutil.char_at(s, found - 1).is_whitespace() {
+      return Some(found)
+    }
+    pos = run_end
+  }
+  None
 }
 
 ///|
@@ -757,6 +781,18 @@ fn parse_inlines_with_code_ranges(
         i = close + width
         text_start = i
       } else { i = inner }
+    } else if c == '=' && i + 2 < to && @strutil.char_at(s, i + 1) == '=' &&
+      @strutil.char_at(s, i + 2) != '=' && !@strutil.char_at(s, i + 2).is_whitespace() &&
+      (i == 0 || @strutil.char_at(s, i - 1) != '=') &&
+      highlight_close(s, i + 2, to) is Some(close) {
+      // highlight: ==text==, flanked by non-space so `a == b` stays text
+      if text_start < i {
+        result.push(Text(@strutil.substr(s, text_start, i)))
+      }
+      let inner = parse_inlines_with_code_ranges(s, i + 2, close, on_code, references~)
+      result.push(Highlight(inner))
+      i = close + 2
+      text_start = i
     } else if c == '~' && i + 1 < to && @strutil.char_at(s, i + 1) == '~' {
       // strikethrough: ~~text~~
       let inner_start = i + 2
@@ -1652,6 +1688,7 @@ fn parse_blocks_with_code_lines(
   on_code : ((Int, Int, Int) -> Unit)?,
   references? : Map[String, String] = Map([]),
   on_literal? : ((Int, Int) -> Unit)? = None,
+  on_opaque? : ((Int, Int) -> Unit)? = None,
   structure_only? : Bool = false,
   list_context? : Bool = false,
 ) -> (Array[Block], Array[FootnoteDef]) {
@@ -1742,6 +1779,7 @@ fn parse_blocks_with_code_lines(
       let (bq_blocks, nested_footnotes) = parse_blocks_with_code_lines(bq_lines,
         on_code.map(fn(report) { fn(start, end, prefix) { report(start + bq_start, end + bq_start, prefix + 2) } }), references~, structure_only~, list_context~,
         on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + bq_start, end + bq_start) } }),
+        on_opaque=on_opaque.map(fn(mark) { fn(start, end) { mark(start + bq_start, end + bq_start) } }),
       )
       for note in nested_footnotes {
         footnotes.push(note)
@@ -1789,9 +1827,16 @@ fn parse_blocks_with_code_lines(
         let (children, nested_footnotes) = parse_blocks_with_code_lines(child_lines,
           on_code.map(fn(report) { fn(start, end, prefix) { report(start + first_row, end + first_row, prefix + indent) } }), references~, structure_only~, list_context=true,
           on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + first_row, end + first_row) } }),
+          on_opaque=on_opaque.map(fn(mark) { fn(start, end) { mark(start + first_row, end + first_row) } }),
         )
         for note in nested_footnotes { footnotes.push(note) }
-        items.push({ inlines: if first_block { [] } else { inline_text(text) }, children })
+        let inlines = if first_block { [] } else {
+          match split_block_id(text) {
+            (text, Some(id)) => inline_text(text) + [BlockId(id)]
+            (text, None) => inline_text(text)
+          }
+        }
+        items.push({ inlines, children })
       }
       if loose {
         for index, item in items {
@@ -1906,6 +1951,7 @@ fn parse_blocks_with_code_lines(
         i = i + 1
       }
       if found_close {
+        if on_opaque is Some(mark) { mark(math_start, i) }
         result.push(MathBlock(@strutil.join_lines(math_lines)))
       } else {
         // Resume after the literal opener; failed lookahead must not eat prose.
@@ -1918,10 +1964,12 @@ fn parse_blocks_with_code_lines(
       // Raw HTML block — accumulate until first blank line and emit verbatim.
       // The author controls content in an SSG context, so passthrough is safe.
       let html_lines : Array[String] = []
+      let html_start = i
       while i < n && !is_blank(ls[i]) {
         html_lines.push(ls[i])
         i = i + 1
       }
+      if on_opaque is Some(mark) { mark(html_start, i) }
       result.push(HtmlBlock(@strutil.join_lines(html_lines)))
     } else {
       // paragraph: accumulate non-blank, non-block-starter lines
@@ -1943,7 +1991,9 @@ fn parse_blocks_with_code_lines(
       }
       // Discard paragraph-final whitespace, including the CR retained when
       // lines_of consumes a CRLF boundary. Internal code-span text stays intact.
-      let para_text = @strutil.join_lines(para_lines).trim_end(chars=" \t\r").to_owned()
+      let (para_text, block_id) = split_block_id(
+        @strutil.join_lines(para_lines).trim_end(chars=" \t\r").to_owned(),
+      )
       // Code ranges arrive in source order. Count newlines only in the newly
       // visited slices rather than rescanning each range's paragraph prefix.
       let code_ranges = on_code.map(fn(report) {
@@ -1960,6 +2010,7 @@ fn parse_blocks_with_code_lines(
       let inlines = if structure_only { [] } else {
         parse_inlines_with_code_ranges(para_text, 0, para_text.length(), code_ranges, references~)
       }
+      if block_id is Some(id) { inlines.push(BlockId(id)) }
       match heading {
         Some(level) => result.push(Heading(level, inlines))
         None => result.push(Paragraph(inlines))
@@ -2114,7 +2165,7 @@ fn github_heading_pieces(
     match inline {
       Text(text) => github_text_pieces(text, pieces, references=true)
       InlineCode(code) => github_text_pieces(code, pieces, references=false)
-      Bold(inner) | Italic(inner) | BoldItalic(inner) | Strikethrough(inner) | Link(inner, _) =>
+      Bold(inner) | Italic(inner) | BoldItalic(inner) | Strikethrough(inner) | Highlight(inner) | Link(inner, _) =>
         github_heading_pieces(inner, pieces)
       _ => pieces.push(Unknown)
     }
@@ -2226,6 +2277,9 @@ fn heading_aliases(
 priv struct HeadingIds {
   counts : Map[String, Int]
   aliases : Map[String, String]
+  // False inside an embedded note: its headings, blocks and footnotes must not
+  // add ids to the embedding page, where they would duplicate or fake targets.
+  ids : Bool
 }
 
 ///|
@@ -2279,11 +2333,25 @@ fn render_blocks_with_issues(
   let mut i = 0
   while i < blocks.length() {
     let rendered = render_block_with_issues(blocks[i], wl, heading_counts, fn_map)
-    if on_block is Some(record) { record(blocks[i], rendered.html) }
-    buf.write_string(rendered.html)
+    // `^id` alone after a block names that block; it renders nothing itself.
+    let next_id = if standalone_block_id(blocks[i]) is None {
+      blocks.get(i + 1).bind(standalone_block_id)
+    } else {
+      None
+    }
+    let html = match next_id.bind(id => claim_block_id(id, heading_counts)) {
+      Some(id) => attach_block_id(blocks[i], rendered.html, id)
+      None => rendered.html
+    }
+    if on_block is Some(record) { record(blocks[i], html) }
+    buf.write_string(html)
     merge_shortcode_errors(issues, rendered.shortcode_errors)
     if i == 0 && blocks[i] is Heading(1, _) && on_leading_h1 is Some(record) {
-      record(rendered.html.length())
+      record(html.length())
+    }
+    if next_id is Some(_) {
+      if on_block is Some(record) { record(blocks[i + 1], "") }
+      i = i + 1
     }
     i = i + 1
   }
@@ -2327,17 +2395,24 @@ fn render_footnotes_section(
   let mut i = 0
   while i < footnotes.length() {
     let footnote = footnotes[i]
-    buf.write_string("<li id=\"fn-")
-    buf.write_string(@strutil.escape_html_attr(footnote.label))
-    buf.write_string("\">")
+    let embedded = fn_map.contains(embedded_footnotes)
+    if embedded {
+      buf.write_string("<li>")
+    } else {
+      buf.write_string("<li id=\"fn-")
+      buf.write_string(@strutil.escape_html_attr(footnote.label))
+      buf.write_string("\">")
+    }
     // Render inline markdown in footnote text (e.g. **bold**, `code`)
     let inlines = parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~)
     let rendered_text = render_inlines_with_issues(inlines, wl, fn_map)
     merge_shortcode_errors(issues, rendered_text.shortcode_errors)
     buf.write_string(rendered_text.html)
-    buf.write_string(" <a href=\"#fnref-")
-    buf.write_string(@strutil.escape_html_attr(footnote.label))
-    buf.write_string("\" class=\"footnote-backref\">↩</a>")
+    if !embedded {
+      buf.write_string(" <a href=\"#fnref-")
+      buf.write_string(@strutil.escape_html_attr(footnote.label))
+      buf.write_string("\" class=\"footnote-backref\">↩</a>")
+    }
     buf.write_string("</li>\n")
     i = i + 1
   }
@@ -2422,6 +2497,15 @@ fn render_inline_with_issues(
         footnotes: [],
       }
     }
+    Highlight(inner) => {
+      let rendered = render_inlines_with_issues(inner, wl, fn_map)
+      {
+        html: "<mark>" + rendered.html + "</mark>",
+        shortcode_errors: rendered.shortcode_errors,
+        toc: [],
+        footnotes: [],
+      }
+    }
     InlineCode(code) =>
       {
         html: "<code>" + @strutil.escape_html_body(code) + "</code>",
@@ -2457,10 +2541,27 @@ fn render_inline_with_issues(
         toc: [],
         footnotes: [],
       }
-    ImageEmbed(target) => {
+    ImageEmbed(raw) => {
+      let target = image_embed_target(raw)
       match wl.get(image_embed_key(target)) {
-        Some(url) => render_inline_with_issues(Image(target, url), wl, fn_map)
-        None => render_inline_with_issues(Text(image_embed_key(target)), wl, fn_map)
+        Some(url) => {
+          let (alt, size) = image_embed_options(raw)
+          let dimensions = match size {
+            Some((width, Some(height))) =>
+              " width=\"" + width.to_string() + "\" height=\"" + height.to_string() + "\""
+            Some((width, None)) => " width=\"" + width.to_string() + "\""
+            None => ""
+          }
+          let html = "<img src=\"" +
+            escape_destination_attr(url) +
+            "\" alt=\"" +
+            @strutil.escape_html_attr(alt.unwrap_or(target)) +
+            "\"" +
+            dimensions +
+            " />"
+          { html, shortcode_errors: [], toc: [], footnotes: [] }
+        }
+        None => render_inline_with_issues(Text(image_embed_key(raw)), wl, fn_map)
       }
     }
     WikiRef(target, display) => {
@@ -2493,6 +2594,13 @@ fn render_inline_with_issues(
     }
     FootnoteRef(label) =>
       match fn_map.get(label) {
+        Some(ordinal) if fn_map.contains(embedded_footnotes) =>
+          {
+            html: "<sup>[" + ordinal.to_string() + "]</sup>",
+            shortcode_errors: [],
+            toc: [],
+            footnotes: [],
+          }
         Some(ordinal) =>
           {
             html: "<sup><a href=\"#fn-" +
@@ -2515,6 +2623,7 @@ fn render_inline_with_issues(
             footnotes: [],
           }
       }
+    BlockId(_) => { html: "", shortcode_errors: [], toc: [], footnotes: [] }
     Shortcode(call) =>
       match @shortcode.render(call) {
         Ok(html) => { html, shortcode_errors: [], toc: [], footnotes: [] }
@@ -2545,7 +2654,7 @@ fn render_inline_with_issues(
 ///|
 /// Render a single block element to an HTML string.
 pub fn render_block(block : Block, wl : Map[String, String]) -> String {
-  let counts : HeadingIds = { counts: Map([]), aliases: Map([]) }
+  let counts : HeadingIds = { counts: Map([]), aliases: Map([]), ids: true }
   let fn_map : Map[String, Int] = Map([])
   render_block_with_issues(block, wl, counts, fn_map).html
 }
@@ -2568,15 +2677,19 @@ fn render_block_with_issues(
       // An empty element carries the alias, so `#vuejs` reaches this heading
       // while its own ID, TOC entry and permalink stay canonical.
       let alias_html = match heading_counts.aliases.get(anchor) {
-        Some(id) => "<span id=\"" + @strutil.escape_html_body(id) + "\"></span>"
-        None => ""
+        Some(id) if heading_counts.ids => "<span id=\"" + @strutil.escape_html_body(id) + "\"></span>"
+        _ => ""
+      }
+      let id_attr = if heading_counts.ids {
+        " id=\"" + @strutil.escape_html_body(anchor) + "\""
+      } else {
+        ""
       }
       {
         html: "<" +
         tag +
-        " id=\"" +
-        @strutil.escape_html_body(anchor) +
-        "\">" +
+        id_attr +
+        ">" +
         alias_html +
         rendered.html +
         "</" +
@@ -2588,8 +2701,20 @@ fn render_block_with_issues(
       }
     }
     Paragraph(inlines) => {
+      // `![[note]] ^id` names the embed itself.
+      if inlines is [ImageEmbed(raw), BlockId(id)] &&
+        is_note_embed(raw) &&
+        wl.get(note_embed_key(raw)) is Some(html) {
+        let attr = claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
+        let html = if html.has_prefix("<div") { "<div" + attr + html[4:].to_owned() } else { html }
+        return { html, shortcode_errors: [], toc: [], footnotes: [] }
+      }
       if inlines.length() == 1 {
         match inlines[0] {
+          ImageEmbed(raw) if is_note_embed(raw) =>
+            if wl.get(note_embed_key(raw)) is Some(html) {
+              return { html, shortcode_errors: [], toc: [], footnotes: [] }
+            }
           Shortcode(call) =>
             if shortcode_is_block(call) {
               let rendered_inline = render_inline_with_issues(
@@ -2608,8 +2733,12 @@ fn render_block_with_issues(
         }
       }
       let rendered = render_inlines_with_issues(inlines, wl, fn_map)
+      let id = match inlines.last() {
+        Some(BlockId(id)) => claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
+        _ => ""
+      }
       {
-        html: "<p>" + rendered.html + "</p>\n",
+        html: "<p" + id + ">" + rendered.html + "</p>\n",
         shortcode_errors: rendered.shortcode_errors,
         toc: [],
         footnotes: [],
@@ -2661,7 +2790,11 @@ fn render_block_with_issues(
       }
       buf.write_string("<" + tag + start_attr + ">\n")
       for item in items {
-        buf.write_string("<li>")
+        let id = match item.inlines.last() {
+          Some(BlockId(id)) => claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
+          _ => ""
+        }
+        buf.write_string("<li" + id + ">")
         let first_paragraph = item.inlines.is_empty() &&
           item.children.get(0) is Some(Paragraph(_))
         let mut text = item.inlines
@@ -2675,9 +2808,18 @@ fn render_block_with_issues(
           buf.write_string("<input type=\"checkbox\"" + checked + " disabled> ")
           text = [Text(first[4:].to_owned())] + text[1:].to_owned()
         }
-        let rendered = render_inlines_with_issues(text, wl, fn_map)
-        buf.write_string(rendered.html)
-        merge_shortcode_errors(issues, rendered.shortcode_errors)
+        let embed = match text {
+          [ImageEmbed(raw)] | [ImageEmbed(raw), BlockId(_)] if is_note_embed(raw) =>
+            wl.get(note_embed_key(raw))
+          _ => None
+        }
+        if embed is Some(html) {
+          buf.write_string("\n" + html)
+        } else {
+          let rendered = render_inlines_with_issues(text, wl, fn_map)
+          buf.write_string(rendered.html)
+          merge_shortcode_errors(issues, rendered.shortcode_errors)
+        }
         if first_paragraph { buf.write_string("</p>\n") }
         let children = if first_paragraph { item.children[1:].to_owned() } else { item.children }
         let nested = render_blocks_with_issues(children, wl, heading_counts, fn_map, None, None)
@@ -2821,7 +2963,7 @@ pub fn extract_table_of_contents(
   body : String,
   max_depth : Int,
 ) -> Array[TocEntry] {
-  let preprocessed = preprocess_callout_next_line(body)
+  let preprocessed = preprocess_callout_next_line(strip_comments(body))
   let ls = lines_of(preprocessed)
   let (blocks, _footnotes) = parse_blocks_with_footnotes(ls)
   collect_toc_entries(blocks, max_depth)
@@ -2839,8 +2981,9 @@ fn visit_inlines(
       | Italic(inner)
       | BoldItalic(inner)
       | Strikethrough(inner)
+      | Highlight(inner)
       | Link(inner, _) => visit_inlines(inner, visit)
-      Text(_) | InlineCode(_) | Image(_, _) | ImageEmbed(_) | WikiRef(_, _) | FootnoteRef(_) |
+      Text(_) | InlineCode(_) | Image(_, _) | ImageEmbed(_) | WikiRef(_, _) | FootnoteRef(_) | BlockId(_) |
       Shortcode(_) | Math(_) | InlineHtml(_) | HardBreak => ()
     }
   }
@@ -2892,7 +3035,7 @@ fn visit_blocks(
 /// excludes code, math, raw HTML and shortcode bodies; it does not scan text.
 fn visit_body_inlines(body : String, visit : (Inline) -> Unit) -> Unit {
   let (blocks, footnotes, references) = parse_document_blocks(
-    lines_of(preprocess_callout_next_line(body)),
+    lines_of(preprocess_callout_next_line(strip_comments(body))),
   )
   visit_blocks(blocks, visit)
   for footnote in footnotes {
@@ -2982,7 +3125,7 @@ pub fn markdown_link_key(target : String) -> String { "](" + target + ")" }
 pub fn extract_image_embeds(body : String) -> Array[String] {
   let targets : Array[String] = []
   visit_body_inlines(body, fn(inline) {
-    if inline is ImageEmbed(target) { targets.push(target) }
+    if inline is ImageEmbed(raw) && !is_note_embed(raw) { targets.push(image_embed_target(raw)) }
   })
   targets
 }
@@ -2995,6 +3138,10 @@ pub fn extract_wikilink_targets(body : String) -> Array[(String, String?)] {
     match inline {
       WikiRef(target, display) =>
         if target != "" { targets.push((target, display)) }
+      // A note embed references its note like a link: graph, backlinks,
+      // visibility and fragment checks treat `![[note#part]]` as `[[note#part]]`.
+      ImageEmbed(raw) if is_note_embed(raw) && image_embed_target(raw) != "" =>
+        targets.push((image_embed_target(raw), None))
       _ => ()
     }
   })
@@ -3111,6 +3258,7 @@ fn render_document(
   wikilink_blocks? : Array[(String, Int, Int)] = [],
   alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
 ) -> (RenderResult, Int?) {
+  let body = strip_comments(body)
   let preprocessed = preprocess_callout_next_line(body)
   let ls = lines_of(preprocessed)
   let (blocks, footnotes, references) = parse_document_blocks(ls)
@@ -3120,6 +3268,7 @@ fn render_document(
       Some(reserved) => heading_aliases(blocks, footnotes, body, reserved)
       None => Map([])
     },
+    ids: true,
   }
 
   // Build footnote label -> ordinal map

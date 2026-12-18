@@ -32,6 +32,7 @@ for fixture in \
   check-publication-inventory \
   check-link-suggestions \
   check-image-embeds \
+  check-obsidian-syntax \
   check-note-aliases \
   check-filename-slugs \
   check-tag-routes \

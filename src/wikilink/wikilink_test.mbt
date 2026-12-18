@@ -346,3 +346,19 @@ test "local heading links resolve without a page index and reject empty headings
   assert_eq(errors[0].message, "target '#' not found in page index")
   assert_eq(errors[1].message, "target 'Missing#Intro' not found in page index")
 }
+
+///|
+test "block and nested heading fragments follow Obsidian" {
+  assert_eq(@wikilink.fragment_for("^blk-1"), Some("^blk-1"))
+  assert_eq(@wikilink.fragment_for("Parent#Child Heading"), Some("child-heading"))
+  assert_eq(@wikilink.fragment_for("Parent#^blk"), Some("^blk"))
+  assert_eq(@wikilink.fragment_for(" "), None)
+  assert_eq(@wikilink.fragment_for("C# basics"), Some("c-basics"))
+  assert_eq(@wikilink.fragment_for("Issue #5"), Some("issue-5"))
+  assert_eq(@wikilink.fragment_for("Guide#C# basics"), Some("c-basics"))
+  let (resolved, _) = @wikilink.resolve(
+    @wikilink.extract("[[note#^blk]] [[#^own]] [[note#A#B]]", "src.md"),
+    Map([("note", "/notes/note/")]),
+  )
+  assert_eq(resolved.map(link => link.url), ["/notes/note/#^blk", "#^own", "/notes/note/#b"])
+}

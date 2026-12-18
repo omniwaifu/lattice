@@ -17,6 +17,7 @@ pub(all) enum ViolationType {
   MissingImageAlt
   ConfigError
   PublicationVisibilityError
+  UnclosedComment
 }
 
 ///|
@@ -39,6 +40,7 @@ pub impl Show for ViolationType with fn output(self, logger) {
     MissingImageAlt => logger.write_string("MissingImageAlt")
     ConfigError => logger.write_string("ConfigError")
     PublicationVisibilityError => logger.write_string("PublicationVisibilityError")
+    UnclosedComment => logger.write_string("UnclosedComment")
   }
 }
 
@@ -83,6 +85,7 @@ pub fn violation_code(kind : ViolationType) -> String {
     MissingImageAlt => "E012"
     ConfigError => "E013"
     PublicationVisibilityError => "E015"
+    UnclosedComment => "E017"
   }
 }
 
@@ -122,6 +125,7 @@ pub fn violation_type_name(kind : ViolationType) -> String {
     MissingImageAlt => "missing_image_alt"
     ConfigError => "config"
     PublicationVisibilityError => "publication_visibility"
+    UnclosedComment => "unclosed_comment"
   }
 }
 

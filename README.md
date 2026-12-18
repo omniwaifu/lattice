@@ -392,6 +392,7 @@ structured output and through `lattice explain`.
 | [Tags](docs/tags.md) | Tag extraction and tag index generation |
 | [Feeds](docs/feeds.md) | Atom/RSS feed configuration |
 | [Vault Workflows](docs/vault-workflows.md) | Obsidian vault import support |
+| [Obsidian syntax](docs/obsidian-syntax.md) | Comments, block references, highlights, embed options and note embeds |
 | [Retrospective](docs/retrospective.md) | Challenge history, architectural decisions and AI tool usage |
 
 ## License
@@ -404,3 +405,8 @@ ambiguous bare links are errors. Check and inventory report unscanned source
 folders with stable coverage warning codes. Leave out folders that hold no notes,
 such as Obsidian's `Templates/`, with `exclude = Templates`; inventory still lists
 each excluded note.
+
+Obsidian `%%comments%%` are removed before parsing and never published. Block
+references (`[[note#^id]]`), nested heading links, `==highlights==`, sized image
+embeds and note embeds (`![[note#Heading]]`) follow
+[Obsidian syntax](docs/obsidian-syntax.md); an embed is checked like a link.

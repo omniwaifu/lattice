@@ -157,7 +157,7 @@ fn check_image_embeds(
       let key = @markdown.image_embed_key(target)
       let message = if !image_embed_target_supported(target) {
         Some(
-          "unsupported target; use a local PNG, JPEG, GIF, WebP, AVIF or BMP path without sizing or fragment syntax",
+          "unsupported target; use a local PNG, JPEG, GIF, WebP, AVIF or BMP path without a fragment",
         )
       } else {
         match index.get(key) {
