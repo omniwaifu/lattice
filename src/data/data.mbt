@@ -121,7 +121,7 @@ fn parse_value_at_data(
         None => Ok((@frontmatter.FStr(raw), j))
       }
     } else {
-      match @strutil.parse_int(raw) {
+      match @strutil.parse_int64(raw) {
         Some(v) => Ok((@frontmatter.FInt(v), j))
         None => Ok((@frontmatter.FStr(raw), j))
       }

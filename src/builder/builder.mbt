@@ -202,12 +202,12 @@ fn extract_toc_enabled(fm : @frontmatter.Frontmatter) -> Bool {
 fn extract_toc_depth(fm : @frontmatter.Frontmatter) -> Int {
   match fm.fields.get("toc_depth") {
     Some(@frontmatter.FInt(depth)) =>
-      if depth < 2 {
+      if depth < 2L {
         1
-      } else if depth > 6 {
+      } else if depth > 6L {
         6
       } else {
-        depth
+        depth.to_int()
       }
     _ => 3
   }
@@ -222,7 +222,7 @@ fn extract_template(fm : @frontmatter.Frontmatter) -> String? {
 }
 
 ///|
-fn extract_weight(fm : @frontmatter.Frontmatter) -> Int? {
+fn extract_weight(fm : @frontmatter.Frontmatter) -> Int64? {
   match fm.fields.get("weight") {
     Some(@frontmatter.FInt(n)) => Some(n)
     _ => None
@@ -649,7 +649,7 @@ priv struct ProcessedDocument {
   description : String?
   date : String?
   updated : String?
-  weight : Int?
+  weight : Int64?
   excerpt : String
   content_html : String
   body_text : String
@@ -4137,7 +4137,7 @@ fn build_sorted_collection_pages(
   parsed? : ParsedSources? = None,
 ) -> SortedCollectionPages {
   // Parse each source to get title, date, and weight for sorting
-  let pages : Array[(String, String, String?, Int?)] = [] // (slug, title, date, weight)
+  let pages : Array[(String, String, String?, Int64?)] = [] // (slug, title, date, weight)
   let slug_to_title : Map[String, String] = Map([])
   let slug_to_url : Map[String, String] = Map([])
   let mut i = 0

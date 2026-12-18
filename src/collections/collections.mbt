@@ -299,34 +299,9 @@ fn parse_datetime_literal_at(s : String, pos : Int) -> (String, Int) {
 }
 
 ///|
-/// Parse a string as an integer, supporting negative values.
+/// Parse a String length bound. Values beyond `Int` are rejected, not wrapped.
 fn parse_positive_or_negative_int(s : String) -> Int? {
-  if s.length() == 0 {
-    return None
-  }
-  let mut i = 0
-  let mut neg = false
-  if @strutil.char_at(s, 0) == '-' {
-    neg = true
-    i = 1
-    if i >= s.length() {
-      return None
-    }
-  }
-  let mut parsed = 0
-  while i < s.length() {
-    let c = @strutil.char_at(s, i)
-    if c < '0' || c > '9' {
-      return None
-    }
-    parsed = parsed * 10 + (c.to_int() - '0'.to_int())
-    i = i + 1
-  }
-  if neg {
-    Some(0 - parsed)
-  } else {
-    Some(parsed)
-  }
+  @strutil.parse_int(s)
 }
 
 ///|
@@ -501,8 +476,8 @@ fn parse_field_type_at(
     let p = skip_ws_type(s, next)
     if p < s.length() && @strutil.char_at(s, p) == '(' {
       // Parse Int(min=N,max=M) or Int(min=N) or Int(max=M)
-      let mut min_val : Int? = None
-      let mut max_val : Int? = None
+      let mut min_val : Int64? = None
+      let mut max_val : Int64? = None
       let mut j = p + 1
       // Parse key=value pairs separated by commas
       let mut done = false
@@ -517,7 +492,7 @@ fn parse_field_type_at(
           ) {
           j = q + 4 // skip "min="
           let (num_str, after_num) = parse_int_literal_at(s, j)
-          match parse_positive_or_negative_int(num_str) {
+          match @strutil.parse_int64(num_str) {
             Some(v) => min_val = Some(v)
             None => return Err("invalid min value in Int bounds")
           }
@@ -531,7 +506,7 @@ fn parse_field_type_at(
           ) {
           j = q + 4 // skip "max="
           let (num_str, after_num) = parse_int_literal_at(s, j)
-          match parse_positive_or_negative_int(num_str) {
+          match @strutil.parse_int64(num_str) {
             Some(v) => max_val = Some(v)
             None => return Err("invalid max value in Int bounds")
           }

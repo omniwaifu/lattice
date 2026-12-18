@@ -11,7 +11,7 @@
 pub(all) enum FrontmatterValue {
   FStr(String)
   FDate(String)
-  FInt(Int)
+  FInt(Int64)
   FFloat(Double)
   FBool(Bool)
   FArray(Array[FrontmatterValue])
@@ -126,7 +126,7 @@ fn parse_float_str(s : String) -> Result[Double, String] {
 }
 
 ///|
-fn parse_int_str(s : String) -> Result[Int, String] {
+fn parse_int_str(s : String) -> Result[Int64, String] {
   let n = s.length()
   if n == 0 {
     return Err("empty integer")
@@ -147,7 +147,7 @@ fn parse_int_str(s : String) -> Result[Int, String] {
     i = i + 1
   }
   let decimal = if s.has_prefix("+") { @strutil.substr(s, 1, n) } else { s }
-  match @strutil.parse_int(decimal) {
+  match @strutil.parse_int64(decimal) {
     Some(value) => Ok(value)
     None => Err("integer out of range")
   }

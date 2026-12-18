@@ -46,7 +46,7 @@ test "trailing array commas add no phantom values in YAML or TOML" {
       guard cells[0] is @frontmatter.FInt(value) else {
         abort("expected an integer")
       }
-      assert_eq(value, i + 1)
+      assert_eq(value, (i + 1).to_int64())
     }
   }
 }

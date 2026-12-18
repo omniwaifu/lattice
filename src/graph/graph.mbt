@@ -9,7 +9,7 @@ pub(all) struct GraphPage {
   url : String
   description : String?
   date : String?
-  weight : Int?
+  weight : Int64?
   content_html : String // Full rendered Markdown body, without page chrome.
   outgoing : Array[@wikilink.ResolvedWikilink]
 }

@@ -1,6 +1,6 @@
 ///|
 test "frontmatter oversized signed integers retain source instead of wrapping" {
-  for raw in ["2147483648", "-2147483649", "4294967297", "-4294967297"] {
+  for raw in ["9223372036854775808", "-9223372036854775809", "18446744073709551617", "-18446744073709551617"] {
     for
       src in [
         "+++\ncount = " + raw + "\n+++\n",

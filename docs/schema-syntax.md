@@ -308,6 +308,19 @@ The two-pass design means forward references work naturally — page A can refer
 
 The `Int` type can optionally declare minimum and maximum bounds. Without bounds, any integer is accepted (backwards compatible with plain `Int`). With bounds, values outside the range produce a build error.
 
+`Int` values and bounds use the exact signed 64-bit range, from
+-9223372036854775808 to 9223372036854775807, on every build target. Unix
+millisecond timestamps such as `1765929600000` and 13-digit ISBNs fit; they are
+compared and rendered digit for digit, never through a floating-point double. A
+whole number beyond that range is read as text, and an `Int` field reports it
+with a hint to declare `String`. Bounds outside the range are a schema error.
+
+> **Migration note:** Earlier versions read whole numbers past 2147483647 as
+> text, so an unquoted 12-digit Zettelkasten ID or a 13-digit ISBN passed a
+> `String` field. Those values are now numbers, as shorter ones always were. A
+> `String` field reports `found the number …; quote it to keep it as text`:
+> quote the value (`id: "202412170930"`) or declare the field `Int`.
+
 The syntax is:
 
 - `Int` — any integer (equivalent to `Int(min=-∞, max=∞)`)
@@ -585,8 +598,8 @@ A type mismatch names the value found, truncated to 30 characters. For common
 vault mistakes it also says how to write the declared type: a single value
 where a list is declared (suggested only when the one-item list would
 validate), an empty property where a list is declared, a date, number or
-boolean in a text field, and a whole number too large for `Int`, such as a
-13-digit ISBN, which is read as text.
+boolean in a text field, and a whole number outside the signed 64-bit range,
+which is read as text.
 
 > **Quoted dates migration note:** For backwards compatibility with existing
 > fixtures and vaults, double-quoted `"YYYY-MM-DD"` (and YAML single-quoted

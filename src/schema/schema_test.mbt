@@ -4,7 +4,7 @@ test "integer schema rejects overflowing frontmatter with typed diagnostic" {
     name: "posts",
     fields: [{ name: "count", field_type: TInt(None, None), required: true, }],
   }
-  for raw in ["2147483648", "-2147483649", "4294967297"] {
+  for raw in ["9223372036854775808", "-9223372036854775809", "18446744073709551617"] {
     for
       src in [
         "+++\ncount = " + raw + "\n+++\n",
@@ -17,7 +17,7 @@ test "integer schema rejects overflowing frontmatter with typed diagnostic" {
       assert_true(errors[0].message.contains("expected Int"))
     }
   }
-  for raw in ["2147483647", "-2147483648", "0001", "-0"] {
+  for raw in ["2147483648", "9223372036854775807", "-9223372036854775808", "0001", "-0"] {
     let fm = parse_frontmatter_or_fail("+++\ncount = " + raw + "\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 0)
   }

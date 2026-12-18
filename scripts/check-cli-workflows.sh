@@ -16,6 +16,7 @@ for fixture in \
   check-fresh-output \
   check-static-allowlist \
   check-optional-frontmatter \
+  check-frontmatter-integers \
   check-private-audience \
   check-public-audience \
   check-publication-visibility \

@@ -351,6 +351,25 @@ pub fn parse_int(s : String) -> Int? {
 }
 
 ///|
+/// Parse a decimal integer in the exact signed 64-bit range, such as a
+/// Unix-millisecond timestamp. Out-of-range values are `None`, never wrapped.
+pub fn parse_int64(s : String) -> Int64? {
+  let n = s.length()
+  let start = if n > 0 && char_at(s, 0) == '-' { 1 } else { 0 }
+  if start >= n {
+    return None
+  }
+  for i in start..<n {
+    if !is_digit(char_at(s, i)) {
+      return None
+    }
+  }
+  Some(@string.parse_int64(s[:], radix=10)) catch {
+    _ => None
+  }
+}
+
+///|
 /// Parse a string as a double. Returns None on failure.
 /// Accepts optional leading minus, digits, optional decimal point, more digits.
 pub fn parse_float(s : String) -> Double? {

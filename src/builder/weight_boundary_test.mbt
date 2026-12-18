@@ -4,9 +4,9 @@ test "every explicit weight precedes absence and equal weights remain stable" {
   for
     (slug, weight) in [
       ("notes-a", None),
-      ("reference-a", Some(2147483647)),
-      ("intro", Some(-2147483648)),
-      ("reference-b", Some(2147483647)),
+      ("reference-a", Some(9223372036854775807L)),
+      ("intro", Some(-9223372036854775807L - 1L)),
+      ("reference-b", Some(9223372036854775807L)),
       ("notes-b", None),
       ("chapter", Some(0)),
     ] {
@@ -61,7 +61,7 @@ test "manual index and navigation keep terminal explicit weight before unweighte
   for terminal_weight in [false, true] {
     if terminal_weight {
       @fs.write_string_to_file(
-        path, "---\ntitle: Reference\ndate: 2026-01-02\nweight: 2147483647\n---\nReference appendix.\n",
+        path, "---\ntitle: Reference\ndate: 2026-01-02\nweight: 9223372036854775807\n---\nReference appendix.\n",
       )
     }
     let result = @builder.build(

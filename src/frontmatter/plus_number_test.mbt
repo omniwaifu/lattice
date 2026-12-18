@@ -28,7 +28,7 @@ test "explicit positive numbers retain YAML and TOML scalar types" {
 test "positive numeric parsing preserves string fallbacks and comma errors" {
   for
     word in [
-      "+", "+-42", "++42", "+ 42", "+42 notes", "+1.5 release", "+2147483648",
+      "+", "+-42", "++42", "+ 42", "+42 notes", "+1.5 release", "+9223372036854775808",
     ] {
     let fm = match @frontmatter.parse("---\nvalue: " + word + "\n---\n") {
       Ok(fm) => fm

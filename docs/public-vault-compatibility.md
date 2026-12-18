@@ -253,7 +253,9 @@ holds Obsidian template files with `{{date}}` placeholders rather than notes. Th
 61 unsupported `![[*.base]]` embeds (Obsidian Bases) block the vault
 independently. Two parser edges also appear: an unquoted `2023-09-12` must be
 declared `Date` (a `String` field rejects it), and a 13-digit ISBN fails `Int`
-and `Float` but passes as `String`.
+and `Float` but passes as `String`. Since this report, `Int` covers the signed
+64-bit range: an unquoted ISBN is a number, so it passes as `Int`, and a
+`String` field needs it quoted.
 
 Rerun with `exclude = Templates` on the same copy, check discovers 51 of the 103
 notes and reports 61 diagnostics instead of 195. The 134 that disappear are

@@ -14,7 +14,7 @@
 pub(all) enum FieldType {
   TString(Int?, Int?) // (minlen, maxlen) — both optional; TString(None, None) accepts any string
   TDate(String?, String?) // (after, before) — both optional; TDate(None, None) accepts any date
-  TInt(Int?, Int?) // (min, max) — both optional; TInt(None, None) accepts any integer
+  TInt(Int64?, Int64?) // (min, max) — both optional; TInt(None, None) accepts any integer
   TFloat(Double?, Double?) // (min, max) — both optional; TFloat(None, None) accepts any float
   TBool
   TArray(FieldType)
@@ -559,10 +559,11 @@ fn found_detail(
       "; declare Date (YYYY-MM-DD values are parsed as dates even when double-quoted)"
     (TString(_, _), @frontmatter.FInt(_) | @frontmatter.FFloat(_) | @frontmatter.FBool(_)) =>
       "; quote it to keep it as text"
-    // Whole numbers beyond Int range, such as 13-digit ISBNs, parse as text.
-    (TInt(_, _) | TFloat(_, _), @frontmatter.FStr(s)) if s.length() > 9 &&
-      s.iter().all(c => c.is_ascii_digit()) =>
-      "; numbers this large are read as text, so declare String"
+    // Whole numbers beyond the signed 64-bit range parse as text.
+    (TInt(_, _) | TFloat(_, _), @frontmatter.FStr(s)) if s.length() > 18 &&
+      @strutil.parse_int64(s) is None &&
+      s.trim_start(chars="-").iter().all(c => c.is_ascii_digit()) =>
+      "; whole numbers outside the signed 64-bit range are read as text, so declare String"
     _ => ""
   }
   ": found " + found + hint
