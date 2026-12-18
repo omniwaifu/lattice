@@ -123,7 +123,7 @@ try {
   }
 
   // Authored image and media sources are not rewritten. Below a base path, a
-  // root-relative src must include it; ordinary check reports only that escape.
+  // root-relative src must include it.
   const media = src => [
     '![Plot](' + src + 'plot.png)', '{{< image src="' + src + 'plot.png" alt="Plot" >}}',
     '{{< figure src="' + src + 'chart.png" alt="Chart" caption="Chart" >}}', '{{< video src="' + src + 'clip.mp4" >}}',
@@ -151,10 +151,21 @@ try {
     note('notes/start', line);
     run('check');
     run('check', ['--audience', 'public']);
-    // Ordinary mode still skips unplanned images; explicit audiences require them.
+    // Every check requires an image to ship; ordinary build still publishes as written.
     note('notes/start', media('/static/missing-')[index]);
-    run('check');
+    const missing = report('check', [], 1).violations;
+    assert.ok(missing.some(v => v.code === 'E014' && v.message.includes('no file exists at')), JSON.stringify(missing));
+    run('build', ['--strict-local-links'], 1);
+    run('build');
+    rmSync(path('out'), { recursive: true });
     reject('broken_local_link', 'public');
+    // A vault file that static_allowlist leaves out does not ship either.
+    setup('', '', '/', []);
+    mkdirSync(path('content/static'));
+    for (const name of ['plot.png', 'chart.png', 'clip.mp4']) write('content/static/' + name, name);
+    note('notes/start', line);
+    const withheld = report('check', [], 1).violations;
+    assert.ok(withheld.some(v => v.message.includes('static_allowlist does not publish it')), JSON.stringify(withheld));
   }
   // Public pages cannot embed media from a withheld note's route.
   setup();

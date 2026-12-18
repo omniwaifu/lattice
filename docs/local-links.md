@@ -57,10 +57,15 @@ non-HTML assets are not interpreted. Explicit schemes (including same-origin
 are outside this audit. Image destinations are Markdown images and the `src` of
 the built-in `image`, `figure` and `video` shortcodes. They keep their literal
 URL, even if a link to the same `.md` path resolves to an authored page, so below
-a base path a root-relative `src` must include it. Explicit public and private
-audiences audit image destinations like links. Ordinary mode does not require
-them to be planned files, but still reports one outside the configured base path,
-such as `/static/plot.png` on a site at `/wiki`. The audit does not crawl the network,
+a base path a root-relative `src` must include it. Images are audited like
+links in every mode: an image the published page cannot load is an error, as is
+one outside the configured base path, such as `/static/plot.png` on a site at
+`/wiki`. The diagnostic says why. The file may be missing from the vault. It may
+exist but lie outside `static_dir`, or be left out by `static_allowlist`, so it
+never ships. Or it may ship under a different URL. A relative image is looked up
+from the note's folder, as Obsidian does, and a root-relative one in the content
+directory. Only file existence is read; nothing is copied or fetched, and
+ordinary `build` still publishes without the audit. The audit does not crawl the network,
 follow redirects, validate external availability, infer source renames, or check
 extra aliases of a page's canonical route. Custom HTML `<base>` elements are
 reported as unsupported when a page has local links.

@@ -1486,6 +1486,8 @@ pub fn explain_error_code(code : String) -> String? {
       "  Resolve links from the published page URL, or link the Markdown source path.\n" +
       "  `check` runs this read-only audit unless given --no-local-links; use\n" +
       "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
+      "  Images must ship: the message says whether the file is missing, outside\n" +
+      "  static_dir or static_allowlist, or published under a different URL.\n" +
       "  An http: or https: URL without '//' (https:/host/path) is reported too:\n" +
       "  browsers can resolve it as a path on the site itself. Write https://host/path.\n" +
       "  External URLs are not crawled.\n",

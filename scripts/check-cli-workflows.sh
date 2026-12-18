@@ -42,6 +42,7 @@ for fixture in \
   check-reader-metadata \
   check-contextual-backlinks \
   check-local-links \
+  check-local-images \
   check-markdown-source-links \
   check-link-graph-agreement \
   check-heading-aliases \

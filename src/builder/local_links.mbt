@@ -256,11 +256,6 @@ fn check_output_local_links(
         let target = link.target
         let destination = published_destination(link, source.path, markdown_sources, base)
         let resolved = local_link_destination(destination, source_url, base)
-        // Ordinary mode does not require image files to be planned, but an image
-        // outside the configured base path cannot load from the published site.
-        if link.is_image && output.audience is None && !(resolved is Err(e) && e == outside_base_path) {
-          continue
-        }
         let error = match resolved {
           Err(error) => Some(error)
           Ok(None) => None
@@ -280,6 +275,8 @@ fn check_output_local_links(
                 index
               }
               match files.get(path) {
+                None if link.is_image =>
+                  Some(unpublished_image_reason(config, source.path, target, url, base))
                 None =>
                   Some(
                     "destination '" + url + "' is not in the publication plan",
@@ -349,4 +346,119 @@ fn local_link_location(content : String, target : String) -> (Int?, Int?) {
     }
   }
   (None, None)
+}
+
+///|
+/// Collapse `.` and `..` segments of a filesystem path without touching disk.
+fn normalize_vault_path(path : String) -> String {
+  @path.Path(path).normalize().to_string().trim_end(chars="/").to_owned()
+}
+
+///|
+/// `file` relative to `root` with `/` separators, when it lies inside `root`.
+/// Lexical, like the rest of the portable filesystem API: symlinks are not
+/// resolved.
+fn path_within(root : String, file : String) -> String? {
+  try {
+    let base = @corepath.Path(root).resolve().normalize()
+    let relative = @corepath.Path(file)
+      .resolve()
+      .normalize()
+      .relative(base~)
+      .to_string()
+      .replace_all(old="\\", new="/")
+    if relative == "" ||
+      relative == "." ||
+      relative == ".." ||
+      relative.has_prefix("../") ||
+      @corepath.Path(relative).is_absolute() {
+      None
+    } else {
+      Some(relative)
+    }
+  } catch {
+    _ => None
+  }
+}
+
+///|
+/// Why a local image will not load, distinguishing a missing file from one that
+/// exists in the vault but is not published at the linked URL. A relative image
+/// is looked up from the note's folder, as Obsidian does; a root-relative one in
+/// the content directory. Only existence is read; nothing is copied or fetched.
+fn unpublished_image_reason(
+  config : BuildConfig,
+  source_path : String,
+  target : String,
+  url : String,
+  base : String,
+) -> String {
+  let authored = target
+    .trim()
+    .split("#")
+    .next()
+    .unwrap_or("")
+    .to_owned()
+    .split("?")
+    .next()
+    .unwrap_or("")
+    .to_owned()
+  let decoded = @percent.decode(authored) catch { _ => authored }
+  // `url` is already decoded, normalized and relative to the base path.
+  let candidate = if authored.has_prefix("/") {
+    config.content_dir + url
+  } else {
+    let folder = match source_path.rev_find("/") {
+      Some(slash) => source_path[:slash].to_owned()
+      None => "."
+    }
+    folder + "/" + decoded
+  }
+  let file = normalize_vault_path(candidate)
+  let exists = @fs.is_file(file) catch { _ => false }
+  if !exists {
+    return "image '" +
+      url +
+      "' is not in the publication plan and no file exists at '" +
+      file +
+      "'"
+  }
+  let static_dir = static_dir_name(config.site)
+  let static_root = @strutil.join_path(config.content_dir, static_dir)
+  match path_within(static_root, file) {
+    None =>
+      "image '" +
+      url +
+      "' exists at '" +
+      file +
+      "' but is outside the static directory '" +
+      static_dir +
+      "', so it is not published"
+    Some(relative) =>
+      if config.site.static_allowlist is Some(list) &&
+        !list.contains(relative) {
+        "image '" +
+        url +
+        "' exists at '" +
+        file +
+        "' but static_allowlist does not publish it"
+      } else {
+        let prefix = normalize_vault_path(static_dir)
+        if prefix.has_prefix("/") || prefix.has_prefix("..") {
+          "image '" + url + "' is not where the static directory is published"
+        } else {
+          let published = mounted_href(
+            base,
+            "/" + @strutil.join_path(prefix, relative),
+          )
+          "'" +
+          file +
+          "' is published at '" +
+          published +
+          "', not at '" +
+          mounted_href(base, url) +
+          "'; link the published path"
+        }
+      }
+  }
 }

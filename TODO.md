@@ -109,8 +109,9 @@ error / **silently wrong**. Only the last category is urgent.
       `check --local-links` on that copy falls from 117 diagnostics to 8.
 - [x] `check` audits local links by default (`--no-local-links` opts out), so
       mismatched fragments and links to missing notes no longer pass it.
-- [ ] Decide whether the default audit covers relative Markdown images outside
-      `static_dir`; today only an explicit `--audience` audits images.
+- [x] `check` audits images in every mode: a missing file, one outside
+      `static_dir` or `static_allowlist`, or one linked by a URL other than the
+      one it ships at is `E014`. Ordinary `build` is unchanged.
 - [x] Opt-in filename titles: `title_fallback = filename` replaces `Untitled`
       (all 110 pages of that build) without changing check or inventory output.
 - [x] Collection `exclude` for template folders: `exclude = Templates` removes

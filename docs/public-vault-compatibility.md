@@ -182,13 +182,14 @@ that do not resolve. Ordinary `check` and `build` report none of them.
 | GitHub-style heading fragments, such as `#vuejs` for `Vue.js` (Lattice: `vue-js`) | 5 | `check --local-links` (since resolved by heading aliases) |
 | A fragment naming a heading that was since renamed | 1 | `check --local-links` |
 | A URL with an ambiguous colon in its first segment | 1 | `check --local-links` |
-| Relative Markdown images present in the vault but outside `static_dir` | 2 | nothing in default mode |
-| Relative Markdown images whose files are missing from the vault | 5 | nothing in default mode |
+| Relative Markdown images present in the vault but outside `static_dir` | 2 | `check` (since this report) |
+| Relative Markdown images whose files are missing from the vault | 5 | `check` (since this report) |
 | A malformed `https:/host/path`, which browsers resolve on the site's own origin | 1 | `check` (since this report) |
 
-Image destinations are audited only with an explicit `--audience`. Whether
-the default audit should include them is an open decision. Since this report,
-`check` runs the link audit by default.
+Since this report, `check` runs the link audit by default, and it audits image
+destinations in every mode. It says whether an image is missing from the vault,
+outside `static_dir` or `static_allowlist`, or published under another URL
+([local links](local-links.md)).
 
 Builds now publish a link to a Markdown source as that page's URL
 ([local links](local-links.md#links-to-markdown-sources)). Rebuilt with
@@ -277,7 +278,7 @@ synthetic `scripts/check-collection-exclude.mjs` covers the excluded rows.
 | Template folders inside a collection root | Supported with `exclude = Templates`; listed as excluded by inventory |
 | Links to `.md` source paths | Published as page URLs; missing sources stay as written |
 | Mismatched fragments, links to missing notes | Reported by `check`; ordinary `build` publishes them |
-| Relative Markdown images outside `static_dir` | Silently wrong in default mode |
+| Markdown images that will not ship: missing, outside `static_dir`, left out of `static_allowlist` | Reported by `check`; ordinary `build` publishes them |
 | Notes without a `title` property | `Untitled`, or the filename with `title_fallback = filename` |
 
 Reproduce a declared-schema run with the evaluator's optional schema argument:

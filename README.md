@@ -28,7 +28,9 @@ at runtime during `check` and `build`.
 3. Render pages and generated indexes, snapshot static assets, and preflight
    the destination. A successful build then publishes the prepared files.
 
-A custom `404.md` participates in link and image checks. Generated wikilinks
+`check` reports a local image that would not load, saying whether the file is
+missing, outside `static_dir` or `static_allowlist`, or published at another
+URL. A custom `404.md` participates in link and image checks. Generated wikilinks
 and Markdown source links include the path prefix from `base_url`; templates
 add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
