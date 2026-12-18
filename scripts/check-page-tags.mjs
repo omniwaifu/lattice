@@ -21,7 +21,7 @@ for (const field of ['tags', 'topics']) {
   writeFileSync(join(templates, 'page.html'), '{{content}}');
   writeFileSync(join(templates, '404.html'), '{{content}}');
   const collections = join(root, 'collections.cfg');
-  writeFileSync(collections, `[posts]\nschema = title:String,${field}:Optional[Array[String]]\ndir = ${posts}\n`);
+  writeFileSync(collections, `[posts]\nschema = title:String,${field}:Optional[Array[String]],labels:Optional[Array[String]]\ndir = ${posts}\n`);
   const config = join(root, 'site.cfg');
   writeFileSync(config, `title = Wiki\nbase_url = https://example.test\ntags_field = ${field}\ntemplates_dir = ${templates}\ncollections_file = ${collections}\ncontent_index_file = content-index.json\noutput_dir = ${output}\n`);
   const run = (command, flags = []) => {
@@ -68,12 +68,35 @@ for (const field of ['tags', 'topics']) {
     assert.equal(index.includes('href="/tags/secret/"'), flags.includes('--drafts'));
     if (flags.includes('--drafts')) assert.ok(readFileSync(join(output, 'tags/secret/index.html'), 'utf8').includes('<li><a href="/hidden/">Hidden</a> <code>hidden</code></li>'));
   }
-  for (const extra of [`${field}: Knowledge`, `${field}: [Knowledge]\nsurprise: extra`]) {
-    writeFileSync(join(content, 'index.md'), `---\ntitle: Wiki\n${extra}\n---\nGuide.\n`);
+  // A scalar in the tags field is one tag, as in Obsidian; it is never split.
+  for (const [scalar, expected, slug] of [['Knowledge', ['Knowledge'], 'knowledge'], ['"Knowledge, AI"', ['Knowledge, AI'], 'knowledge,-ai']]) {
+    writeFileSync(join(content, 'index.md'), tagged('Wiki', scalar));
+    writeFileSync(join(posts, 'catalog.md'), tagged('Catalog', scalar));
+    run('check');
+    run('build');
+    for (const filename of ['search-index.json', 'content-index.json']) {
+      const entries = JSON.parse(readFileSync(join(output, filename), 'utf8'));
+      assert.deepEqual(entries.find((entry) => entry.url === '/').tags, expected);
+      assert.deepEqual(entries.find((entry) => entry.url === '/posts/catalog/').tags, expected);
+    }
+    const listing = readFileSync(join(output, `tags/${slug}/index.html`), 'utf8');
+    assert.ok(listing.includes('<li><a href="/">Wiki</a> <code>index</code></li>'), listing);
+    assert.ok(listing.includes('<li><a href="/posts/catalog/">Catalog</a> <code>catalog</code></li>'), listing);
+  }
+  writeFileSync(join(posts, 'catalog.md'), tagged('Catalog', '[Knowledge, AI]'));
+  // Only the tags field is read this way: other list fields and other values stay errors.
+  for (const [file, extra, problem] of [
+    ['index.md', `${field}: [Knowledge]\nsurprise: extra`, 'surprise'],
+    ['index.md', `${field}: 42`, field],
+    ['index.md', `${field}:`, 'write [] or remove the field'],
+    ['posts/catalog.md', `${field}: [Knowledge]\nlabels: Knowledge`, 'labels'],
+  ]) {
+    writeFileSync(join(content, 'index.md'), tagged('Wiki', '[Knowledge]'));
+    writeFileSync(join(content, file), `---\ntitle: Wiki\n${extra}\n---\nGuide.\n`);
     const rejected = spawnSync(executable, [...cliPrefix, 'check', content, '-c', config, '--collections', collections, '--format', 'json'], { encoding: 'utf8', timeout: 30_000 });
-    assert.equal(rejected.status, 1);
-    assert.ok(rejected.stdout.includes('"kind": "schema"'));
-    assert.ok(rejected.stdout.includes(extra.includes('surprise') ? 'surprise' : field));
+    assert.equal(rejected.status, 1, extra + rejected.stdout);
+    const violations = JSON.parse(rejected.stdout).violations;
+    assert.ok(violations.some((v) => v.kind === 'schema' && v.message.includes(problem)), rejected.stdout);
   }
 }
 console.log('Root and standalone tag metadata matches rendered badges across tag fields and rebuilds');

@@ -4,6 +4,7 @@
 /// discovery, visibility classification, indexing, rendering, and auditing.
 priv struct ParsedSources {
   allow_missing_frontmatter : Bool
+  tags_field : String
   entries : Map[String, Result[@frontmatter.Frontmatter, @frontmatter.ParseError]]
   mut parse_count : Int
 }
@@ -11,8 +12,9 @@ priv struct ParsedSources {
 ///|
 fn ParsedSources::new(
   allow_missing_frontmatter? : Bool = false,
+  tags_field? : String = "tags",
 ) -> ParsedSources {
-  { allow_missing_frontmatter, entries: Map([]), parse_count: 0 }
+  { allow_missing_frontmatter, tags_field, entries: Map([]), parse_count: 0 }
 }
 
 ///|
@@ -30,10 +32,12 @@ fn ParsedSources::parse_text(
   match self.entries.get(key) {
     Some(cached) => cached
     None => {
+      // Every consumer, from schema checks to tag pages and exports, reads the
+      // configured tags field through this cache, so `tags: foo` is `[foo]` once.
       let result = @frontmatter.parse_detailed(
         content,
         allow_missing_frontmatter=self.allow_missing_frontmatter,
-      )
+      ).map(fm => fm.scalar_as_list(self.tags_field))
       self.parse_count = self.parse_count + 1
       self.entries.set(key, result)
       result

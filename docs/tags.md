@@ -20,6 +20,17 @@ tags: [lattice, architecture, ssg]
 ---
 ```
 
+A single tag may be written as a scalar, as Obsidian allows: `tags: lattice`
+reads as `tags: [lattice]` everywhere, from schema checks to tag pages and the
+JSON indexes. The value is never split, so `tags: lattice, ssg` is the one tag
+`lattice, ssg`; write a list for several tags. Only the configured tags field is
+read this way. Every other `Array` field still needs a list, and a number or
+boolean in the tags field is still a schema error.
+
+Tags written inline in the body, such as `#lattice`, stay ordinary text. The
+frontmatter says what a page is about; a hashtag in prose may only mention a
+topic.
+
 ### Tag Field Name
 
 The default field name is `tags`, but this can be configured in `site.cfg`:

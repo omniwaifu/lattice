@@ -54,10 +54,27 @@ test "a schema error does not also report the note's own tags as dangling" {
 }
 
 ///|
-test "a scalar tags field is reported once" {
+test "a scalar tags field is one tag" {
+  let config = tag_diagnostics_fixture(
+    "scalar_tags_one",
+    "---\ntitle: Alpha\ndate: 2026-01-02\ntags: \"#note\"\n---\nAlpha.\n",
+  )
+  defer publication_cleanup(config)
+  assert_eq(alpha_violations(@builder.check(config)).length(), 0)
+  let result = @builder.build(config, @cache.empty(config.output_dir))
+  assert_eq(alpha_build_errors(result).length(), 0)
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/tags/note/index.html").contains(
+      "/posts/alpha/",
+    ),
+  )
+}
+
+///|
+test "a mistyped tags field is reported once" {
   let config = tag_diagnostics_fixture(
     "scalar_tags_once",
-    "---\ntitle: Alpha\ndate: 2026-01-02\ntags: \"#note\"\n---\nAlpha.\n",
+    "---\ntitle: Alpha\ndate: 2026-01-02\ntags: 42\n---\nAlpha.\n",
   )
   defer publication_cleanup(config)
   let violations = alpha_violations(@builder.check(config))

@@ -117,9 +117,13 @@ error / **silently wrong**. Only the last category is urgent.
 - [x] Collection `exclude` for template folders: `exclude = Templates` removes
       all 134 `Templates/` diagnostics from the Kepano declared-schema check and
       lists excluded notes in inventory.
-- [ ] Open contract questions raised by the declared-schema runs: scalar-to-list
-      tags, Obsidian Bases/PDF embeds, and large integers (13-digit ISBNs fail
-      `Int`; the error now suggests `String`).
+- [x] Scalar `tags: foo` reads as `[foo]` in the configured tags field only;
+      it is never split, and other list fields still require lists.
+- [x] Inline `#tags` stay body text. If Obsidian imports need them, add an
+      opt-in per collection that keeps the original text visible.
+- [ ] Open contract questions raised by the declared-schema runs: Obsidian
+      Bases/PDF embeds, and large integers (13-digit ISBNs fail `Int`; the
+      error now suggests `String`).
 
 ### 2. Retrieval benchmark before any retrieval feature
 

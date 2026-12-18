@@ -577,8 +577,9 @@ In practice, that means you get build-time diagnostics tied to the content file 
 - expected `Date` but got incompatible value: found the text "Saturday 1st May"
 - expected `String` but got incompatible value: found the date 2023-09-12;
   declare Date (YYYY-MM-DD values are parsed as dates even when double-quoted)
-- expected `Array[String]` but got incompatible value: found the text "#note";
-  write a list: ["#note"]
+- expected `Array[String]` but got incompatible value: found the text "Home";
+  write a list: ["Home"] (for a list field such as `aliases`; the tags field
+  reads a single string as a one-item list)
 
 A type mismatch names the value found, truncated to 30 characters. For common
 vault mistakes it also says how to write the declared type: a single value

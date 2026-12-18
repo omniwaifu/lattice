@@ -27,6 +27,25 @@ pub struct Frontmatter {
 }
 
 ///|
+/// Read a scalar string in `name` as a one-item list, as Obsidian does for
+/// `tags: foo`. The string is never split on commas or spaces. An empty
+/// property and other values, including other scalars, are left for the schema
+/// to report.
+pub fn Frontmatter::scalar_as_list(
+  self : Frontmatter,
+  name : String,
+) -> Frontmatter {
+  match self.fields.get(name) {
+    Some(FStr(value)) if value != "" => {
+      let fields = self.fields.copy()
+      fields.set(name, FArray([FStr(value)]))
+      { ..self, fields, }
+    }
+    _ => self
+  }
+}
+
+///|
 /// One-based source line including the opening fence.
 pub fn Frontmatter::field_line(self : Frontmatter, name : String) -> Int? {
   self.field_lines.get(name)

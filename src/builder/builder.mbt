@@ -4844,7 +4844,11 @@ fn prepare_output(
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
   let parsed_cache = match parsed {
     Some(cache) => cache
-    None => ParsedSources::new(allow_missing_frontmatter~)
+    None =>
+      ParsedSources::new(
+        allow_missing_frontmatter~,
+        tags_field=tags_field_name(config.site),
+      )
   }
   let parsed = Some(parsed_cache)
   let public_mode = output.audience == Some(Public)
@@ -7415,7 +7419,10 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   // Pass 1: collect sources for each collection
   let reserved_404 = public_source_path_key(config.content_dir + "/404.md")
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
-  let parsed_cache = ParsedSources::new(allow_missing_frontmatter~)
+  let parsed_cache = ParsedSources::new(
+    allow_missing_frontmatter~,
+    tags_field=tags_field_name(config.site),
+  )
   let parsed = Some(parsed_cache)
   let collection_sources : Array[CollectionSources] = []
   let mut i = 0
