@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-const binary = resolve('_build/native/debug/build/kurisu/lattice/cmd/main/main.exe');
+const binary = process.env.LATTICE_NATIVE_CLI ?? resolve('_build/native/debug/build/kurisu/lattice/cmd/main/main.exe');
 const root = mkdtempSync(join(tmpdir(), 'lattice-native-cli-'));
 function run(args, cwd = root) {
   const result = spawnSync(binary, args, { cwd, encoding: 'utf8' });
