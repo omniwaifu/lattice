@@ -154,6 +154,10 @@ mkdir -p path/to/content/static
 node scripts/package-search.mjs path/to/content/static/search
 ```
 
+Without the toolchain, copy `search/` from a [release archive](../README.md#download-a-release)
+to `path/to/content/static/search` instead. It is the same package, built from the
+commit in the archive's `REVISION` file.
+
 Run the site's normal Lattice build. Its existing static publisher copies the
 package into `dist/static/search/`; link to `/static/search/` from your navigation.
 Serve the output over HTTP or HTTPS rather than opening the HTML with `file:`.

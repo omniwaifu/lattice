@@ -1,0 +1,92 @@
+name: Release
+# A v* tag publishes a GitHub release. A manual run builds and checks the same
+# bundle and keeps it as a workflow artifact without publishing anything.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MOON_HOME: ${{ github.workspace }}/.ci-moon
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26.12.1'
+          package-manager-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.MOON_HOME }}
+          key: moon-${{ runner.os }}-${{ runner.arch }}-node26.12.1-${{ hashFiles('scripts/install-ci-toolchain.sh', 'scripts/verify-ci-toolchain.sh') }}
+      - name: Set up repository toolchain
+        run: |
+          bash scripts/install-ci-toolchain.sh
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Resolve declared dependencies
+        run: moon update
+      - name: Build the CLIs and reader runtimes
+        run: |
+          moon build cmd/main --target js --deny-warn
+          moon build examples/local_graph --target js --deny-warn
+          moon build examples/wasm_note --target js --deny-warn
+          moon -C "$MOON_HOME/lib/core" bundle --target wasm-gc --deny-warn
+          moon build examples/prepared_search --target wasm-gc --deny-warn
+          moon -C "$MOON_HOME/lib/core" bundle --target native --deny-warn
+          moon build cmd/main --target native --release --deny-warn
+      - name: Test the released native CLI
+        env:
+          LATTICE_NATIVE_CLI: ${{ github.workspace }}/_build/native/release/build/kurisu/lattice/cmd/main/main.exe
+        run: |
+          node scripts/check-native-cli.mjs
+          node scripts/check-native-serve.mjs
+          node scripts/check-native-watch.mjs
+          bash scripts/check-cli-workflows.sh
+      - name: Check the bundle builds a site on its own
+        run: bash scripts/check-release-bundle.sh _build/native/release/build/kurisu/lattice/cmd/main/main.exe
+      - name: Package
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.sha) }}
+        run: |
+          name="lattice-$VERSION"
+          mkdir release
+          node scripts/package-release.mjs "release/$name" --native _build/native/release/build/kurisu/lattice/cmd/main/main.exe
+          # A release must name exactly the tagged commit, never a modified tree.
+          [[ "$(cat "release/$name/REVISION")" == "$GITHUB_SHA" ]] || { echo "REVISION is not $GITHUB_SHA" >&2; exit 1; }
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+            -C release -czf "release/$name.tar.gz" "$name"
+          (cd release && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          echo "glibc symbol versions required: $(objdump -T "release/$name/lattice-linux-x64" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: |
+            release/*.tar.gz
+            release/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    if: github.ref_type == 'tag'
+    needs: bundle
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: release
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A tag with a hyphen, such as v0.1.0-rc.1, publishes a prerelease.
+          prerelease=()
+          [[ "$GITHUB_REF_NAME" != *-* ]] || prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag "${prerelease[@]}" --title "$GITHUB_REF_NAME" \
+            --notes "Built from $GITHUB_SHA. Contains the Node CLI (lattice.mjs), a native Linux x86-64 CLI, the wiki reader and search runtime, and SHA256SUMS. See README.txt inside the archive."

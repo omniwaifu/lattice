@@ -32,6 +32,8 @@ jobs:
         run: bash scripts/check-baseline.sh
       - name: Conventional WASM and native suites
         run: bash scripts/check-targets.sh
+      - name: Release bundle builds a site on its own
+        run: bash scripts/check-release-bundle.sh
       - name: Portable WASM core smoke test
         run: bash scripts/check-wasm-core.sh
       - name: Supplied-text WASM GC note renderer

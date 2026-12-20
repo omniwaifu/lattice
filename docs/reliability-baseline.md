@@ -60,6 +60,13 @@ exports, supplied-note workers and real browser reader/search tests remain
 independent required gates. A successful native target check alone is never
 treated as native CLI execution.
 
+`check-release-bundle.sh` packages a release with `package-release.mjs` and
+rebuilds a wiki starter outside the checkout with the bundle's CLI, reader
+runtime and templates; the output must match the source build byte for byte. The release workflow runs it with the
+`--release` native CLI after the native CLI and shared fixtures pass against that
+binary, then publishes the archive for a `v*` tag. A manual run keeps the archive
+as a workflow artifact instead.
+
 Both JS and native file stamps use exact Unix-millisecond modification times
 (persisted as decimal strings in manifest v2 so 64-bit timestamps round-trip
 without floating-point precision loss across targets). Restoring identical bytes

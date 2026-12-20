@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://www.moonbitlang.com/2026-scc">2026 MoonBit Software Synthesis Challenge</a> ·
-  <a href="https://github.com/0x4m4d3u5/lattice">GitHub</a> ·
+  <a href="https://github.com/omniwaifu/lattice">GitHub</a> ·
   <a href="docs/retrospective.md">Retrospective</a> ·
   <a href="docs/getting-started.md">Getting Started</a>
 </p>
@@ -78,7 +78,33 @@ For a connected note library with shared navigation and local section search, us
 the [wiki starter](docs/wiki-search-page.md#start-a-new-wiki). It creates a new
 project from the existing reader, templates and a small typed sample collection.
 
-From the repository root, first follow the [pinned installation instructions](docs/reliability-baseline.md#reproduce). The supported source workflow uses the JavaScript target and Node; no globally installed `lattice` executable is needed.
+To build without the MoonBit toolchain, [download a release](#download-a-release).
+To build from source, first follow the [pinned installation instructions](docs/reliability-baseline.md#reproduce)
+from the repository root. The supported source workflow uses the JavaScript target and Node; no globally installed `lattice` executable is needed.
+
+### Download a release
+
+Each tagged [GitHub release](https://github.com/omniwaifu/lattice/releases) has a
+`lattice-<version>.tar.gz` archive and its checksum. The archive holds the CLI as
+one Node module (`lattice.mjs`), the same CLI as a native Linux x86-64 executable
+(`lattice-linux-x64`), the wiki reader and search runtime (`search/`), the
+reader's templates, the source commit in `REVISION`, and `SHA256SUMS`. Neither
+CLI needs the MoonBit toolchain. The native executable is built on Ubuntu 24.04
+and needs a glibc at least that recent; on older Linux, macOS or Windows, run
+`lattice.mjs` with Node.
+
+```bash
+sha256sum --check lattice-<version>.tar.gz.sha256
+tar xzf lattice-<version>.tar.gz
+export LATTICE_CLI="$PWD/lattice-<version>/lattice.mjs"
+```
+
+Then [scaffold a new site](#scaffold-a-new-site) and use the commands from there on;
+the example site itself lives in the repository. An existing wiki site copies
+`search/` to `content/static/search` in place of
+[the asset packager](docs/wiki-search-page.md#add-the-reader-to-an-existing-site).
+The archive does not include the wiki starter; create one from a checkout with
+`scripts/create-wiki.mjs`.
 
 ### Build from source
 

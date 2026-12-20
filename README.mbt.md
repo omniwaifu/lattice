@@ -28,7 +28,11 @@ public notes from a mixed vault. The `private` audience prepares a local
 plaintext export. Both modes require an explicit static allowlist, and the
 private export also requires a configured content index.
 
-See the [main README](https://github.com/0x4m4d3u5/lattice#readme) for setup,
+Tagged [releases](https://github.com/omniwaifu/lattice/releases) include the CLI
+as a Node module and a native Linux x86-64 executable, with the wiki reader
+runtime, so building a site does not need the MoonBit toolchain.
+
+See the [main README](https://github.com/omniwaifu/lattice#readme) for setup,
 the full CLI reference and publication guarantees.
 
 For nested Markdown vaults, opt in to [recursive collections](docs/recursive-collections.md)
