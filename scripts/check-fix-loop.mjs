@@ -71,15 +71,15 @@ schema = title:String,date:Date
   const files = [duplicate.path, duplicate.message.match(/already used by '([^']+)'/)[1]].sort();
   assert.deepEqual(files, ['content/notes/Calibration.md', 'content/notes/calibration.md'], 'both files are named');
   const text = lattice(['check']);
-  assert.ok(text.stdout.includes('some checks did not run'), text.stdout);
+  assert.ok(text.stdout.includes('warning[W003]'), text.stdout);
   mkdirSync(join(root, 'private'));
   renameSync(join(root, 'content/notes/contacts.md'), join(root, 'private/contacts.md'));
   renameSync(join(root, 'content/notes/Calibration.md'), join(root, 'content/notes/calibration-november.md'));
 
-  // Stage 2: source errors. Link audits are still pending.
+  // Stage 2: source errors do not hide link errors in the same or other notes.
   report = check(1);
-  assert.ok(report.skipped);
-  assert.ok(!report.violations.some(v => v.code === 'E014'));
+  assert.ok(report.skipped, 'unreadable notes leave links unchecked');
+  for (const found of ["local link '/valve-map.png'", "fragment 'fitting' not found", "fragment 'rollback-plan' not found"]) assert.ok(report.find(found), found);
   const shortcode = report.find("unknown shortcode 'vidoe'");
   assert.ok(shortcode.message.endsWith('available: callout, figure, image, video'), shortcode.message);
   assert.deepEqual(at(shortcode), ['content/logs/november.md', 7, 3]);
@@ -90,14 +90,13 @@ schema = title:String,date:Date
   edit('content/notes/pump-v3.md', 'supersedes: pump-2', 'supersedes: pump-v2');
   edit('content/notes/orders.md', 'status: active\n', '');
 
-  // One bad shortcode alone still hides the link audits, so it is announced.
+  // One bad shortcode hides only its own source file, which is announced.
   report = check(1);
-  assert.deepEqual(report.violations.map(v => v.code).sort(), ['E004', 'E008']);
+  assert.deepEqual(report.violations.map(v => v.code).sort(), ['E004', 'E004', 'E008', 'E014', 'E014']);
   assert.ok(report.skipped);
   edit('content/logs/november.md', 'vidoe', 'video');
 
-  // Stage 3: everything is audited, and unrelated broken links do not withhold
-  // the typo suggestion.
+  // Stage 3: nothing is left unchecked.
   report = check(1);
   assert.equal(report.skipped, false);
   assert.ok(report.find('[[coperleaf]]').message.endsWith('choose the intended page): [[copperleaf]]'));

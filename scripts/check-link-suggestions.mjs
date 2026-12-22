@@ -50,9 +50,14 @@ writeFileSync(config, readFileSync(config, 'utf8').replace('static_dir = journal
 // Suggestions are actionable with the existing resolver and fragment validator.
 writeFileSync(source, note('Author', '[[guide]] [[guide|manual]] [[guide#Setup|setup]] [[plan]] [[plum]] [[notes]]'));
 assert.equal(run().status, 0);
-// Failed preparation must not manufacture suggestions from an incomplete plan.
-writeFileSync(source, original); writeFileSync(join(notes, 'invalid.md'), '---\ndraft: true\n---\nMissing title.');
-assert.ok(json().data.violations.every(v => !v.message.includes('Nearby valid targets')));
+// Another note's errors do not withhold suggestions, but a note that cannot be
+// published yet is never suggested itself.
+writeFileSync(source, original + '\n[[invalidd]]\n'); writeFileSync(join(notes, 'invalid.md'), '---\nweight: 1\n---\nMissing title.');
+const partial = json().data.violations;
+assert.match(partial.find(v => v.message.startsWith('[[guid]]:')).message, /Nearby valid targets.*\[\[guide\]\]/);
+assert.equal(partial.filter(v => v.message.startsWith('[[guid]]:')).length, 3, 'each link is reported once');
+assert.ok(!partial.find(v => v.message.startsWith('[[invalidd]]:')).message.includes('Nearby valid targets'));
+writeFileSync(source, original);
 writeFileSync(join(notes, 'invalid.md'), note('Repaired'));
 mkdirSync(join(content, 'standalone')); writeFileSync(join(content, 'standalone/guide.md'), note('Duplicate guide'));
 const ambiguous = json().data.violations;

@@ -348,10 +348,14 @@ project loading fails. Each violation includes `path`, nullable `line` and
 `column`, `kind`, its stable `code` (such as `E004`, for `lattice explain`) and
 `message`; the summary counts violations by kind and file. When there are
 warnings, a `warnings` array lists each one's `code`, `path`, nullable `line` and
-`column`, and `message`. A content error can stop `check` before it audits local
-links and headings. A `W003` warning then says so: fix the reported errors and run
-`check` again, because it may find more. A configuration error always stops the
-rest of the check.
+`column`, and `message`. A note with errors is set aside while the rest of the site is
+audited, so its errors and other notes' broken links appear together. Links to its
+headings, or to redirects and generated pages it may contribute to, cannot be judged
+yet and are not reported as broken. A `W003` warning then says so: fix the reported
+errors and run `check` again. Errors that affect the whole site, such as a private
+note, a duplicate slug or a broken template, also leave links unaudited with `W003`,
+as does any error under `--audience`. A configuration error always stops the rest of
+the check.
 Site configuration errors use kind `config` (`lattice explain E013`), collection
 configuration errors use `collections`, and missing/unreadable configuration
 files use `io`. Existing content violation kinds are unchanged. Inline collection

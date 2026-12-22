@@ -16,8 +16,9 @@ output. It reports preparation warnings as well as validation errors. Use
 `inventory` to preview planned files and exclusions. Each command accepts up to
 one content directory. Set the output directory with `-o <dir>`.
 
-Some errors stop `check` before it can audit links in the finished site. Warning
-`W003` says so; fix the reported errors and run it again.
+Errors in one note do not hide broken links elsewhere: `check` sets that note
+aside and audits the rest. Warning `W003` appears when something could not be
+checked yet; fix the reported errors and run it again.
 
 `check` reports a local image that would not load, saying whether the file is
 missing, outside `static_dir` or `static_allowlist`, or published at another

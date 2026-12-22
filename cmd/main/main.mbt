@@ -1258,7 +1258,7 @@ pub fn list_error_codes() -> String {
   buf.write_string("  E016  OutputConflict              — output path already has another owner\n")
   buf.write_string("  W001  DuplicateRedirect           — multiple pages claim a redirect\n")
   buf.write_string("  W002  GenerationSkipped           — validation errors prevented index generation\n")
-  buf.write_string("  W003  ChecksSkipped               — errors stopped check before every audit ran\n")
+  buf.write_string("  W003  ChecksSkipped               — errors kept some links or pages from being checked\n")
   buf.write_string("  E017  UnclosedComment             — an unclosed %% comment hides the rest of a note\n")
   buf.write_string("  source_coverage / private_source_coverage — nested source directory was not inspected\n")
   buf.write_string("\n")
@@ -1284,7 +1284,7 @@ pub fn explain_error_code(code : String) -> String? {
     "e016" | "outputconflict" => Some("E016  OutputConflict  [error]\nChoose a unique output path. Redirects may only claim an unoccupied route.")
     "w001" | "duplicateredirect" => Some("W001  DuplicateRedirect  [warning]\nMultiple pages claim the same redirect. The first source path in lexical order owns it.")
     "w002" | "generationskipped" => Some("W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.")
-    "w003" | "checksskipped" => Some("W003  ChecksSkipped  [warning]\nThe reported errors stopped check before it could audit the finished site, including local links and heading links.\nFix those errors and run check again; it may then report problems that were hidden this time.")
+    "w003" | "checksskipped" => Some("W003  ChecksSkipped  [warning]\nThe reported errors kept some links, headings or generated pages from being checked.\nLinks that depend on a note with errors are not reported as broken until that note is fixed.\nFix the reported errors and run check again; it may then report more problems.")
     "e017" | "unclosedcomment" => Some("E017  UnclosedComment  [error in check, warning in build]\nAn Obsidian %% comment has no closing %%, so everything after it is hidden and not published. Close the comment with %%. A literal %% in prose needs a code span.")
     "sourcecoverage" | "privatesourcecoverage" => Some(code + "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.")
     "e001" | "missingrequiredfrontmatter" =>

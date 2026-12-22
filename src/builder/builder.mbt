@@ -4854,6 +4854,7 @@ fn prepare_output(
   check_template_refs? : Bool = false,
   check_mode? : Bool = false,
   parsed? : ParsedSources? = None,
+  failures? : PageFailures? = None,
 ) -> BuildResult {
   let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
   let parsed_cache = match parsed {
@@ -5596,13 +5597,21 @@ fn prepare_output(
         check_mode~,
         embeds=Some(embeds),
       )
-      let mut diag_idx = 0
-      while diag_idx < doc_outcome.diagnostics.length() {
-        diagnostics.push(doc_outcome.diagnostics[diag_idx])
-        diag_idx = diag_idx + 1
+      let set_aside = match failures {
+        Some(failures) if @diagnostic.count_errors(doc_outcome.diagnostics) > 0 ||
+          doc_outcome.document is None => {
+          failures.record(config.site, coll.definition.name, src, page_url)
+          true
+        }
+        _ => false
+      }
+      for diagnostic in doc_outcome.diagnostics {
+        if !(set_aside && diagnostic.severity == @diagnostic.Error) {
+          diagnostics.push(diagnostic)
+        }
       }
       match doc_outcome.document {
-        None => error_count = error_count + 1
+        None => if !set_aside { error_count = error_count + 1 }
         Some(doc) => {
           // Rendering already runs before cache reuse. Include its result so
           // neighbor navigation changes cannot leave unchanged sources stale.
@@ -5849,13 +5858,21 @@ fn prepare_output(
         check_mode~,
         embeds=Some(embeds),
       )
-      let mut diag_idx = 0
-      while diag_idx < doc_outcome.diagnostics.length() {
-        diagnostics.push(doc_outcome.diagnostics[diag_idx])
-        diag_idx = diag_idx + 1
+      let set_aside = match failures {
+        Some(failures) if @diagnostic.count_errors(doc_outcome.diagnostics) > 0 ||
+          doc_outcome.document is None => {
+          failures.record(config.site, "_standalone", src, page_url)
+          true
+        }
+        _ => false
+      }
+      for diagnostic in doc_outcome.diagnostics {
+        if !(set_aside && diagnostic.severity == @diagnostic.Error) {
+          diagnostics.push(diagnostic)
+        }
       }
       match doc_outcome.document {
-        None => error_count = error_count + 1
+        None => if !set_aside { error_count = error_count + 1 }
         Some(doc) => {
           if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
             skipped_drafts = skipped_drafts + 1
@@ -6002,13 +6019,21 @@ fn prepare_output(
         check_mode~,
         embeds=Some(embeds),
       )
-      let mut diag_idx = 0
-      while diag_idx < doc_outcome.diagnostics.length() {
-        diagnostics.push(doc_outcome.diagnostics[diag_idx])
-        diag_idx = diag_idx + 1
+      let set_aside = match failures {
+        Some(failures) if @diagnostic.count_errors(doc_outcome.diagnostics) > 0 ||
+          doc_outcome.document is None => {
+          failures.record(config.site, "_root", src, page_url)
+          true
+        }
+        _ => false
+      }
+      for diagnostic in doc_outcome.diagnostics {
+        if !(set_aside && diagnostic.severity == @diagnostic.Error) {
+          diagnostics.push(diagnostic)
+        }
       }
       match doc_outcome.document {
-        None => error_count = error_count + 1
+        None => if !set_aside { error_count = error_count + 1 }
         Some(doc) => {
           if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
             skipped_drafts = skipped_drafts + 1
@@ -7159,7 +7184,7 @@ fn prepare_output(
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     if strict_local_links {
       let violations : Array[@lint.LintViolation] = []
-      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~, parsed~)
+      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~, parsed~, failures~)
       for violation in violations { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
     }
     if strict_wikilinks {
@@ -7173,6 +7198,7 @@ fn prepare_output(
         violations,
         lint_drafts=check_mode && !explicit_audience,
         parsed~,
+        failures~,
       )
       if check_mode && plan_errors == 0 {
         add_link_suggestions(
@@ -7320,6 +7346,12 @@ pub fn check(
 ) -> @lint.LintResult {
   let fresh_output = audience is Some(_)
   let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
+  let parsed = Some(
+    ParsedSources::new(
+      allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+      tags_field=tags_field_name(config.site),
+    ),
+  )
   let prepared = prepare_output(
     config,
     @cache.empty(config.output_dir),
@@ -7328,7 +7360,10 @@ pub fn check(
     strict_local_links=local_links,
     check_template_refs=true,
     check_mode=true,
+    parsed~,
   )
+  let audited = output.complete ||
+    (audience is None && audit_despite_failures(config, prepared.diagnostics, local_links, parsed))
   if prepared.errors == 0 {
     output.preflight() catch {
       @fs.IOError(message) =>
@@ -7342,13 +7377,13 @@ pub fn check(
         )
     }
   }
-  if !output.complete {
+  if !audited {
     prepared.diagnostics.push(
       build_warning(
         None,
         None,
         None,
-        "some checks did not run because of the reported errors, including local link and heading checks; fix them and run check again, as more problems may appear",
+        "the reported errors kept some links, headings or generated pages from being checked; fix them and run check again, as more problems may appear",
         warning=ChecksSkipped,
       ),
     )

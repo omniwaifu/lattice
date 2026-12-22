@@ -157,8 +157,10 @@ error / **silently wrong**. Only the last category is urgent.
       deleted a missing video's embed, so a clean `check` is not proof of a
       faithful repair. One run per agent, not a benchmark. The vault lives on as
       `scripts/check-fix-loop.mjs`.
-- [ ] Audit local links and headings even when unrelated notes have errors, so a
-      single bad shortcode no longer hides them. `W003` only announces it.
+- [x] Audit local links and headings even when unrelated notes have errors. `check`
+      prepares the site a second time without the failing notes and treats what
+      they would publish as unknown, not broken. The experiment's vault now shows
+      all 18 remaining problems in one run instead of 13.
 
 ### 4. Decide the shape of the private memory export
 

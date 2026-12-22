@@ -194,6 +194,7 @@ fn check_output_local_links(
   violations : Array[@lint.LintViolation],
   markdown_sources? : Map[String, String] = Map([]),
   parsed? : ParsedSources? = None,
+  failures? : PageFailures? = None,
 ) -> Unit {
   let files : Map[String, OutputContents] = Map([])
   let owners : Map[String, OutputOrigin] = Map([])
@@ -234,7 +235,10 @@ fn check_output_local_links(
         Some(Page(path)) => path == source.path
         _ => false
       }
-      if !owned && output.audience is None {
+      // A note set aside for its own errors still has links worth auditing.
+      let set_aside = failures is Some(failures) &&
+        failures.sources.contains(source.path)
+      if !owned && !set_aside && output.audience is None {
         continue
       }
       let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
@@ -275,6 +279,9 @@ fn check_output_local_links(
                 index
               }
               match files.get(path) {
+                _ if failures is Some(failures) &&
+                  (!files.contains(path) || fragment is Some(_)) &&
+                  failures.unknown(url, heading=fragment is Some(_)) => None
                 None if link.is_image =>
                   Some(unpublished_media_reason(config, source.path, link, url, base))
                 None =>

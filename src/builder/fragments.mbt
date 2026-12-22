@@ -165,6 +165,7 @@ fn check_output_wikilinks(
   violations : Array[@lint.LintViolation],
   lint_drafts? : Bool = false,
   parsed? : ParsedSources? = None,
+  failures? : PageFailures? = None,
 ) -> Unit {
   let final_paths : Map[String, Bool] = Map([])
   for (path, _) in output.files {
@@ -209,7 +210,8 @@ fn check_output_wikilinks(
           continue
         }
         let path = output_path_key(config.output_dir + public_url_output_path(link.url))
-        if !final_paths.contains(path) {
+        if !final_paths.contains(path) &&
+          !(failures is Some(failures) && failures.unknown(link.url, heading=false)) {
           let (line, column) = fragment_link_location(source.content, link.raw)
           violations.push({
             path: source.path,
@@ -225,6 +227,7 @@ fn check_output_wikilinks(
   }
   check_output_fragments(
     collections, page_index, source_urls, config, output, violations, parsed~,
+    failures~,
   )
 }
 
@@ -237,6 +240,7 @@ fn check_output_fragments(
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
   parsed? : ParsedSources? = None,
+  failures? : PageFailures? = None,
 ) -> Unit {
   let final_files : Map[String, OutputContents] = Map([])
   for (path, contents) in output.files {
@@ -282,7 +286,8 @@ fn check_output_fragments(
             ids
           }
         }
-        if !ids.contains(fragment.to_owned()) {
+        if !ids.contains(fragment.to_owned()) &&
+          !(failures is Some(failures) && failures.unknown(url, heading=true)) {
           let (line, column) = fragment_link_location(source.content, link.raw)
           violations.push({
             path: source.path,
