@@ -179,7 +179,7 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       )
     @lint.SchemaError => Some("check the field type in the collection schema")
     @lint.FrontmatterError =>
-      Some("frontmatter must be valid TOML-like syntax between --- delimiters")
+      Some("use key: value between --- lines, or key = value between +++ lines")
     @lint.BrokenWikilink =>
       Some(
         "check that the target file exists and its slug matches the link target",

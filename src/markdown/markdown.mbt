@@ -3062,7 +3062,8 @@ pub fn extract_link_destinations(
 #derive(Eq, Hash)
 pub(all) struct LinkDestination {
   target : String
-  is_image : Bool
+  is_image : Bool // embedded media, which must be published to load
+  is_video : Bool
 }
 
 ///|
@@ -3073,11 +3074,11 @@ pub fn link_destinations(
   let targets : Array[LinkDestination] = []
   visit_body_inlines(body, fn(inline) {
     match inline {
-      Link(_, target) => targets.push({ target, is_image: false })
-      Image(_, target) => if include_images { targets.push({ target, is_image: true }) }
+      Link(_, target) => targets.push({ target, is_image: false, is_video: false })
+      Image(_, target) => if include_images { targets.push({ target, is_image: true, is_video: false }) }
       Shortcode(call) =>
         if include_images && shortcode_media_src(call) is Some(target) {
-          targets.push({ target, is_image: true })
+          targets.push({ target, is_image: true, is_video: call.name == "video" })
         }
       _ => ()
     }

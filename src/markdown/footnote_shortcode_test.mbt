@@ -9,8 +9,8 @@ test "footnote shortcode diagnostics join body diagnostics in declaration order"
       @shortcode.error_text(issue.error)
     }),
     [
-      "unknown shortcode 'unknown_body'", "shortcode 'image' missing param 'alt'",
-      "shortcode 'image' param 'width' expected Int", "unknown shortcode 'unknown_note'",
+      "unknown shortcode 'unknown_body'; available: callout, figure, image, video", "shortcode 'image' missing param 'alt'",
+      "shortcode 'image' param 'width' expected Int", "unknown shortcode 'unknown_note'; available: callout, figure, image, video",
     ],
   )
   assert_eq(rendered.shortcode_errors[1].call.unwrap().name, "image")

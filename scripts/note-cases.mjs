@@ -96,7 +96,7 @@ export function runNoteCases(render, assert) {
   check(render(yaml('[[missing]] {{< unknown >}}\n'), 'errors/🌱.md', '{}'), {
     html: '', diagnostics: [
       issue('wikilink', 'errors/🌱.md', "target 'missing' not found in page index"),
-      issue('shortcode', 'errors/🌱.md', "unknown shortcode 'unknown'"),
+      issue('shortcode', 'errors/🌱.md', "unknown shortcode 'unknown'; available: callout, figure, image, video"),
     ],
   });
   check(render(yaml('Text[^source].\n\n[^source]: {{< image src="/chart.png" >}}\n'), 'footnote.md', '{}'), {

@@ -1223,13 +1223,13 @@ pub fn list_error_codes() -> String {
     "  E002  SchemaError                 — frontmatter value fails a schema constraint\n",
   )
   buf.write_string(
-    "  E003  FrontmatterError            — frontmatter block is not valid TOML-like syntax\n",
+    "  E003  FrontmatterError            — frontmatter block could not be parsed\n",
   )
   buf.write_string(
     "  E004  BrokenWikilink              — [[target]] resolves to no page in the index\n",
   )
   buf.write_string(
-    "  E005  DanglingTagReference        — tag has no corresponding tag template page\n",
+    "  E005  DanglingTagReference        — tag is missing from the generated tag index\n",
   )
   buf.write_string(
     "  E006  TemplateSlotError           — template references an undefined slot\n",
@@ -1258,6 +1258,7 @@ pub fn list_error_codes() -> String {
   buf.write_string("  E016  OutputConflict              — output path already has another owner\n")
   buf.write_string("  W001  DuplicateRedirect           — multiple pages claim a redirect\n")
   buf.write_string("  W002  GenerationSkipped           — validation errors prevented index generation\n")
+  buf.write_string("  W003  ChecksSkipped               — errors stopped check before every audit ran\n")
   buf.write_string("  E017  UnclosedComment             — an unclosed %% comment hides the rest of a note\n")
   buf.write_string("  source_coverage / private_source_coverage — nested source directory was not inspected\n")
   buf.write_string("\n")
@@ -1283,6 +1284,7 @@ pub fn explain_error_code(code : String) -> String? {
     "e016" | "outputconflict" => Some("E016  OutputConflict  [error]\nChoose a unique output path. Redirects may only claim an unoccupied route.")
     "w001" | "duplicateredirect" => Some("W001  DuplicateRedirect  [warning]\nMultiple pages claim the same redirect. The first source path in lexical order owns it.")
     "w002" | "generationskipped" => Some("W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.")
+    "w003" | "checksskipped" => Some("W003  ChecksSkipped  [warning]\nThe reported errors stopped check before it could audit the finished site, including local links and heading links.\nFix those errors and run check again; it may then report problems that were hidden this time.")
     "e017" | "unclosedcomment" => Some("E017  UnclosedComment  [error in check, warning in build]\nAn Obsidian %% comment has no closing %%, so everything after it is hidden and not published. Close the comment with %%. A literal %% in prose needs a code span.")
     "sourcecoverage" | "privatesourcecoverage" => Some(code + "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.")
     "e001" | "missingrequiredfrontmatter" =>
@@ -1313,27 +1315,32 @@ pub fn explain_error_code(code : String) -> String? {
         "    • Run `lattice check` to see the field name and expected type\n" +
         "    • Compare the value in the .md file against the collection schema definition\n" +
         "    • For arrays, item numbers start at 1; fix the first reported item and check again\n" +
-        "    • Ensure string values are quoted and numeric values are unquoted\n\n" +
+        "    • Quote a String value that looks like a number, date or boolean; leave Int and Bool unquoted\n\n" +
         "  Example:\n" +
         "    content/posts/hello.md:3:1: schema error: 'date' expected type Date, got \"yesterday\"\n" +
         "    → E002: value does not satisfy the schema constraint for field 'date'",
       )
     "e003" | "frontmattererror" =>
       Some(
-        "E003  FrontmatterError  [error]\n\n" +
-        "  The frontmatter block is not valid TOML-like syntax.\n\n" +
+        "E003  FrontmatterError  [error]\n" +
+        "\n" +
+        "  The frontmatter block could not be parsed.\n" +
+        "\n" +
         "  Causes:\n" +
-        "    • Missing closing --- delimiter\n" +
-        "    • Malformed key = value pairs (missing equals, unquoted strings with spaces)\n" +
-        "    • Duplicate keys in the same block\n" +
-        "    • Non-TOML syntax (e.g. YAML-style colons or JSON braces)\n\n" +
+        "    • Missing closing delimiter (--- or +++, matching the opening line)\n" +
+        "    • The same field appears twice\n" +
+        "    • An unclosed quote or list, or text after a closing quote\n" +
+        "    • The wrong separator: --- blocks use key: value, +++ blocks use key = value\n" +
+        "    • Nested mappings, anchors or multiline block scalars, which are not supported\n" +
+        "\n" +
         "  Fix:\n" +
-        "    • Ensure the frontmatter is enclosed between two --- lines\n" +
-        "    • Use TOML key = value syntax: title = \"My Post\"\n" +
-        "    • Run `lattice check` to get the exact line where parsing failed\n\n" +
+        "    • Go to the reported line; keep the block's own style rather than converting it\n" +
+        "    • Between --- lines write  title: My Post   and  tags: [soil, heap]\n" +
+        "    • Between +++ lines write  title = \"My Post\"\n" +
+        "    • For a repeated field, keep the value the author meant and delete the other\n" +
+        "\n" +
         "  Example:\n" +
-        "    content/posts/hello.md:4:1: expected '=' after key 'title'\n" +
-        "    → E003: frontmatter syntax error prevents field extraction",
+        "    content/posts/hello.md:4: line 4: duplicate title field",
       )
     "e004" | "brokenwikilink" =>
       Some(
@@ -1359,35 +1366,31 @@ pub fn explain_error_code(code : String) -> String? {
       )
     "e005" | "danglingtagreference" =>
       Some(
-        "E005  DanglingTagReference  [error]\n\n" +
-        "  A tag used in a page has no corresponding tag template page.\n\n" +
-        "  Causes:\n" +
-        "    • A post references a tag that has no /tags/<tag>/index.html template\n" +
-        "    • The tag template directory name doesn't match the tag (case-sensitive)\n" +
-        "    • The tag was added to a post but the template was never created\n\n" +
+        "E005  DanglingTagReference  [error]\n" +
+        "\n" +
+        "  A page uses a tag that is missing from the generated tag index.\n" +
+        "\n" +
+        "  Tag pages are generated from frontmatter, so this normally follows another\n" +
+        "  error in the same note. There is no tag file to create.\n" +
+        "\n" +
         "  Fix:\n" +
-        "    • Run `lattice check` to list all dangling tag references\n" +
-        "    • Create a template page at content/tags/<tag>/index.md\n" +
-        "    • Ensure the tag name matches exactly (lowercase, hyphens)\n\n" +
-        "  Example:\n" +
-        "    content/posts/hello.md:2:1: tag 'rust' has no template at content/tags/rust/index.md\n" +
-        "    → E005: tag reference cannot be resolved to a template page",
+        "    • Fix the note's other reported errors, then run `lattice check` again\n" +
+        "    • Check the spelling in the tags field",
       )
     "e006" | "templatesloterror" =>
       Some(
-        "E006  TemplateSlotError  [error]\n\n" +
-        "  A template references a slot that is not defined.\n\n" +
+        "E006  TemplateSlotError  [error]\n" +
+        "\n" +
+        "  A template could not be loaded, or uses a slot that does not exist.\n" +
+        "\n" +
         "  Causes:\n" +
-        "    • A template uses {{slot:name}} but no child template provides that slot\n" +
-        "    • The slot name is misspelled or uses different casing\n" +
-        "    • The template was refactored and the slot was renamed without updating references\n\n" +
+        "    • A misspelled {{slot_name}} placeholder in an HTML template\n" +
+        "    • An unclosed {{?slot}} or {{#each}} block\n" +
+        "    • A note's template field names a file missing from the templates directory\n" +
+        "\n" +
         "  Fix:\n" +
-        "    • Run `lattice check` to find all undefined slot references\n" +
-        "    • Check the template for the correct slot name spelling\n" +
-        "    • Ensure the page that extends this template defines the required slot\n\n" +
-        "  Example:\n" +
-        "    templates/post.html:12:5: undefined slot 'sidebar'\n" +
-        "    → E006: no template defines content for slot 'sidebar'",
+        "    • Go to the reported template and correct the placeholder or block\n" +
+        "    • For a note, correct or remove its template field",
       )
     "e007" | "dataerror" =>
       Some(
@@ -1415,7 +1418,7 @@ pub fn explain_error_code(code : String) -> String? {
         "    • The shortcode syntax is malformed (missing delimiters, unclosed braces)\n\n" +
         "  Fix:\n" +
         "    • Run `lattice check` to see which shortcodes are invalid and where\n" +
-        "    • Verify the shortcode name matches a registered shortcode\n" +
+        "    • Use an available shortcode: callout, figure, image or video\n" +
         "    • Check the argument format against the shortcode's expected parameters\n\n" +
         "  Example:\n" +
         "    content/posts/demo.md:8:3: unknown shortcode 'gallery'\n" +
@@ -1423,36 +1426,42 @@ pub fn explain_error_code(code : String) -> String? {
       )
     "e009" | "collectionserror" =>
       Some(
-        "E009  CollectionsError  [error]\n\n" +
-        "  The collections configuration file has a syntax error.\n\n" +
+        "E009  CollectionsError  [error]\n" +
+        "\n" +
+        "  The collections configuration has a syntax error or an unknown setting.\n" +
+        "\n" +
         "  Causes:\n" +
-        "    • The collections.conf file is not valid TOML\n" +
-        "    • A required field (name, schema, dir) is missing from a collection definition\n" +
-        "    • A collection name is duplicated\n" +
-        "    • The schema definition contains an unknown field type\n\n" +
+        "    • A collection has no schema or dir\n" +
+        "    • A collection or schema field name is repeated\n" +
+        "    • The schema uses an unknown field type or a malformed constraint\n" +
+        "\n" +
         "  Fix:\n" +
-        "    • Run `lattice check` or `lattice build` to see the parsing error location\n" +
-        "    • Ensure each collection has name, dir, and schema fields\n" +
-        "    • Verify schema field types are valid (text, date, int, float, bool, tags)\n\n" +
+        "    • Go to the reported line and write each setting as key = value under [name]\n" +
+        "    • Use these field types: String, Int, Float, Bool, Date, DateTime, Url, Slug,\n" +
+        "      Enum[\"a\",\"b\"], Ref, Ref[collection], Array[Type], Optional[Type]\n" +
+        "\n" +
         "  Example:\n" +
-        "    collections.conf:5:1: missing required field 'dir' in collection 'posts'\n" +
-        "    → E009: collection definition is incomplete or malformed",
+        "    [posts]\n" +
+        "    dir = content/posts\n" +
+        "    schema = title:String, date:Date, tags:Optional[Array[String]]",
       )
     "e010" | "duplicateslug" =>
       Some(
-        "E010  DuplicateSlug  [error]\n\n" +
-        "  Two pages resolve to the same URL slug.\n\n" +
+        "E010  DuplicateSlug  [error]\n" +
+        "\n" +
+        "  Two notes resolve to the same slug. Slugs come from filenames, and are shared\n" +
+        "  by every collection, standalone page and root page.\n" +
+        "\n" +
         "  Causes:\n" +
-        "    • Two .md files in the same directory have names that slugify to the same value\n" +
-        "    • A file was moved or renamed, creating a slug collision with an existing file\n" +
-        "    • Explicit slug overrides in frontmatter produce identical slugs\n\n" +
+        "    • Filenames differ only in case, accents, spaces, dashes or underscores\n" +
+        "    • Notes in different collections have the same filename\n" +
+        "\n" +
         "  Fix:\n" +
-        "    • Run `lattice check` to see which files collide\n" +
-        "    • Rename one of the conflicting files so the slugs are unique\n" +
-        "    • If using explicit slug overrides, ensure each is distinct\n\n" +
+        "    • The message names both files; rename one of them\n" +
+        "    • Update wikilinks that meant the renamed note\n" +
+        "\n" +
         "  Example:\n" +
-        "    content/posts/my-post.md and content/posts/my_post.md\n" +
-        "    → E010: both resolve to slug 'my-post'",
+        "    content/posts/my-post.md and content/posts/my_post.md",
       )
     "e011" | "ioerror" =>
       Some(
@@ -1488,6 +1497,7 @@ pub fn explain_error_code(code : String) -> String? {
       "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
       "  Images must ship: the message says whether the file is missing, outside\n" +
       "  static_dir or static_allowlist, or published under a different URL.\n" +
+      "  Files in content/static are published under /static/, and linked that way.\n" +
       "  An http: or https: URL without '//' (https:/host/path) is reported too:\n" +
       "  browsers can resolve it as a path on the site itself. Write https://host/path.\n" +
       "  External URLs are not crawled.\n",

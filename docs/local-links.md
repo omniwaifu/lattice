@@ -64,7 +64,8 @@ one outside the configured base path, such as `/static/plot.png` on a site at
 exist but lie outside `static_dir`, or be left out by `static_allowlist`, so it
 never ships. Or it may ship under a different URL. A relative image is looked up
 from the note's folder, as Obsidian does, and a root-relative one in the content
-directory. Only file existence is read; nothing is copied or fetched, and
+directory. If nothing is there, the same path is tried in `static_dir`, so
+`/map.png` is answered with `/static/map.png`. Only file existence is read; nothing is copied or fetched, and
 ordinary `build` still publishes without the audit. The audit does not crawl the network,
 follow redirects, validate external availability, infer source renames, or check
 extra aliases of a page's canonical route. Custom HTML `<base>` elements are

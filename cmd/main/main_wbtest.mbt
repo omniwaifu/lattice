@@ -168,7 +168,7 @@ test "list_error_codes includes one-line summary for each code" {
   assert_true(listing.contains("required frontmatter field is absent"))
   assert_true(listing.contains("frontmatter value fails a schema constraint"))
   assert_true(
-    listing.contains("frontmatter block is not valid TOML-like syntax"),
+    listing.contains("frontmatter block could not be parsed"),
   )
   assert_true(listing.contains("[[target]] resolves to no page in the index"))
   assert_true(listing.contains("DataError"))

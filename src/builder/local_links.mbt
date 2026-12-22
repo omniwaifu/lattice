@@ -276,7 +276,7 @@ fn check_output_local_links(
               }
               match files.get(path) {
                 None if link.is_image =>
-                  Some(unpublished_image_reason(config, source.path, target, url, base))
+                  Some(unpublished_media_reason(config, source.path, link, url, base))
                 None =>
                   Some(
                     "destination '" + url + "' is not in the publication plan",
@@ -382,18 +382,21 @@ fn path_within(root : String, file : String) -> String? {
 }
 
 ///|
-/// Why a local image will not load, distinguishing a missing file from one that
-/// exists in the vault but is not published at the linked URL. A relative image
-/// is looked up from the note's folder, as Obsidian does; a root-relative one in
-/// the content directory. Only existence is read; nothing is copied or fetched.
-fn unpublished_image_reason(
+/// Why a local image or video will not load, distinguishing a missing file from
+/// one that exists in the vault but is not published at the linked URL. A
+/// relative path is looked up from the note's folder, as Obsidian does; a
+/// root-relative one in the content directory. If nothing is there, the same
+/// path is tried in the static directory, so `/map.png` can name the published
+/// `/static/map.png`. Only existence is read; nothing is copied or fetched.
+fn unpublished_media_reason(
   config : BuildConfig,
   source_path : String,
-  target : String,
+  link : @markdown.LinkDestination,
   url : String,
   base : String,
 ) -> String {
-  let authored = target
+  let noun = if link.is_video { "video" } else { "image" }
+  let authored = link.target
     .trim()
     .split("#")
     .next()
@@ -414,50 +417,40 @@ fn unpublished_image_reason(
     }
     folder + "/" + decoded
   }
-  let file = normalize_vault_path(candidate)
-  let exists = @fs.is_file(file) catch { _ => false }
-  if !exists {
-    return "image '" +
-      url +
-      "' is not in the publication plan and no file exists at '" +
-      file +
-      "'"
-  }
+  let expected = normalize_vault_path(candidate)
   let static_dir = static_dir_name(config.site)
   let static_root = @strutil.join_path(config.content_dir, static_dir)
+  let in_static = normalize_vault_path(
+    static_root + "/" + (if authored.has_prefix("/") { url } else { decoded }),
+  )
+  fn is_file(path : String) -> Bool {
+    @fs.is_file(path) catch {
+      _ => false
+    }
+  }
+  let file = if is_file(expected) {
+    expected
+  } else if path_within(static_root, in_static) is Some(_) && is_file(in_static) {
+    in_static
+  } else {
+    return "\{noun} '\{url}' is not in the publication plan and no file exists at '\{expected}'"
+  }
   match path_within(static_root, file) {
     None =>
-      "image '" +
-      url +
-      "' exists at '" +
-      file +
-      "' but is outside the static directory '" +
-      static_dir +
-      "', so it is not published"
+      "\{noun} '\{url}' exists at '\{file}' but is outside the static directory '\{static_dir}', so it is not published"
     Some(relative) =>
-      if config.site.static_allowlist is Some(list) &&
-        !list.contains(relative) {
-        "image '" +
-        url +
-        "' exists at '" +
-        file +
-        "' but static_allowlist does not publish it"
+      if config.site.static_allowlist is Some(list) && !list.contains(relative) {
+        "\{noun} '\{url}' exists at '\{file}' but static_allowlist does not publish it"
       } else {
         let prefix = normalize_vault_path(static_dir)
         if prefix.has_prefix("/") || prefix.has_prefix("..") {
-          "image '" + url + "' is not where the static directory is published"
+          "\{noun} '\{url}' is not where the static directory is published"
         } else {
           let published = mounted_href(
             base,
             "/" + @strutil.join_path(prefix, relative),
           )
-          "'" +
-          file +
-          "' is published at '" +
-          published +
-          "', not at '" +
-          mounted_href(base, url) +
-          "'; link the published path"
+          "'\{file}' is published at '\{published}', not at '\{mounted_href(base, url)}'; link the published path"
         }
       }
   }

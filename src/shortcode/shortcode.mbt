@@ -437,6 +437,7 @@ fn render_callout(call : ShortcodeCall) -> Result[String, ShortcodeError] {
 }
 
 ///|
+/// Keep the list of names in `error_text` in step with this dispatch.
 pub fn render(call : ShortcodeCall) -> Result[String, ShortcodeError] {
   if call.name == "image" {
     return render_image(call)
@@ -456,7 +457,8 @@ pub fn render(call : ShortcodeCall) -> Result[String, ShortcodeError] {
 ///|
 pub fn error_text(err : ShortcodeError) -> String {
   match err {
-    UnknownShortcode(name) => "unknown shortcode '" + name + "'"
+    UnknownShortcode(name) =>
+      "unknown shortcode '" + name + "'; available: callout, figure, image, video"
     MissingParam(shortcode, param) =>
       "shortcode '" + shortcode + "' missing param '" + param + "'"
     InvalidParamType(shortcode, param, expected) =>

@@ -28,6 +28,9 @@ at runtime during `check` and `build`.
 3. Render pages and generated indexes, snapshot static assets, and preflight
    the destination. A successful build then publishes the prepared files.
 
+Some errors stop `check` before it can audit links in the finished site. Warning
+`W003` says so; fix the reported errors and run it again.
+
 `check` reports a local image that would not load, saying whether the file is
 missing, outside `static_dir` or `static_allowlist`, or published at another
 URL. A custom `404.md` participates in link and image checks. Generated wikilinks

@@ -144,15 +144,21 @@ error / **silently wrong**. Only the last category is urgent.
 
 ### 3. `lattice check` as the lint step for agent-written vaults
 
-- [ ] Audit `check --format json` for what an agent fix-loop needs: stable codes,
-      file and line, and a one-line fix hint per diagnostic. Violations now carry
-      `code` and warnings carry `line`/`column`; fix hints are still per-kind
-      text from `lattice explain`.
+- [x] Audit `check --format json` for what an agent fix-loop needs. Violations
+      carry `code`; duplicate slugs name both files; shortcode errors carry a
+      position and the valid names; `W003` says when errors stopped later audits;
+      `lattice explain` no longer gives advice that breaks a valid note.
 - [ ] Add only rules that step 1 shows are needed. Likely: uncollected Markdown,
       orphan notes, alias/title collisions, `supersedes` cycles or self-references
       (as warnings, not truth checks). Out of scope: contradiction detection.
-- [ ] Try one loop end to end: an agent edits a vault copy, runs `check`, and
-      fixes until clean. Note where the diagnostics were insufficient.
+- [x] Try one loop end to end (2026-12-21): two agents of different sizes each
+      repaired the same broken 14-note synthetic vault in 4–5 checks, and neither
+      relabelled its private note. The smaller one unlinked a renamed note and
+      deleted a missing video's embed, so a clean `check` is not proof of a
+      faithful repair. One run per agent, not a benchmark. The vault lives on as
+      `scripts/check-fix-loop.mjs`.
+- [ ] Audit local links and headings even when unrelated notes have errors, so a
+      single bad shortcode no longer hides them. `W003` only announces it.
 
 ### 4. Decide the shape of the private memory export
 

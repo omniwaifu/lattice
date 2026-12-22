@@ -19,6 +19,8 @@ priv struct OutputPlan {
   files : Array[(String, OutputContents)]
   origins : Array[OutputOrigin]
   excluded : Array[InventoryEntry]
+  /// Every planned file was prepared, so audits of the final plan could run.
+  mut complete : Bool
 }
 
 ///|
@@ -40,6 +42,7 @@ fn OutputPlan::new(root : String, fresh_output? : Bool = false, audience? : Audi
     files: [],
     origins: [],
     excluded: [],
+    complete: false,
   }
 }
 

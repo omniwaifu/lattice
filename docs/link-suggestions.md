@@ -19,7 +19,8 @@ accent handling), then allow one insertion, deletion or substitution in the page
 key. Normalized queries must be 4–80 UTF-16 code units long; candidate keys are
 limited to 80. This is deliberately a small typo aid, not a search engine.
 
-The complete shared build preparation must succeed. A suggested page must own its
+The complete shared build preparation must succeed. Broken local links, images or
+heading links found by the audits after it do not withhold suggestions. A suggested page must own its
 final planned HTML output, or be a valid generated collection-directory alias.
 Excluded drafts, static overwrites, pages overwritten by other authored/generated
 outputs, and incomplete plans are not recommended. `--drafts` permits draft pages

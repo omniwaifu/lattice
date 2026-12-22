@@ -165,7 +165,7 @@ test "shortcode callout invalid type produces InvalidParamType" {
 test "shortcode error_text formats all 4 variants" {
   assert_eq(
     @shortcode.error_text(UnknownShortcode("fancy")),
-    "unknown shortcode 'fancy'",
+    "unknown shortcode 'fancy'; available: callout, figure, image, video",
   )
   assert_eq(
     @shortcode.error_text(MissingParam("image", "src")),

@@ -1739,6 +1739,7 @@ priv enum BuildWarning {
   Advisory(@lint.ViolationType)
   DuplicateRedirect
   GenerationSkipped
+  ChecksSkipped
 }
 
 ///|
@@ -1753,6 +1754,7 @@ fn build_warning(
     Advisory(kind) => (Some(kind), @diagnostic.code_for_violation(kind))
     DuplicateRedirect => (None, "W001")
     GenerationSkipped => (None, "W002")
+    ChecksSkipped => (None, "W003")
   }
   {
     severity: @diagnostic.Warning,
@@ -2913,7 +2915,8 @@ fn render_404_page(
             },
           )
         if markdown_result.shortcode_errors.length() > 0 {
-          return Err(build_error(Some(page_path), None, None,
+          let (line, column) = shortcode_issue_locations(source, markdown_result.shortcode_errors)[0]
+          return Err(build_error(Some(page_path), line, column,
             "404.md shortcode error: " +
             @shortcode.error_text(markdown_result.shortcode_errors[0].error), kind=@lint.ShortcodeError,
           ))
@@ -3819,13 +3822,15 @@ fn process_document(
   let mut published_wikilink_blocks : Map[Int, Bool] = Map([])
   let mut section_fragments : Map[Int, String] = Map([])
   if markdown_result.shortcode_errors.length() > 0 {
+    let locations = shortcode_issue_locations(source, markdown_result.shortcode_errors)
     let mut si = 0
     while si < markdown_result.shortcode_errors.length() {
+      let (line, column) = locations[si]
       diagnostics.push(
         build_error(
           Some(source_path),
-          None,
-          None,
+          line,
+          column,
           "shortcode: " +
           @shortcode.error_text(markdown_result.shortcode_errors[si].error),
           kind=@lint.ShortcodeError,
@@ -4829,6 +4834,15 @@ pub fn build(
 }
 
 ///|
+/// Name the file that already owns a slug, so a conflict points at both files.
+fn slug_claimed_by(slug_source : Map[String, String], slug : String) -> String {
+  match slug_source.get(slug) {
+    Some(path) => "; already used by '" + path + "'"
+    None => ""
+  }
+}
+
+///|
 /// Populate the final ordered output plan, including tag regeneration and pruning.
 /// This function never publishes; check uses a fresh cache to prepare every page.
 fn prepare_output(
@@ -5034,6 +5048,7 @@ fn prepare_output(
   // Build complete page index before any rendering begins.
   let page_index : Map[String, String] = Map([])
   let slug_owner : Map[String, String] = Map([])
+  let slug_source : Map[String, String] = Map([])
   i = 0
   while i < collection_sources.length() {
     let coll = collection_sources[i]
@@ -5049,11 +5064,12 @@ fn prepare_output(
               None,
               "duplicate slug '" +
               source.slug +
-              "' in collections '" +
-              owner +
-              "' and '" +
-              coll.definition.name +
-              "'",
+              (if owner == coll.definition.name {
+                "' in collection '" + owner + "'"
+              } else {
+                "' in collections '" + owner + "' and '" + coll.definition.name + "'"
+              }) +
+              slug_claimed_by(slug_source, source.slug),
               kind=@lint.DuplicateSlug,
             ),
           )
@@ -5062,6 +5078,7 @@ fn prepare_output(
         // pollute the page_index or cause downstream failures.
         None => {
           slug_owner.set(source.slug, coll.definition.name)
+          slug_source.set(source.slug, source.path)
           page_index.set(
             source.slug,
             collection_page_url(coll.definition.name, source.slug),
@@ -5119,7 +5136,8 @@ fn prepare_output(
             src.slug +
             "' conflicts with collection '" +
             owner +
-            "'",
+            "'" +
+            slug_claimed_by(slug_source, src.slug),
             kind=@lint.DuplicateSlug,
           ),
         )
@@ -5127,6 +5145,7 @@ fn prepare_output(
       // for a single slug conflict.
       None => {
         slug_owner.set(src.slug, "_standalone")
+        slug_source.set(src.slug, src.path)
         page_index.set(src.slug, standalone_page_url(src.slug))
       }
     }
@@ -5174,7 +5193,8 @@ fn prepare_output(
             Some(src.path),
             None,
             None,
-            "root page slug '" + src.slug + "' conflicts with '" + owner + "'",
+            "root page slug '" + src.slug + "' conflicts with '" + owner + "'" +
+            slug_claimed_by(slug_source, src.slug),
             kind=@lint.DuplicateSlug,
           ),
         )
@@ -5182,6 +5202,7 @@ fn prepare_output(
       // for a single slug conflict.
       None => {
         slug_owner.set(src.slug, "_root")
+        slug_source.set(src.slug, src.path)
         page_index.set(src.slug, root_page_url(src.slug))
       }
     }
@@ -6871,6 +6892,7 @@ fn prepare_output(
   }
   error_count = @diagnostic.count_errors(diagnostics)
   if error_count == 0 {
+    output.complete = true
     let dropped_slots : Map[Int, Bool] = Map([])
     let provisional = superseded_source_urls(output, source_output_marks, dropped_slots)
     let navigation_tags : Array[@tags.TagSummary] = []
@@ -7129,6 +7151,9 @@ fn prepare_output(
     if !selected_404.is_empty() {
       source_urls.set(selected_404[0].path, "/404.html")
     }
+    // Audits below read the finished plan. Their findings do not make it
+    // incomplete, so they must not withhold link suggestions.
+    let plan_errors = @diagnostic.count_errors(diagnostics)
     let image_errors : Array[@lint.LintViolation] = []
     check_image_embeds(audit_sources, config, page_index, output, image_errors, parsed~)
     for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
@@ -7149,7 +7174,7 @@ fn prepare_output(
         lint_drafts=check_mode && !explicit_audience,
         parsed~,
       )
-      if check_mode && @diagnostic.count_errors(diagnostics) == 0 {
+      if check_mode && plan_errors == 0 {
         add_link_suggestions(
           audit_sources,
           collection_sources,
@@ -7316,6 +7341,17 @@ pub fn check(
           ),
         )
     }
+  }
+  if !output.complete {
+    prepared.diagnostics.push(
+      build_warning(
+        None,
+        None,
+        None,
+        "some checks did not run because of the reported errors, including local link and heading checks; fix them and run check again, as more problems may appear",
+        warning=ChecksSkipped,
+      ),
+    )
   }
   let violations : Array[@lint.LintViolation] = prepared.diagnostics
     .filter(d => d.severity == @diagnostic.Error)
