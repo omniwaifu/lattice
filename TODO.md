@@ -148,6 +148,8 @@ error / **silently wrong**. Only the last category is urgent.
       carry `code`; duplicate slugs name both files; shortcode errors carry a
       position and the valid names; `W003` says when errors stopped later audits;
       `lattice explain` no longer gives advice that breaks a valid note.
+- [x] `check --previous-sitemap` reports old URLs that a move would break. It came
+      from a real blog migration that left 17 posts returning 404.
 - [ ] Add only rules that step 1 shows are needed. Likely: uncollected Markdown,
       orphan notes, alias/title collisions, `supersedes` cycles or self-references
       (as warnings, not truth checks). Out of scope: contradiction detection.

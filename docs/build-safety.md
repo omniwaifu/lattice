@@ -71,6 +71,30 @@ the page as current. After you fix the conflicting claim, the next ordinary
 build ignores version 2 page fingerprints, restores the authored HTML, and saves
 a version 3 cache. Later builds can skip unchanged pages again.
 
+## Moving an existing site
+
+Save the old site's `sitemap.xml` before replacing it, then compare:
+
+```sh
+lattice check --previous-sitemap old-sitemap.xml
+```
+
+Each listed URL that no planned page, generated file, static file or redirect
+would serve is reported as `E018` at its line in the file. The message gives the
+`redirect_from` value to add, and names the note when exactly one published note
+has the same final path segment. If a page was retired on purpose, delete its
+entry from the file.
+
+The file can also be plain text with one URL or root-relative path per line. Only
+paths are compared, so the old site may have had another domain. Paths must fall
+below the new `base_url` path; redirects cannot be published outside it. URLs with
+a query string, such as `/?p=12`, are always reported because a static site cannot
+tell them apart. A sitemap index is refused; pass one of the sitemaps it lists. An unreadable
+or empty list is an error. Nothing is fetched, and `build` is unaffected.
+
+A sitemap normally omits feeds, tag pages and images, so add any of those you want
+to keep to the list.
+
 ## Strict wikilink publication
 
 Use `lattice build --strict-wikilinks` to reject unresolved wiki page and fragment

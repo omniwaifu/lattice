@@ -27,6 +27,9 @@ and Markdown source links include the path prefix from `base_url`; templates
 add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
 
+Moving an existing site? `check --previous-sitemap old-sitemap.xml` lists the old
+URLs that would stop working and the `redirect_from` value that keeps each one.
+
 Use `build --audience public --fresh-output -o <new-dir>` to publish explicitly
 public notes from a mixed vault. The `private` audience prepares a local
 plaintext export. Both modes require an explicit static allowlist, and the

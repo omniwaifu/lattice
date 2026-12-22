@@ -46,6 +46,7 @@ for fixture in \
   check-local-images \
   check-fix-loop \
   check-partial-audit \
+  check-previous-sitemap \
   check-markdown-source-links \
   check-link-graph-agreement \
   check-heading-aliases \

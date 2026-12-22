@@ -96,6 +96,7 @@ fn audit_despite_failures(
   diagnostics : Array[@diagnostic.Diagnostic],
   local_links : Bool,
   parsed : ParsedSources?,
+  previous? : (String, Array[PreviousUrl])? = None,
 ) -> Bool {
   let failures = PageFailures::new()
   let output = OutputPlan::new(config.output_dir)
@@ -134,6 +135,11 @@ fn audit_despite_failures(
   }
   if !output.complete {
     return false
+  }
+  if previous is Some((path, urls)) {
+    diagnostics.append(
+      check_previous_urls(path, urls, config, output, failures=Some(failures)),
+    )
   }
   // The generated indexes were prepared after all, only without these notes.
   let retained = diagnostics.filter(d => d.code != Some("W002"))

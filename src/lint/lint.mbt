@@ -18,6 +18,7 @@ pub(all) enum ViolationType {
   ConfigError
   PublicationVisibilityError
   UnclosedComment
+  MissingPreviousUrl
 }
 
 ///|
@@ -41,6 +42,7 @@ pub impl Show for ViolationType with fn output(self, logger) {
     ConfigError => logger.write_string("ConfigError")
     PublicationVisibilityError => logger.write_string("PublicationVisibilityError")
     UnclosedComment => logger.write_string("UnclosedComment")
+    MissingPreviousUrl => logger.write_string("MissingPreviousUrl")
   }
 }
 
@@ -86,6 +88,7 @@ pub fn violation_code(kind : ViolationType) -> String {
     ConfigError => "E013"
     PublicationVisibilityError => "E015"
     UnclosedComment => "E017"
+    MissingPreviousUrl => "E018"
   }
 }
 
@@ -126,6 +129,7 @@ pub fn violation_type_name(kind : ViolationType) -> String {
     ConfigError => "config"
     PublicationVisibilityError => "publication_visibility"
     UnclosedComment => "unclosed_comment"
+    MissingPreviousUrl => "missing_previous_url"
   }
 }
 

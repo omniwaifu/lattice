@@ -34,6 +34,7 @@ pub(all) struct CliOptions {
   include_drafts : Bool
   serve_mode : Bool
   serve_port : Int
+  previous_sitemap : String?
 }
 
 ///|
@@ -288,6 +289,11 @@ fn build_parser() -> @clap.Parser {
           "drafts": @clap.Arg::flag(help="Include draft posts in the check"),
           "local-links": @clap.Arg::flag(help="Audit ordinary local Markdown URLs against the publication plan (the default)"),
           "no-local-links": @clap.Arg::flag(help="Skip the local link audit"),
+          "previous-sitemap": @clap.Arg::named(
+            nargs=One,
+            defaults=[""],
+            help="Report URLs in this local sitemap or URL list that the site would no longer serve",
+          ),
           "format": @clap.Arg::named(
             nargs=One,
             defaults=["text"],
@@ -646,6 +652,7 @@ fn cli_options_from_clap(
         include_drafts,
         serve_mode: false,
         serve_port: @serve.default_port(),
+        previous_sitemap: None,
       }
     }
     "check" => {
@@ -668,6 +675,10 @@ fn cli_options_from_clap(
         include_drafts,
         serve_mode: false,
         serve_port: @serve.default_port(),
+        previous_sitemap: match safe_get_one(sv, "previous-sitemap") {
+          Some("") | None => None
+          Some(path) => Some(path)
+        },
       }
     }
     "serve" | "dev" => {
@@ -686,6 +697,7 @@ fn cli_options_from_clap(
         include_drafts,
         serve_mode: true,
         serve_port,
+        previous_sitemap: None,
       }
     }
     _ =>
@@ -704,6 +716,7 @@ fn cli_options_from_clap(
         include_drafts: false,
         serve_mode: false,
         serve_port: @serve.default_port(),
+        previous_sitemap: None,
       }
   }
 }
@@ -995,10 +1008,11 @@ fn run_once(
   local_links : Bool,
   fresh_output? : Bool = false,
   audience? : @builder.Audience? = None,
+  previous_sitemap? : String? = None,
 ) -> Int {
   let start_ms = @watch.current_millis()
   if check_mode {
-    let lint_result = @builder.check(build_config, local_links~, audience~)
+    let lint_result = @builder.check(build_config, local_links~, audience~, previous_sitemap~)
     if check_json {
       println(@lint.format_violations_json(lint_result, include_messages=audience == Some(@builder.Private)))
       return if @lint.has_violations(lint_result) { 1 } else { 0 }
@@ -1133,6 +1147,7 @@ fn run_watch(options : CliOptions, initial_state : CliState) -> Unit {
     options.check_json,
     options.strict_wikilinks,
     options.local_links,
+    previous_sitemap=options.previous_sitemap,
   )
   if initial_result > 0 {
     println(
@@ -1182,6 +1197,7 @@ fn run_watch(options : CliOptions, initial_state : CliState) -> Unit {
           options.check_json,
           options.strict_wikilinks,
           options.local_links,
+          previous_sitemap=options.previous_sitemap,
         )
         current_roots = state.watch_roots
         current_source_dirs = state.watch_source_dirs
@@ -1260,6 +1276,7 @@ pub fn list_error_codes() -> String {
   buf.write_string("  W002  GenerationSkipped           — validation errors prevented index generation\n")
   buf.write_string("  W003  ChecksSkipped               — errors kept some links or pages from being checked\n")
   buf.write_string("  E017  UnclosedComment             — an unclosed %% comment hides the rest of a note\n")
+  buf.write_string("  E018  MissingPreviousUrl          — a previously published URL would no longer exist\n")
   buf.write_string("  source_coverage / private_source_coverage — nested source directory was not inspected\n")
   buf.write_string("\n")
   buf.write_string(
@@ -1272,7 +1289,7 @@ pub fn list_error_codes() -> String {
 /// Return a full human-readable explanation for an error code.
 ///
 /// Accepts:
-///   - "E001" through "E016" and warning codes (case-insensitive)
+///   - "E001" through "E018" and warning codes (case-insensitive)
 ///   - Full enum name like "BrokenWikilink" or "broken_wikilink" (case-insensitive)
 ///
 /// Returns None if the code is not recognized.
@@ -1286,6 +1303,7 @@ pub fn explain_error_code(code : String) -> String? {
     "w002" | "generationskipped" => Some("W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.")
     "w003" | "checksskipped" => Some("W003  ChecksSkipped  [warning]\nThe reported errors kept some links, headings or generated pages from being checked.\nLinks that depend on a note with errors are not reported as broken until that note is fixed.\nFix the reported errors and run check again; it may then report more problems.")
     "e017" | "unclosedcomment" => Some("E017  UnclosedComment  [error in check, warning in build]\nAn Obsidian %% comment has no closing %%, so everything after it is hidden and not published. Close the comment with %%. A literal %% in prose needs a code span.")
+    "e018" | "missingpreviousurl" => Some("E018  MissingPreviousUrl  [error]\nA URL listed in the file given to check --previous-sitemap has no page, file or redirect in the site as it would be built now.\nAdd its path to redirect_from in the note that replaces it, for example redirect_from: [/posts/old-name/].\nIf the page was retired on purpose, delete its entry from the list. Only paths are compared, and nothing is fetched.")
     "sourcecoverage" | "privatesourcecoverage" => Some(code + "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.")
     "e001" | "missingrequiredfrontmatter" =>
       Some(
@@ -1630,6 +1648,14 @@ fn run_main() -> Unit {
     subcmd_sv.get_flag("local-links").unwrap_or(false) &&
     subcmd_sv.get_flag("no-local-links").unwrap_or(false) {
     print_diagnostic_main(cli_error("--local-links and --no-local-links cannot be combined"))
+    finish_once(1)
+    return
+  }
+
+  // An unset shell variable must not turn the comparison off silently.
+  if subcmd_name == "check" && args.contains("--previous-sitemap") &&
+    safe_get_one(subcmd_sv, "previous-sitemap").unwrap_or("").is_empty() {
+    print_diagnostic_main(cli_error("--previous-sitemap needs the path of a local sitemap or URL list"))
     finish_once(1)
     return
   }
@@ -2028,6 +2054,7 @@ fn run_main() -> Unit {
     options.local_links,
     fresh_output~,
     audience~,
+    previous_sitemap=options.previous_sitemap,
   )
   if exit_code > 0 {
     finish_once(1)

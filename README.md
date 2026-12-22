@@ -196,6 +196,7 @@ lattice explain <code>                                — describe an error code
 | `--force` | Ignore incremental cache, rebuild everything |
 | `--strict-wikilinks` | Build only: reject broken wiki page/fragment targets before publishing; rebuild all pages |
 | `--no-local-links` | Check only: skip the audit of ordinary local Markdown URLs against final publication output, which runs by default |
+| `--previous-sitemap <file>` | Check only: report URLs in an old local sitemap or URL list that the site would [no longer serve](docs/build-safety.md#moving-an-existing-site) |
 | `--strict-local-links` | Build only: reject broken ordinary local Markdown URLs before writing; rebuild all pages |
 | `-p, --port <N>` | Dev server port from 1 to 65535 (default 4321) |
 | `-o <dir>` | Output directory |

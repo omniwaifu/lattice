@@ -7343,9 +7343,33 @@ pub fn check(
   config : BuildConfig,
   local_links? : Bool = false,
   audience? : Audience? = None,
+  previous_sitemap? : String? = None,
 ) -> @lint.LintResult {
   let fresh_output = audience is Some(_)
   let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
+  let previous_errors : Array[@diagnostic.Diagnostic] = []
+  let previous = match previous_sitemap {
+    None => None
+    Some(path) =>
+      try {
+        match parse_previous_urls(@fs.read_file_to_string(path)) {
+          Ok(urls) => Some((path, urls))
+          Err((line, message)) => {
+            previous_errors.push(
+              build_error(Some(path), line, None, "previous sitemap: " + message, kind=@lint.IOError),
+            )
+            None
+          }
+        }
+      } catch {
+        @fs.IOError(message) => {
+          previous_errors.push(
+            build_io_error(Some(path), None, None, "cannot read previous sitemap: " + message),
+          )
+          None
+        }
+      }
+  }
   let parsed = Some(
     ParsedSources::new(
       allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
@@ -7362,8 +7386,14 @@ pub fn check(
     check_mode=true,
     parsed~,
   )
+  if output.complete && previous is Some((path, urls)) {
+    prepared.diagnostics.append(check_previous_urls(path, urls, config, output))
+  }
+  for diagnostic in previous_errors {
+    prepared.diagnostics.push(diagnostic)
+  }
   let audited = output.complete ||
-    (audience is None && audit_despite_failures(config, prepared.diagnostics, local_links, parsed))
+    (audience is None && audit_despite_failures(config, prepared.diagnostics, local_links, parsed, previous~))
   if prepared.errors == 0 {
     output.preflight() catch {
       @fs.IOError(message) =>
