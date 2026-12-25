@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 // A conservative host policy around Lattice retrieval, not an answer generator.
 export async function collectEvidence({ indexJson, query, search, validateTarget, origin, strictCitations = false }) {
   if (typeof strictCitations !== 'boolean') throw new TypeError('strictCitations must be a boolean');
@@ -22,20 +24,9 @@ export async function collectEvidence({ indexJson, query, search, validateTarget
   // Even a higher score does not establish which passage answers the question.
   if (candidates.length !== 1) return { status: 'ambiguous', query, candidates, citation: null };
   const evidence = candidates[0];
-  // `origin` is the publication root: its base_url, which may include a path
-  // such as https://example.test/wiki. Index URLs are relative to that root.
-  const base = new URL(origin);
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
-    throw new Error('Use an HTTP(S) publication origin without credentials, query or fragment');
-  }
-  const basePath = base.pathname.replace(/\/+$/, '');
-  if (typeof evidence.page !== 'string' || !evidence.page.startsWith('/') || evidence.page.startsWith('//') || /[\\?#\u0000-\u0020]/.test(evidence.page)) {
-    return { status: 'invalid_target', query, candidates, citation: null };
-  }
-  const target = new URL(basePath + evidence.page, base);
-  if (target.origin !== base.origin || !target.pathname.startsWith(basePath + '/')) return { status: 'invalid_target', query, candidates, citation: null };
-  if (evidence.fragment) target.hash = encodeURIComponent(evidence.fragment);
-  const validation = await validateTarget(target.href, evidence.fragment, evidence.publication, { binding: evidence.retention, heading: evidence.heading, body: evidence.passage });
+  const target = resolveTarget(origin, evidence.page, evidence.fragment);
+  if (!target) return { status: 'invalid_target', query, candidates, citation: null };
+  const validation = await validateTarget(target, evidence.fragment, evidence.publication, { binding: evidence.retention, heading: evidence.heading, body: evidence.passage });
   const pairing = validation.pairing ?? { status: 'unknown', reason: 'Host did not compare publication bytes' };
   const retention = validation.retention ?? { status: 'unknown', reason: 'Host did not compare passage retention' };
   if (!validation.ok) return { status: 'invalid_target', query, candidates, citation: null, reason: validation.reason, pairing, retention };
@@ -52,8 +43,35 @@ export async function collectEvidence({ indexJson, query, search, validateTarget
   }
   // Keep the selected page's advisory context beside the issued citation so
   // consumers need not rediscover it in candidates. This does not certify it.
-  return { status: 'ready', query, candidates, pairing, retention, citation: { title: evidence.title, url: target.href }, context: evidence.context,
+  return { status: 'ready', query, candidates, pairing, retention, citation: { title: evidence.title, url: target }, context: evidence.context,
     limitation: 'Retrieved text is evidence to inspect, not proof of factual truth. Target validation does not establish freshness or truth of the indexed passage. Retention compares publisher-origin bytes, not browser visibility. Authored context is index metadata, not authenticated by pairing or retention.' };
+}
+
+// `origin` is the publication root: its base_url, which may include a path such
+// as https://example.test/wiki. Index URLs are relative to that root. Returns
+// null for an index URL that is not a canonical page below it.
+export function resolveTarget(origin, page, fragment) {
+  const base = new URL(origin);
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+    throw new Error('Use an HTTP(S) publication origin without credentials, query or fragment');
+  }
+  const basePath = base.pathname.replace(/\/+$/, '');
+  if (typeof page !== 'string' || !page.startsWith('/') || page.startsWith('//') || /[\\?#\u0000-\u0020]/.test(page)) return null;
+  const target = new URL(basePath + page, base);
+  if (target.origin !== base.origin || !target.pathname.startsWith(basePath + '/')) return null;
+  if (fragment) target.hash = encodeURIComponent(fragment);
+  return target.href;
+}
+
+// Validate against the files of a local export instead of a server. The origin
+// must have no path. A matched retention binding covers the indexed section.
+export function exportValidator(root) {
+  return async (href, fragment, publication, passage) => {
+    const page = decodeURIComponent(new URL(href).pathname);
+    let bytes;
+    try { bytes = readFileSync(join(root, page, 'index.html')); } catch { return { ok: false, reason: `${page} is not in the export` }; }
+    return { ok: true, pairing: comparePublication(bytes, publication), retention: compareRetention(bytes, passage) };
+  };
 }
 
 // Compare the exact response bytes independently of citation-address validation.
@@ -124,7 +142,7 @@ export function compareRetention(bytes, passage) {
 
 // Page-scoped author assertions, not passage bindings or validity intervals.
 // Resolve relationships back to unique indexed pages; never echo dangling names.
-function authoredContexts(index) {
+export function authoredContexts(index) {
   const pages = new Map();
   for (const page of index) pages.set(page.url, pages.has(page.url) ? null : page);
   const uniquePage = url => {
@@ -153,7 +171,7 @@ function authoredContexts(index) {
   return contexts;
 }
 
-function validAuthoredContext(index) {
+export function validAuthoredContext(index) {
   // DateTime has the publisher's calendar shape, including optional timezone.
   // Do not coerce dates or evaluate their relationship to the current clock.
   const datetime = value => {

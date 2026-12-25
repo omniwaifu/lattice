@@ -57,6 +57,7 @@ for fixture in \
   check-private-coverage \
   check-recursive-collections \
   check-retrieval-evaluation \
+  check-qmd-evidence \
   check-vault-acceptance
 do
   node "scripts/$fixture.mjs" || status=1

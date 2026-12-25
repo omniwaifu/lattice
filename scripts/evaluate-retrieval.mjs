@@ -9,9 +9,9 @@
 // Only totals are printed unless --details is given, because questions about a
 // private vault are themselves private. Nothing is written or fetched.
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { collectEvidence, comparePublication, compareRetention } from '../examples/agent_evidence/evidence.mjs';
+import { collectEvidence, exportValidator } from '../examples/agent_evidence/evidence.mjs';
 
 const CUTOFFS = [1, 3, 5];
 const WRONG_LIMITS = [0, 2, 5];
@@ -97,14 +97,8 @@ export function scoreRanking(questions, ranking) {
 
 export async function evaluateHost({ indexPath, questions, search }) {
   const indexJson = readFileSync(indexPath, 'utf8');
-  const root = dirname(indexPath);
   // The export is on disk, so check citations against its files, not a server.
-  const validateTarget = async (href, fragment, publication, passage) => {
-    const page = decodeURIComponent(new URL(href).pathname);
-    let bytes;
-    try { bytes = readFileSync(join(root, page, 'index.html')); } catch { return { ok: false, reason: `${page} is not in the export` }; }
-    return { ok: true, pairing: comparePublication(bytes, publication), retention: compareRetention(bytes, passage) };
-  };
+  const validateTarget = exportValidator(dirname(indexPath));
   const rows = [];
   for (const item of questions) {
     let result; let query;

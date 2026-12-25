@@ -77,7 +77,7 @@ separately and downloads about 2 GB of models.
 
 ## Results on the synthetic vault
 
-2026-12-25, QMD 2.9.0 with its default models, one run. QMD searched one file per
+2026-12-25, QMD 2.9.0 with its default models. QMD searched one file per
 section, written from the same export.
 
 | 35 questions with an answer | Right section first | In the top 3 | Paraphrased questions, first |
@@ -87,6 +87,9 @@ section, written from the same export.
 | QMD keyword, same queries | 21 | 29 | 7 of 12 |
 | QMD vector, question as asked | 29 | 35 | 10 of 12 |
 | QMD hybrid, question as asked | 30 | 35 | 11 of 12 |
+
+A second run gave the same counts except hybrid, which moved from 30 to 29 first: its
+query expansion is generated each time.
 
 The Lattice host then decides whether to answer. With keyword queries it was right
 17 times and wrong 5, declined 14 questions it could have answered, and declined 9
@@ -109,10 +112,23 @@ What this suggests:
 - **It does not say when the vault has no answer.** Something after the search has
   to read the passages and decide.
 
+## Answering from the passages
+
+The [QMD host](qmd-evidence.md) with its defaults puts the right section first for 29
+of the 35 questions and in its three passages for all 35. Two runs of one language
+model then answered all 45 questions from those passages alone, without knowing
+which had answers. One run saw page dates and `superseded_by`; the other did not.
+
+Both cited the right section for all 35 and declined all 10 without an answer. So
+three passages and a careful reader are enough here, but **this does not show that
+the replacement notices help**: the outdated notes give themselves away with titles
+such as "Tape backups" and "Alarm panel (old)". Showing a benefit needs outdated
+notes that look current.
+
 ## Limits
 
 One author wrote the vault, questions and labels, and one language model wrote the
 keyword queries from the questions alone. The vault is small: a perfect top 3 means
 these questions are too easy to separate the semantic modes, not that search is
-solved. No model read the passages or answered the questions. Treat differences of
+solved. Treat differences of
 two or three questions as noise, and repeat this on a real vault before relying on it.

@@ -139,6 +139,11 @@ error / **silently wrong**. Only the last category is urgent.
       interop (emit what QMD ingests) over embeddings in MoonBit. QMD does not know
       which note is current and always returns something, so `supersedes` context
       and abstention are still Lattice's part.
+- [x] QMD host over the export (`examples/qmd_evidence`): QMD ranks, Lattice supplies
+      checked citations and `superseded_by`, and stale rankings are refused. A model
+      reading its three passages got 45 of 45 with or without the notices.
+      See [semantic search with QMD](docs/qmd-evidence.md).
+- [ ] Add outdated notes that look current, to test whether `superseded_by` helps.
 - [ ] Repeat on a real vault before building on this; the synthetic one is small and
       has a single author. Keep the question set and labels local (they describe
       private content). Only aggregate numbers and synthetic reproductions go in

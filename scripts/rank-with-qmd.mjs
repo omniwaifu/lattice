@@ -11,6 +11,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sectionText } from '../examples/qmd_evidence/evidence.mjs';
 
 const [qmd, indexPath, questionsPath, work, only] = process.argv.slice(2);
 if (!work || ![undefined, 'page', 'section'].includes(only)) { console.error('Usage: bun scripts/rank-with-qmd.mjs QMD_PACKAGE_DIR CONTENT_INDEX_JSON QUESTIONS_JSON NEW_WORK_DIR [page|section]'); process.exit(2); }
@@ -24,8 +25,7 @@ for (const unit of only ? [only] : ['page', 'section']) {
   const sources = new Map();
   const add = (page, sections, hit) => {
     const name = `${sources.size + 1}.md`;
-    const names = page.aliases?.length ? `Also called: ${page.aliases.join(', ')}\n\n` : '';
-    writeFileSync(join(dir, name), `# ${page.title}\n\n${names}${sections.map(s => (s.heading ? `## ${s.heading}\n\n` : '') + s.body + '\n').join('\n')}`);
+    writeFileSync(join(dir, name), sectionText(page, sections));
     sources.set(name, hit);
   };
   for (const page of pages) {

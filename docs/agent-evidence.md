@@ -162,7 +162,8 @@ handbook name, excluded draft proposals, case/punctuation variation, missing
 stemming, terms split across passages and insufficient evidence. These examples
 are acceptance scenarios, not a general relevance score or semantic benchmark.
 The [retrieval benchmark](retrieval-benchmark.md) measures relevance over a larger
-synthetic vault.
+synthetic vault. To search by meaning instead of exact words, see
+[semantic search with QMD](qmd-evidence.md).
 
 After the normal JS CLI and portable runtime builds, run
 `node tests/browser/retrieval-acceptance.mjs` with the existing browser harness.
