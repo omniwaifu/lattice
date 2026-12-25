@@ -161,6 +161,8 @@ assessments separately. It covers competing restore procedures, an alternate
 handbook name, excluded draft proposals, case/punctuation variation, missing
 stemming, terms split across passages and insufficient evidence. These examples
 are acceptance scenarios, not a general relevance score or semantic benchmark.
+The [retrieval benchmark](retrieval-benchmark.md) measures relevance over a larger
+synthetic vault.
 
 After the normal JS CLI and portable runtime builds, run
 `node tests/browser/retrieval-acceptance.mjs` with the existing browser harness.

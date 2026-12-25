@@ -128,16 +128,21 @@ error / **silently wrong**. Only the last category is urgent.
 
 ### 2. Retrieval benchmark before any retrieval feature
 
-- [ ] 30–50 questions over the real vault, each labelled with the expected page
-      and section, or "should abstain". Cover paraphrases, renamed notes,
-      corrected/superseded facts, and facts that exist only in uncollected or
-      draft notes.
-- [ ] Score the current lexical + abstention host on: correct ready, correct
-      abstain, wrong ready (the dangerous one), needless abstain.
-- [ ] Baseline: QMD over the same Markdown. If hybrid search wins clearly on
-      paraphrase, prefer interop (emit what QMD ingests) over embeddings in MoonBit.
-- [ ] Keep the question set and labels local (they describe private content).
-      Only aggregate numbers and synthetic reproductions go in the repo.
+- [x] Scoring tool and a synthetic vault (2026-12-25): 49 notes, 45 questions covering
+      paraphrases, renamed notes, superseded facts, and facts that exist only in
+      draft or uncollected notes. See [the benchmark](docs/retrieval-benchmark.md).
+- [x] Score the lexical + abstention host. With keyword queries: 17 correct ready,
+      5 wrong ready, 14 needless abstain, 9 correct abstain. With the question as
+      asked it finds nothing.
+- [x] Baseline: QMD over the same export. It ranks the right section first for 30 of
+      35 questions against 20, and for 11 of 12 paraphrases against 6. That favours
+      interop (emit what QMD ingests) over embeddings in MoonBit. QMD does not know
+      which note is current and always returns something, so `supersedes` context
+      and abstention are still Lattice's part.
+- [ ] Repeat on a real vault before building on this; the synthetic one is small and
+      has a single author. Keep the question set and labels local (they describe
+      private content). Only aggregate numbers and synthetic reproductions go in
+      the repo.
 - [ ] Guardrail: authored metadata (`supersedes`, dates) may *annotate* results
       but must not change ranking or the abstention decision without a separate,
       explicitly opt-in policy.

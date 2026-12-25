@@ -56,6 +56,7 @@ for fixture in \
   check-passage-retention \
   check-private-coverage \
   check-recursive-collections \
+  check-retrieval-evaluation \
   check-vault-acceptance
 do
   node "scripts/$fixture.mjs" || status=1
