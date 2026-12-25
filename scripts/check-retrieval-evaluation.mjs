@@ -33,6 +33,15 @@ try {
     assert.ok(!indexJson.includes(fact), `${file} must stay out of the export`);
   }
 
+  // Disguised pairs differ only in the declaration: neither note may hint that it
+  // is old or new, and in half of them the outdated note was edited last.
+  const disguised = questions.filter(item => item.category === 'disguised').map(item => [item.outdated[0], item.expect[0]].map(target => index.find(page => page.url === target.page)));
+  for (const [old, current] of disguised) {
+    assert.deepEqual(current.supersedes.map(ref => ref.url), [old.url]);
+    for (const page of [old, current]) assert.doesNotMatch(`${page.title} ${page.body}`, /\b(old|new|now|formerly|previous|replaces?d?|no longer|since|20\d\d)\b/i, page.url);
+  }
+  assert.equal(disguised.filter(([old, current]) => old.updated > current.date).length, disguised.length / 2);
+
   // Bad labels are reported, not scored.
   const good = questions[0];
   for (const [change, message] of [
@@ -65,8 +74,8 @@ try {
   const scoredHost = evaluate(questionsPath, '--format', 'json');
   assert.equal(scoredHost.status, 0, scoredHost.stderr);
   const { categories, ...total } = JSON.parse(scoredHost.stdout).host;
-  assert.deepEqual(total, { total: 45, correct_ready: 17, wrong_ready: 5, needless_abstain: 14, correct_abstain: 9,
-    abstained_but_offered: 7, wrong_section_of_right_page: 3, wrong_and_outdated: 1, wrong_outdated_but_declared: 1 });
+  assert.deepEqual(total, { total: 55, correct_ready: 17, wrong_ready: 7, needless_abstain: 22, correct_abstain: 9,
+    abstained_but_offered: 12, wrong_section_of_right_page: 3, wrong_and_outdated: 3, wrong_outdated_but_declared: 3 });
   assert.equal(categories.paraphrase.correct_ready, 6);
   // Totals must not reveal what was asked or where the answer lives.
   const text = evaluate(questionsPath).stdout;

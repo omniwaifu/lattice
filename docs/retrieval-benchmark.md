@@ -4,8 +4,8 @@
 passage in an exported content index, and whether it declines when no passage has
 the answer. It reads local files only: nothing is written, fetched or uploaded.
 
-The repository includes a synthetic vault of 49 notes about a fictional community
-workshop and 45 labelled questions, in [`tests/retrieval`](../tests/retrieval).
+The repository includes a synthetic vault of 69 notes about a fictional community
+workshop and 55 labelled questions, in [`tests/retrieval`](../tests/retrieval).
 
 ## Run it
 
@@ -80,55 +80,66 @@ separately and downloads about 2 GB of models.
 2026-12-25, QMD 2.9.0 with its default models. QMD searched one file per
 section, written from the same export.
 
-| 35 questions with an answer | Right section first | In the top 3 | Paraphrased questions, first |
+| 45 questions with an answer | Right section first | In the top 3 | Paraphrased questions, first |
 | --- | --- | --- | --- |
 | Lattice, question as asked | 0 | 0 | 0 of 12 |
-| Lattice, keyword queries | 20 | 24 | 6 of 12 |
-| QMD keyword, same queries | 21 | 29 | 7 of 12 |
-| QMD vector, question as asked | 29 | 35 | 10 of 12 |
-| QMD hybrid, question as asked | 30 | 35 | 11 of 12 |
+| Lattice, keyword queries | 22 | 29 | 6 of 12 |
+| QMD keyword, same queries | 21 | 34 | 7 of 12 |
+| QMD vector, question as asked | 31 | 45 | 10 of 12 |
+| QMD hybrid, question as asked | 32 | 45 | 10 of 12 |
 
-A second run gave the same counts except hybrid, which moved from 30 to 29 first: its
-query expansion is generated each time.
+Hybrid moves by a question between runs, because its query expansion is generated
+each time.
 
 The Lattice host then decides whether to answer. With keyword queries it was right
-17 times and wrong 5, declined 14 questions it could have answered, and declined 9
-of the 10 with no answer. Three of the 5 wrong citations were the right note but the
-wrong section.
-
-QMD always returns something, including for all 10 unanswerable questions. If it
-answered only above a score cut-off, hybrid search would get at most 26 right with
-5 wrong, or 23 right with 2 wrong. Those cut-offs were chosen on these same
-questions, so expect worse on new ones.
+17 times and wrong 7, declined 22 questions it could have answered, and declined 9
+of the 10 with no answer. Three of the wrong citations were the right note but the
+wrong section, and three were outdated notes.
 
 What this suggests:
 
 - **Semantic search wins clearly on finding the passage**, mostly because it does
   not need the note's exact words.
-- **It does not know which note is current.** Both QMD modes put an outdated
-  section first for 3 of the 6 corrected facts. Lattice already exports the
-  `supersedes` declaration for two of those three; the third correction exists only
-  as prose in a log entry.
-- **It does not say when the vault has no answer.** Something after the search has
-  to read the passages and decide.
+- **It does not know which note is current.** Of 16 corrected facts, vector search
+  put the outdated section first for 11.
+- **It does not say when the vault has no answer.** It returned results for all 10
+  unanswerable questions, and no score cut-off separates right from wrong: hybrid
+  search could get at most 7 right before giving more than 5 wrong answers.
 
 ## Answering from the passages
 
-The [QMD host](qmd-evidence.md) with its defaults puts the right section first for 29
-of the 35 questions and in its three passages for all 35. Two runs of one language
-model then answered all 45 questions from those passages alone, without knowing
-which had answers. One run saw page dates and `superseded_by`; the other did not.
+The [QMD host](qmd-evidence.md) with its defaults puts the right section in its three
+passages for all 45 questions. Three runs of one language model then answered all 55
+from the same passages, without knowing which had answers. They differed only in
+what the host told them about each page.
 
-Both cited the right section for all 35 and declined all 10 without an answer. So
-three passages and a careful reader are enough here, but **this does not show that
-the replacement notices help**: the outdated notes give themselves away with titles
-such as "Tape backups" and "Alarm panel (old)". Showing a benefit needs outdated
-notes that look current.
+All three cited the right section for the first 35 answerable questions and declined
+all 10 without an answer. The other 10 are *disguised*: two notes give different
+answers, nothing in the text says which is current, and the newer one declares
+`supersedes`. In half of those pairs the outdated note was edited last, as happens
+when someone fixes a typo.
+
+| The reader saw | Cited the current note | Cited the outdated note |
+| --- | --- | --- |
+| Text only | 2 of 10 | 8 |
+| Text, `date` and `updated` | 5 of 10 | 5 |
+| Text, dates and `superseded_by` | 10 of 10 | 0 |
+
+- **Without help the reader noticed but could not choose.** It said the notes disagree
+  every time, and cited whichever came first.
+- **Dates misled it exactly when the outdated note had the later `updated`.**
+- **The declaration settled all ten**, and it answered without hedging.
+
+This only helps where an author declares the replacement. When the outdated note
+gives itself away, as "Tape backups" does, the reader manages without it.
 
 ## Limits
 
 One author wrote the vault, questions and labels, and one language model wrote the
-keyword queries from the questions alone. The vault is small: a perfect top 3 means
+keyword queries from the questions alone. The disguised pairs are built to be
+undecidable from the text, and how often dates mislead was chosen, not observed, so
+they show what a declaration can do, not how often a real vault needs one. Each
+reader ran once. The vault is small: a perfect top 3 means
 these questions are too easy to separate the semantic modes, not that search is
 solved. Treat differences of
 two or three questions as noise, and repeat this on a real vault before relying on it.

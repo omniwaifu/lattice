@@ -128,22 +128,24 @@ error / **silently wrong**. Only the last category is urgent.
 
 ### 2. Retrieval benchmark before any retrieval feature
 
-- [x] Scoring tool and a synthetic vault (2026-12-25): 49 notes, 45 questions covering
+- [x] Scoring tool and a synthetic vault (2026-12-25): 69 notes, 55 questions covering
       paraphrases, renamed notes, superseded facts, and facts that exist only in
       draft or uncollected notes. See [the benchmark](docs/retrieval-benchmark.md).
 - [x] Score the lexical + abstention host. With keyword queries: 17 correct ready,
-      5 wrong ready, 14 needless abstain, 9 correct abstain. With the question as
+      7 wrong ready, 22 needless abstain, 9 correct abstain. With the question as
       asked it finds nothing.
-- [x] Baseline: QMD over the same export. It ranks the right section first for 30 of
-      35 questions against 20, and for 11 of 12 paraphrases against 6. That favours
+- [x] Baseline: QMD over the same export. It ranks the right section first for 32 of
+      45 questions against 22, and for 10 of 12 paraphrases against 6. That favours
       interop (emit what QMD ingests) over embeddings in MoonBit. QMD does not know
       which note is current and always returns something, so `supersedes` context
       and abstention are still Lattice's part.
 - [x] QMD host over the export (`examples/qmd_evidence`): QMD ranks, Lattice supplies
-      checked citations and `superseded_by`, and stale rankings are refused. A model
-      reading its three passages got 45 of 45 with or without the notices.
+      checked citations and `superseded_by`, and stale rankings are refused.
       See [semantic search with QMD](docs/qmd-evidence.md).
-- [ ] Add outdated notes that look current, to test whether `superseded_by` helps.
+- [x] Test whether `superseded_by` helps. On ten pairs that nothing in the text
+      settles, a model cited the current note for 2 from text alone, 5 with dates
+      and 10 with the declaration. It never changed ranking.
+- [ ] Find replacements an author forgot to declare. Dates cannot stand in for them.
 - [ ] Repeat on a real vault before building on this; the synthetic one is small and
       has a single author. Keep the question set and labels local (they describe
       private content). Only aggregate numbers and synthetic reproductions go in
