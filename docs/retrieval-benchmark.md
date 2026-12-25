@@ -133,6 +133,41 @@ when someone fixes a typo.
 This only helps where an author declares the replacement. When the outdated note
 gives itself away, as "Tape backups" does, the reader manages without it.
 
+## Finding undeclared replacements
+
+`scripts/find-similar-sections.mjs` lists pairs of notes with similarly worded
+sections, so a person or an agent can declare `supersedes`, correct a note or merge two.
+
+```sh
+node scripts/find-similar-sections.mjs "$export_dir/content-index.json"
+```
+
+It compares words, giving rare ones more weight, and shows up to three pairs of
+sections for each pair of notes. `--limit N` changes how many pairs it lists (20 by
+default) and `--format json` gives the complete text. Pairs already connected by
+`supersedes`, directly or through other notes, are left out. It writes nothing, and
+its output quotes the notes. **A listed pair is not an error**: the script cannot
+tell whether two notes disagree or which is current.
+
+The synthetic vault has 14 pairs of notes where one corrects the other. This is how
+many appear in the list when none is declared:
+
+| Outdated notes | In the first 20 | In the first 50 |
+| --- | --- | --- |
+| As written, often close to the current note's wording | 14 | 14 |
+| Rewritten in different words by a model that had not seen the current notes | 10 | 14 |
+
+- **Embeddings did not do better.** On the rewritten notes, a prototype using QMD's
+  vectors found 11 pairs in its first 20, as did the prototype of this script. The
+  script therefore needs no model.
+- **An agent could judge the list.** Given the 50 pairs from the rewritten vault, a
+  language model reported all 14, though it was unsure of one, and one other pair
+  whose advice about offcuts does differ.
+- **It still could not always say which note is current.** It answered "cannot tell"
+  for the five pairs where the outdated note was edited last. Ask the author.
+- **On prose without corrections, the list is mostly noise.** Lattice's own docs and
+  a small blog gave a full list of notes that are merely about related things.
+
 ## Limits
 
 One author wrote the vault, questions and labels, and one language model wrote the

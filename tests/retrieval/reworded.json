@@ -1,0 +1,58 @@
+{
+  "spray-booth": {
+    "title": "Painting day notes",
+    "body": "## Before you start\n\nTurn the extractor on first and let it run for a bit. Hang your pieces so you can walk round them, because reaching over wet paint never ends well.\n\n## Filters\n\nThe mats that catch the overspray need changing once they've done twenty hours of spraying. Fresh ones are kept on top of the booth, so you'll probably want the step stool.\n\n## Afterwards\n\nClean your gun straight away, not after a cup of tea."
+  },
+  "parking": {
+    "title": "Coming by car",
+    "body": "## Where to put it\n\nI drove round the block twice on my first visit, so for anyone else: you can park in the yard round the back of the bakery. It's handy if you're lugging tools or a half-finished chair.\n\n## Don't get stuck\n\nThe gate is only open until ten at night. If you're planning a late one, move the car out before then."
+  },
+  "lockers": {
+    "title": "Somewhere to keep my stuff",
+    "body": "## Storage\n\n- 4 euros per month for a locker\n- gets taken together with your membership payment\n- no lock supplied, bring a padlock of your own"
+  },
+  "meeting-room": {
+    "title": "Organising a small group session",
+    "body": "## Getting a space\n\nIf you want the room with the big table for a planning evening, there's a paper calendar hanging next to the door of the meeting room. Put your name down on the day you want and it's yours.\n\n## On the day\n\nBring your own marker pens, the ones in there are usually dried out. Wipe the whiteboard and push the chairs back in when you're finished."
+  },
+  "timber-deliveries": {
+    "title": "Wood shop odds and ends",
+    "body": "## Offcuts\n\nShort bits go in the bin by the mitre saw. Anything longer than your arm is worth putting back on the rack.\n\n## When new wood arrives\n\nThe truck with the boards turns up on Tuesday mornings, somewhere between eight and ten. Getting it all off takes two people, so don't try it alone.\n\n## Stacking\n\nPut spacers between the boards so air can get round them."
+  },
+  "resin-printing": {
+    "title": "What to do once a resin print comes off the plate",
+    "body": "## Wash\n\nGloves on. Four minutes in the tub of IPA, then leave it until it's properly dry.\n\n## Harden\n\nSix minutes under the UV lamp in total. Flip the piece over one time along the way so both sides get some light.\n\n## Tip\n\nSnip the supports carefully, the little stubs fly everywhere."
+  },
+  "guests": {
+    "title": "Bringing friends along",
+    "body": "## How many\n\nI asked about this because my sister and her kids wanted to see the place. Each member can have three visitors with them at once, no more than that.\n\n## At the door\n\nEveryone you bring has to put their name in the book next to the entrance. Takes ten seconds, and the kids enjoyed doing it."
+  },
+  "heat-press": {
+    "title": "T-shirt printing, settings that work",
+    "body": "## Vinyl onto cotton\n\n165 degrees C, 20 seconds. Pull the backing off while it's still warm.\n\n## Remember\n\nMirror the design before cutting!"
+  },
+  "coolant": {
+    "title": "Metal corner: things I keep forgetting",
+    "body": "## Chuck key\n\nNever leave it in the chuck. Not even for a second.\n\n## Topping up the cutting fluid\n\nFor the metal lathe, mix it 1:20, meaning one part of the concentrate and twenty of water. I use a small jug for the concentrate and count out the water with the same jug.\n\n## Swarf\n\nBrush, not fingers."
+  },
+  "handover": {
+    "title": "Last one in the building",
+    "body": "## Quick look round\n\nWindows shut, taps off, nobody still in the back with headphones on.\n\n## Power and door\n\nFlip the main breaker that feeds the machines to off. Once that's done, lock up at the front door. Do it in that order."
+  },
+  "membership-fees-2025": {
+    "title": "What it costs to join",
+    "body": "## Monthly price\n\nA friend asked me what I pay, so I wrote it down. The normal rate is thirty-two euros per month. If you're a student or out of work it's half that, sixteen euros.\n\n## Is it worth it?\n\nFor me, yes. I'd spend more than that on one decent saw blade."
+  },
+  "alarm-old-panel": {
+    "title": "Setting the alarm without panicking",
+    "body": "## Arming it\n\nWhoever leaves last presses the star key and keeps it down for 3 seconds. From then you've got forty-five seconds to get out, which is plenty if your coat is already on.\n\n## If it goes off by mistake\n\nPhone Securis within 5 minutes and tell them the site password. Stay calm, they're used to it."
+  },
+  "backups-tape": {
+    "title": "How our computer files are kept safe",
+    "body": "## The weekly copy\n\nOn Friday nights everything gets written to tape, a complete copy every week. Bashir takes the tape home with him, so there's always one that isn't in the building.\n\n## Getting things back\n\n1. Put in the most recent tape\n2. Start the restore tool\n3. Find something else to do, it takes around six hours"
+  },
+  "laser-materials": {
+    "title": "Laser cutter cheat sheet from my box project",
+    "body": "## Numbers that cut clean through\n\n- Birch ply, 3 mm: speed 18 mm/s, power 65%\n- Cast acrylic, 5 mm: speed 9 mm/s, power 70%\n\n## Other bits\n\nCheck the focus before each new sheet, and do a tiny test square in the corner first. Stay with it while it's running."
+  }
+}

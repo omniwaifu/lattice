@@ -57,6 +57,7 @@ for fixture in \
   check-private-coverage \
   check-recursive-collections \
   check-retrieval-evaluation \
+  check-similar-sections \
   check-qmd-evidence \
   check-vault-acceptance
 do

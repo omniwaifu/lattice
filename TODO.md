@@ -145,7 +145,11 @@ error / **silently wrong**. Only the last category is urgent.
 - [x] Test whether `superseded_by` helps. On ten pairs that nothing in the text
       settles, a model cited the current note for 2 from text alone, 5 with dates
       and 10 with the declaration. It never changed ranking.
-- [ ] Find replacements an author forgot to declare. Dates cannot stand in for them.
+- [x] Find replacements an author forgot to declare: `scripts/find-similar-sections.mjs`
+      lists similarly worded notes for a reader to judge. Word overlap did as well as
+      QMD's embeddings, so it needs no model. It never decides which note is current.
+- [ ] Before that becomes part of `check`: see how noisy it is on a real vault, and
+      let a reviewed pair be marked as fine so it stops coming back.
 - [ ] Repeat on a real vault before building on this; the synthetic one is small and
       has a single author. Keep the question set and labels local (they describe
       private content). Only aggregate numbers and synthetic reproductions go in
