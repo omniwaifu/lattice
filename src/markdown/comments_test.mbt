@@ -4,9 +4,15 @@ test "obsidian comments are removed inline and across lines" {
   assert_eq(@markdown.strip_comments("text %%hidden%%\nnext"), "text\nnext")
   assert_eq(@markdown.strip_comments("%%hidden%% text"), "text")
   assert_eq(@markdown.strip_comments("  %%hidden%%    text"), "  text")
-  assert_eq(@markdown.strip_comments("a\n\n%%\nsecret\nlines\n%%\n\nb"), "a\n\n\n\nb")
+  assert_eq(
+    @markdown.strip_comments("a\n\n%%\nsecret\nlines\n%%\n\nb"),
+    "a\n\n\n\nb",
+  )
   assert_eq(@markdown.strip_comments("no comment"), "no comment")
-  assert_eq(@markdown.strip_comments("emoji 😀 %%x%% 😀"), "emoji 😀  😀")
+  assert_eq(
+    @markdown.strip_comments("emoji 😀 %%x%% 😀"),
+    "emoji 😀  😀",
+  )
 }
 
 ///|
@@ -17,8 +23,14 @@ test "comment markers in code stay literal" {
     @markdown.strip_comments("```\n%%kept%%\n```\n%%gone%%"),
     "```\n%%kept%%\n```\n",
   )
-  assert_eq(@markdown.strip_comments("    %%indented code%%"), "    %%indented code%%")
-  assert_eq(@markdown.strip_comments("> ```\n> %%kept%%\n> ```"), "> ```\n> %%kept%%\n> ```")
+  assert_eq(
+    @markdown.strip_comments("    %%indented code%%"),
+    "    %%indented code%%",
+  )
+  assert_eq(
+    @markdown.strip_comments("> ```\n> %%kept%%\n> ```"),
+    "> ```\n> %%kept%%\n> ```",
+  )
   // An unmatched backtick is ordinary text, so the comment still applies.
   assert_eq(@markdown.strip_comments("a ` b %%c%%"), "a ` b")
   // A code span cannot reach past a blank line.
@@ -61,10 +73,19 @@ test "comments produce no links, embeds, headings or text" {
 ///|
 test "display math and raw HTML blocks keep %% literally; inline math does not" {
   let math = "$$\nx = 1 %% LaTeX comment\n$$\n\nafter %%hidden%%"
-  assert_eq(@markdown.strip_comments(math), "$$\nx = 1 %% LaTeX comment\n$$\n\nafter")
+  assert_eq(
+    @markdown.strip_comments(math),
+    "$$\nx = 1 %% LaTeX comment\n$$\n\nafter",
+  )
   assert_false(@markdown.has_unterminated_comment(math))
   let html = "<div title=\"100%%\">\n</div>\n\ntext %%gone%%"
-  assert_eq(@markdown.strip_comments(html), "<div title=\"100%%\">\n</div>\n\ntext")
+  assert_eq(
+    @markdown.strip_comments(html),
+    "<div title=\"100%%\">\n</div>\n\ntext",
+  )
   // Inline math follows a loose rule, so a comment in it is still removed.
-  assert_eq(@markdown.strip_comments("costs $5 %%secret%% and $6"), "costs $5  and $6")
+  assert_eq(
+    @markdown.strip_comments("costs $5 %%secret%% and $6"),
+    "costs $5  and $6",
+  )
 }

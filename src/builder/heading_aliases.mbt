@@ -46,7 +46,7 @@ fn heading_alias_reserved_ids(
       return None
     }
     let lower = buf.to_string().to_lower()
-    let at = fn(index : Int) { @strutil.char_at(lower, index) }
+    let at = fn(index : Int32) { @strutil.char_at(lower, index) }
     let mut i = 0
     while lower[i:].find("=") is Some(offset) {
       let equals = i + offset
@@ -58,7 +58,11 @@ fn heading_alias_reserved_ids(
       }
       let mut start = end
       while start > 0 &&
-            (at(start - 1).is_ascii_alphabetic() || at(start - 1) == '-' || at(start - 1) == ':') {
+            (
+              at(start - 1).is_ascii_alphabetic() ||
+              at(start - 1) == '-' ||
+              at(start - 1) == ':'
+            ) {
         start = start - 1
       }
       let name = lower[start:end].to_owned()
@@ -80,8 +84,12 @@ fn heading_alias_reserved_ids(
       let value_start = pos
       while pos < lower.length() {
         let c = at(pos)
-        if quote is Some(q) && c == q { break }
-        if quote is None && (c.is_whitespace() || c == '>') { break }
+        if quote is Some(q) && c == q {
+          break
+        }
+        if quote is None && (c.is_whitespace() || c == '>') {
+          break
+        }
         pos = pos + 1
       }
       let value = lower[value_start:pos].to_owned()

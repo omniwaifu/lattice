@@ -43,7 +43,6 @@ test "recognized headers never fall back, including duplicate keys" {
       _ => fail("recognized invalid headers must remain errors")
     }
   }
-
 }
 
 ///|

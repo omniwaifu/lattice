@@ -37,25 +37,38 @@ test "links to Markdown sources publish as page URLs" {
   defer publication_cleanup(config)
   let built = @builder.build(config, @cache.empty(config.output_dir))
   assert_eq(built.errors, 0)
-  let alpha = @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html")
-  assert_true(alpha.contains("<a href=\"/posts/cloud/index/#setup\">Cloud</a>"), msg=alpha)
-  assert_true(alpha.contains("<a href=\"/posts/cloud/index/#nope\">Wrong fragment</a>"))
+  let alpha = @fs.read_file_to_string(
+    config.output_dir + "/posts/alpha/index.html",
+  )
+  assert_true(
+    alpha.contains("<a href=\"/posts/cloud/index/#setup\">Cloud</a>"),
+    msg=alpha,
+  )
+  assert_true(
+    alpha.contains("<a href=\"/posts/cloud/index/#nope\">Wrong fragment</a>"),
+  )
   // Unresolved and unpublished sources are left as written.
   assert_true(alpha.contains("<a href=\"Missing.md\">Missing</a>"))
   assert_true(alpha.contains("<a href=\"Hidden.md\">Draft</a>"))
   assert_true(alpha.contains("<a href=\"../beta/\">Page URL</a>"))
   assert_true(alpha.contains("<code>[Code](beta.md)</code>"))
-  let cloud = @fs.read_file_to_string(config.output_dir + "/posts/cloud/index/index.html")
+  let cloud = @fs.read_file_to_string(
+    config.output_dir + "/posts/cloud/index/index.html",
+  )
   assert_true(cloud.contains("<a href=\"/posts/alpha/\">Up</a>"), msg=cloud)
-  assert_true(cloud.contains("<a href=\"/posts/r-&amp;-d/#lab\">Lab</a>"), msg=cloud)
+  assert_true(
+    cloud.contains("<a href=\"/posts/r-&amp;-d/#lab\">Lab</a>"),
+    msg=cloud,
+  )
 }
 
 ///|
 test "the local link audit judges source links by their published page" {
   let config = source_links_fixture("source_links_audit")
   defer publication_cleanup(config)
-  let messages = @builder.check(config, local_links=true).violations
-    .map(v => v.message)
+  let messages = @builder.check(config, local_links=true).violations.map(v => {
+    v.message
+  })
   let expected = [
     "local link 'Cloud/index.md#nope': fragment 'nope' not found in published page '/posts/cloud/index/'",
     "local link 'Hidden.md': destination '/posts/alpha/Hidden.md' is not in the publication plan",
@@ -66,6 +79,9 @@ test "the local link audit judges source links by their published page" {
     assert_true(messages.contains(message), msg=message)
   }
   // With drafts included, the draft becomes a published target.
-  let drafts = @builder.check({ ..config, include_drafts: true }, local_links=true).violations
+  let drafts = @builder.check(
+      { ..config, include_drafts: true, },
+      local_links=true,
+    ).violations
   assert_eq(drafts.length(), 2)
 }

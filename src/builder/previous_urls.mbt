@@ -2,23 +2,30 @@
 /// A URL the site published before, with its position in the file listing it.
 priv struct PreviousUrl {
   url : String
-  line : Int
+  line : Int32
 }
 
 ///|
 /// Read previously published URLs from a sitemap, or from plain text with one
 /// URL or root-relative path per line. Nothing is fetched, so a sitemap index
 /// is refused rather than treated as an empty list.
-fn parse_previous_urls(text : String) -> Result[Array[PreviousUrl], (Int?, String)] {
-  let text = text.strip_prefix("\u{feff}").map(rest => rest.to_owned()).unwrap_or(text)
+fn parse_previous_urls(
+  text : String,
+) -> Result[Array[PreviousUrl], (Int32?, String)] {
+  let text = text
+    .strip_prefix("\u{feff}")
+    .map(rest => rest.to_owned())
+    .unwrap_or(text)
   let found : Array[PreviousUrl] = []
   if text.trim_start().has_prefix("<") {
     if text.contains("<sitemapindex") {
-      return Err((None, "this is a sitemap index; pass one of the sitemaps it lists"))
+      return Err(
+        (None, "this is a sitemap index; pass one of the sitemaps it lists"),
+      )
     }
     let mut cursor = 0
     let mut line = 1
-    fn line_at(position : Int, from : Int, line : Int) -> Int {
+    fn line_at(position : Int32, from : Int32, line : Int32) -> Int32 {
       line + text[from:position].iter().filter(c => c == '\n').count()
     }
 
@@ -48,7 +55,7 @@ fn parse_previous_urls(text : String) -> Result[Array[PreviousUrl], (Int?, Strin
         Some(rest) => rest.trim_end(chars="]>").trim().to_owned()
         None => @strutil.strip_html_tags(raw).trim().to_owned()
       }
-      found.push({ url, line })
+      found.push({ url, line, })
       line = line_at(end, cursor, line)
       cursor = end
     }
@@ -58,12 +65,17 @@ fn parse_previous_urls(text : String) -> Result[Array[PreviousUrl], (Int?, Strin
       line = line + 1
       let url = raw.trim().to_owned()
       if url != "" {
-        found.push({ url, line })
+        found.push({ url, line, })
       }
     }
   }
   if found.is_empty() {
-    return Err((None, "no URLs found; expected a sitemap with <loc> entries, or one URL per line"))
+    return Err(
+      (
+        None,
+        "no URLs found; expected a sitemap with <loc> entries, or one URL per line",
+      ),
+    )
   }
   for entry in found {
     if previous_url_path(entry.url) is None {
@@ -109,7 +121,7 @@ fn check_previous_urls(
   urls : Array[PreviousUrl],
   config : BuildConfig,
   output : OutputPlan,
-  failures? : PageFailures? = None,
+  failures~ : PageFailures? = None,
 ) -> Array[@diagnostic.Diagnostic] {
   let found : Array[@diagnostic.Diagnostic] = []
   let files : Map[String, Bool] = Map([])
@@ -119,7 +131,9 @@ fn check_previous_urls(
     let key = output_path_key(file.0)
     files.set(key, true)
     if output.origins[index] is Page(source) && key.has_suffix("/index.html") {
-      let name = @path.Path(@path.Path(key).dirname().to_string()).basename().to_owned()
+      let name = @path.Path(@path.Path(key).dirname().to_string())
+        .basename()
+        .to_owned()
       let sources = names.get_or_init(name, () => [])
       if !sources.contains(source) {
         sources.push(source)
@@ -135,7 +149,9 @@ fn check_previous_urls(
     }
     seen.set(full, true)
     let problem = if full.contains("?") {
-      Some("depends on a query string, which a static site cannot serve or redirect")
+      Some(
+        "depends on a query string, which a static site cannot serve or redirect",
+      )
     } else {
       match local_link_destination(full, "/", base) {
         Err(error) if error == outside_base_path =>
@@ -145,7 +161,9 @@ fn check_previous_urls(
         Ok(Some((url, _))) => {
           let exact = output_path_key(config.output_dir + url)
           let directory = output_path_key(
-            config.output_dir + url.trim_end(chars="/").to_owned() + "/index.html",
+            config.output_dir +
+            url.trim_end(chars="/").to_owned() +
+            "/index.html",
           )
           if (files.contains(exact) && !url.has_suffix("/")) ||
             files.contains(directory) ||
@@ -156,7 +174,10 @@ fn check_previous_urls(
             let name = @path.Path(url.trim_end(chars="/").to_owned())
               .basename()
               .to_owned()
-            let name = name.strip_suffix(".html").map(v => v.to_owned()).unwrap_or(name)
+            let name = name
+              .strip_suffix(".html")
+              .map(v => v.to_owned())
+              .unwrap_or(name)
             let target = match names.get(name) {
               Some([source]) => "'" + source + "', which has the same name"
               _ => "the note that replaces it"

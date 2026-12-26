@@ -2,7 +2,7 @@
 /// Start the HTTP dev server on the given port, serving files from root.
 /// Returns true on success, false if the port is already in use or root is invalid.
 #borrow(root)
-extern "C" fn serve_start_ffi(port : Int, root : Bytes) -> Int = "lattice_serve_start"
+extern "C" fn serve_start_ffi(port : Int32, root : Bytes) -> Int32 = "lattice_serve_start"
 
 ///|
 /// Push a Server-Sent Event reload signal to all connected browser clients.
@@ -14,7 +14,7 @@ extern "C" fn serve_stop_ffi() -> Unit = "lattice_serve_stop"
 
 ///|
 /// Returns true if the server is currently running.
-extern "C" fn serve_is_running_ffi() -> Int = "lattice_serve_is_running"
+extern "C" fn serve_is_running_ffi() -> Int32 = "lattice_serve_is_running"
 
 ///|
 fn string_to_utf8_serve(s : String) -> Bytes {
@@ -45,7 +45,7 @@ fn string_to_utf8_serve(s : String) -> Bytes {
 }
 
 ///|
-pub fn start(port : Int, root : String) -> Bool {
+pub fn start(port : Int32, root : String) -> Bool {
   serve_start_ffi(port, string_to_utf8_serve(root)) != 0
 }
 

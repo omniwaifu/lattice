@@ -8,20 +8,26 @@ fn add_link_suggestions(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Unit {
   if !violations.any(v => v.kind == @lint.BrokenWikilink) ||
     violations.any(v => v.kind == @lint.DuplicateSlug) {
     return
   }
-  let final_slots : Map[String, Int] = Map([])
+  let final_slots : Map[String, Int32] = Map([])
   for index, (path, _) in output.files {
     final_slots.set(path, index)
   }
   let source_paths : Map[String, String] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+      if source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          parsed~,
+        ) {
         source_paths.set(source.slug, source.path)
       }
     }
@@ -50,10 +56,23 @@ fn add_link_suggestions(
   }
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+      if !source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          parsed~,
+        ) {
         continue
       }
-      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match
+        parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
         Ok(fm) => fm.body
         Err(_) => continue
       }

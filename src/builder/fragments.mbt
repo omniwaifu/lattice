@@ -3,9 +3,9 @@
 /// quoted attributes and raw/RCDATA text, including script's fake markup.
 fn published_html_fragments(
   html : String,
-  on_tag? : (Int, String, String?, String?) -> Unit = fn(_, _, _, _) { () },
+  on_tag~ : (Int32, String, String?, String?) -> Unit = fn(_, _, _, _) { () },
 ) -> Map[String, Bool] {
-  let starts : Array[Int] = []
+  let starts : Array[Int32] = []
   for i = 0; i < html.length(); i = i + 1 {
     if @strutil.char_at(html, i) == '<' {
       starts.push(i)
@@ -163,9 +163,9 @@ fn check_output_wikilinks(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
-  lint_drafts? : Bool = false,
-  parsed? : ParsedSources? = None,
-  failures? : PageFailures? = None,
+  lint_drafts~ : Bool = false,
+  parsed~ : ParsedSources? = None,
+  failures~ : PageFailures? = None,
 ) -> Unit {
   let final_paths : Map[String, Bool] = Map([])
   for (path, _) in output.files {
@@ -176,18 +176,27 @@ fn check_output_wikilinks(
       let visible = source_is_visible(
         source,
         config.include_drafts,
-        allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+          Some(true),
         parsed~,
       )
       if !visible && !lint_drafts {
         continue
       }
-      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match
+        parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
         Ok(fm) => fm.body
         Err(_) => continue
       }
       let (links, errors) = @wikilink.resolve(
-        @wikilink.extract(body, source.path), page_index,
+        @wikilink.extract(body, source.path),
+        page_index,
       )
       for error in errors {
         let (line, column) = fragment_link_location(source.content, error.link)
@@ -209,24 +218,36 @@ fn check_output_wikilinks(
         if link.url.contains("#") {
           continue
         }
-        let path = output_path_key(config.output_dir + public_url_output_path(link.url))
+        let path = output_path_key(
+          config.output_dir + public_url_output_path(link.url),
+        )
         if !final_paths.contains(path) &&
-          !(failures is Some(failures) && failures.unknown(link.url, heading=false)) {
+          !(failures is Some(failures) &&
+          failures.unknown(link.url, heading=false)) {
           let (line, column) = fragment_link_location(source.content, link.raw)
           violations.push({
             path: source.path,
             line,
             column,
             kind: @lint.BrokenWikilink,
-            message: "[[" + link.raw.target + "]]: destination '" +
-            link.url + "' is not in the publication plan",
+            message: "[[" +
+            link.raw.target +
+            "]]: destination '" +
+            link.url +
+            "' is not in the publication plan",
           })
         }
       }
     }
   }
   check_output_fragments(
-    collections, page_index, source_urls, config, output, violations, parsed~,
+    collections,
+    page_index,
+    source_urls,
+    config,
+    output,
+    violations,
+    parsed~,
     failures~,
   )
 }
@@ -239,8 +260,8 @@ fn check_output_fragments(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
-  parsed? : ParsedSources? = None,
-  failures? : PageFailures? = None,
+  parsed~ : ParsedSources? = None,
+  failures~ : PageFailures? = None,
 ) -> Unit {
   let final_files : Map[String, OutputContents] = Map([])
   for (path, contents) in output.files {
@@ -249,10 +270,23 @@ fn check_output_fragments(
   let ids_by_path : Map[String, Map[String, Bool]] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+      if !source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          parsed~,
+        ) {
         continue
       }
-      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match
+        parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
         Ok(fm) => fm.body
         Err(_) => continue
       }
@@ -271,7 +305,9 @@ fn check_output_fragments(
         } else {
           page.to_owned()
         }
-        let path = output_path_key(config.output_dir + public_url_output_path(url))
+        let path = output_path_key(
+          config.output_dir + public_url_output_path(url),
+        )
         let ids = match ids_by_path.get(path) {
           Some(ids) => ids
           None => {
@@ -314,7 +350,7 @@ fn check_output_fragments(
 fn fragment_link_location(
   source : String,
   link : @wikilink.RawWikilink,
-) -> (Int?, Int?) {
+) -> (Int32?, Int32?) {
   let mut cursor = 0
   while cursor < source.length() {
     let start = @strutil.find_str(source, cursor, "[[", source.length())
@@ -341,11 +377,11 @@ fn fragment_link_location(
 /// Provenance comes from renderer offsets carried through verbatim template
 /// slots, never from matching heading labels or a second slug implementation.
 fn section_slot_offsets(
-  offsets : Array[Int?],
-  leading_h1_end : Int?,
-) -> Map[@template.TemplateSlot, Array[(Int, Int)]] {
-  let full : Array[(Int, Int)] = []
-  let trimmed : Array[(Int, Int)] = []
+  offsets : Array[Int32?],
+  leading_h1_end : Int32?,
+) -> Map[@template.TemplateSlot, Array[(Int32, Int32)]] {
+  let full : Array[(Int32, Int32)] = []
+  let trimmed : Array[(Int32, Int32)] = []
   let cut = leading_h1_end.unwrap_or(0)
   for index = 0; index < offsets.length(); index = index + 1 {
     if offsets[index] is Some(offset) {
@@ -365,13 +401,13 @@ fn section_slot_offsets(
 ///|
 fn section_fragment_candidates(
   html : String,
-  origins : Array[(Int, Int)],
-) -> Map[Int, String] {
-  let at : Map[Int, Int] = Map([])
+  origins : Array[(Int32, Int32)],
+) -> Map[Int32, String] {
+  let at : Map[Int32, Int32] = Map([])
   for (index, offset) in origins {
     at.set(offset, index)
   }
-  let candidates : Map[Int, String] = Map([])
+  let candidates : Map[Int32, String] = Map([])
   let mut select_depth = 0
   let mut noscript_depth = 0
   let mut plaintext = false
@@ -402,9 +438,9 @@ fn section_fragment_candidates(
 ///|
 fn unique_section_fragments(
   html : String,
-  candidates : Map[Int, String],
-) -> Map[Int, String] {
-  let counts : Map[String, Int] = Map([])
+  candidates : Map[Int32, String],
+) -> Map[Int32, String] {
+  let counts : Map[String, Int32] = Map([])
   let mut uncertain_entity = false
   let _ = published_html_fragments(html, on_tag=fn(_, _, id, name) {
     if id is Some(id) {
@@ -420,7 +456,7 @@ fn unique_section_fragments(
       counts.set(name, counts.get(name).unwrap_or(0) + 1)
     }
   })
-  let result : Map[Int, String] = Map([])
+  let result : Map[Int32, String] = Map([])
   // The shared scanner decodes basic/numeric entities, not every HTML named
   // reference or missing-semicolon recovery. Uncertain IDs cannot prove uniqueness.
   if uncertain_entity {

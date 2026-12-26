@@ -1,8 +1,8 @@
 ///|
 /// Half-open final HTML UTF-8 byte range and SHA-256 bindings for its indexed text.
 pub(all) struct PassageRetention {
-  start : Int
-  end : Int
+  start : Int32
+  end : Int32
   digest : String
   heading_digest : String
   body_digest : String
@@ -30,7 +30,7 @@ pub fn new_entry(
   collection : String,
   excerpt : String,
 ) -> SearchEntry {
-  { title, slug, url, tags, collection, excerpt }
+  { title, slug, url, tags, collection, excerpt, }
 }
 
 ///|
@@ -53,7 +53,7 @@ pub(all) struct ContentEntry {
   date : String
   description : String
   kind : String
-  reading_time : Int?
+  reading_time : Int32?
   body : String
 }
 
@@ -67,7 +67,7 @@ pub fn new_content_entry(
   date : String,
   description : String,
   kind : String,
-  reading_time : Int?,
+  reading_time : Int32?,
   body : String,
 ) -> ContentEntry {
   {
@@ -193,13 +193,13 @@ pub fn render_content_index_with_sections(
   headings : Map[String, Array[@markdown.TocEntry]],
   links : Map[String, Array[@wikilink.ResolvedWikilink]],
   sections : Map[String, Array[@markdown.TextSection]],
-  fragments? : Map[String, Map[Int, String]] = Map([]),
-  aliases? : Map[String, Array[String]] = Map([]),
-  updated_dates? : Map[String, String] = Map([]),
-  publication_digests? : Map[String, String] = Map([]),
-  retentions? : Map[String, Map[Int, PassageRetention]] = Map([]),
-  supersedes? : Map[String, Array[(String, String)]] = Map([]),
-  evidence_times? : Map[String, Map[String, String]] = Map([]),
+  fragments~ : Map[String, Map[Int32, String]] = Map([]),
+  aliases~ : Map[String, Array[String]] = Map([]),
+  updated_dates~ : Map[String, String] = Map([]),
+  publication_digests~ : Map[String, String] = Map([]),
+  retentions~ : Map[String, Map[Int32, PassageRetention]] = Map([]),
+  supersedes~ : Map[String, Array[(String, String)]] = Map([]),
+  evidence_times~ : Map[String, Map[String, String]] = Map([]),
 ) -> String {
   render_content_entries(
     entries,
@@ -222,20 +222,22 @@ fn render_content_entries(
   headings : Map[String, Array[@markdown.TocEntry]]?,
   links : Map[String, Array[@wikilink.ResolvedWikilink]]?,
   sections : Map[String, Array[@markdown.TextSection]]?,
-  fragments? : Map[String, Map[Int, String]] = Map([]),
-  aliases? : Map[String, Array[String]] = Map([]),
-  updated_dates? : Map[String, String] = Map([]),
-  publication_digests? : Map[String, String] = Map([]),
-  retentions? : Map[String, Map[Int, PassageRetention]] = Map([]),
-  supersedes? : Map[String, Array[(String, String)]] = Map([]),
-  evidence_times? : Map[String, Map[String, String]] = Map([]),
+  fragments~ : Map[String, Map[Int32, String]] = Map([]),
+  aliases~ : Map[String, Array[String]] = Map([]),
+  updated_dates~ : Map[String, String] = Map([]),
+  publication_digests~ : Map[String, String] = Map([]),
+  retentions~ : Map[String, Map[Int32, PassageRetention]] = Map([]),
+  supersedes~ : Map[String, Array[(String, String)]] = Map([]),
+  evidence_times~ : Map[String, Map[String, String]] = Map([]),
 ) -> String {
   // Generated indexes overwrite authored pages at shared URLs. Do not advertise
   // authored navigation for any entry whose URL is occupied by such an index.
   let generated_urls : Map[String, Bool] = Map([])
   if headings is Some(_) || links is Some(_) || sections is Some(_) {
     for entry in entries {
-      if entry.kind == "collection_index" { generated_urls.set(entry.url, true) }
+      if entry.kind == "collection_index" {
+        generated_urls.set(entry.url, true)
+      }
     }
   }
   render_json_array(entries, fn(buf, entry) {
@@ -247,22 +249,29 @@ fn render_content_entries(
       entry.tags,
       entry.collection,
     )
-    if !generated_urls.contains(entry.url) && aliases.get(entry.url) is Some(names) && !names.is_empty() {
+    if !generated_urls.contains(entry.url) &&
+      aliases.get(entry.url) is Some(names) &&
+      !names.is_empty() {
       buf.write_string("    \"aliases\": ")
       write_tags(buf, names)
       buf.write_string(",\n")
     }
-    if !generated_urls.contains(entry.url) && publication_digests.get(entry.url) is Some(digest) {
-      buf.write_string("    \"publication\": {\"version\": 1, \"algorithm\": \"sha256\", \"digest\": ")
+    if !generated_urls.contains(entry.url) &&
+      publication_digests.get(entry.url) is Some(digest) {
+      buf.write_string(
+        "    \"publication\": {\"version\": 1, \"algorithm\": \"sha256\", \"digest\": ",
+      )
       @strutil.write_json_string(buf, digest)
       buf.write_string("},\n")
     }
-    if !generated_urls.contains(entry.url) && updated_dates.get(entry.url) is Some(value) {
+    if !generated_urls.contains(entry.url) &&
+      updated_dates.get(entry.url) is Some(value) {
       buf.write_string("    \"updated\": ")
       @strutil.write_json_string(buf, value)
       buf.write_string(",\n")
     }
-    if !generated_urls.contains(entry.url) && evidence_times.get(entry.url) is Some(times) {
+    if !generated_urls.contains(entry.url) &&
+      evidence_times.get(entry.url) is Some(times) {
       for field in ["observed_at", "valid_from", "valid_until"] {
         if times.get(field) is Some(value) {
           buf.write_string("    ")
@@ -273,10 +282,14 @@ fn render_content_entries(
         }
       }
     }
-    if !generated_urls.contains(entry.url) && supersedes.get(entry.url) is Some(targets) && !targets.is_empty() {
+    if !generated_urls.contains(entry.url) &&
+      supersedes.get(entry.url) is Some(targets) &&
+      !targets.is_empty() {
       buf.write_string("    \"supersedes\": [")
       for i = 0; i < targets.length(); i = i + 1 {
-        if i > 0 { buf.write_string(", ") }
+        if i > 0 {
+          buf.write_string(", ")
+        }
         let (url, title) = targets[i]
         buf.write_string("{\"url\": ")
         @strutil.write_json_string(buf, url)
@@ -311,7 +324,9 @@ fn render_content_entries(
         catalog.get(entry.url).unwrap_or([])
       }
       for i = 0; i < page_headings.length(); i = i + 1 {
-        if i > 0 { buf.write_string(", ") }
+        if i > 0 {
+          buf.write_string(", ")
+        }
         let heading = page_headings[i]
         buf.write_string("{\"level\": ")
         buf.write_string(heading.level.to_string())
@@ -325,7 +340,9 @@ fn render_content_entries(
     }
     if links is Some(catalog) {
       buf.write_string(",\n    \"links\": [")
-      let page_links = if generated_urls.contains(entry.url) { [] } else {
+      let page_links = if generated_urls.contains(entry.url) {
+        []
+      } else {
         catalog.get(entry.url).unwrap_or([])
       }
       let source_url = match entry.url.split_once("#") {
@@ -333,11 +350,15 @@ fn render_content_entries(
         None => entry.url
       }
       for i = 0; i < page_links.length(); i = i + 1 {
-        if i > 0 { buf.write_string(", ") }
+        if i > 0 {
+          buf.write_string(", ")
+        }
         let link = page_links[i]
         let url = if link.raw.target.has_prefix("#") {
           source_url + link.url
-        } else { link.url }
+        } else {
+          link.url
+        }
         buf.write_string("{\"target\": ")
         @strutil.write_json_string(buf, link.raw.target)
         buf.write_string(", \"url\": ")
@@ -349,12 +370,16 @@ fn render_content_entries(
       buf.write_char(']')
     }
     if sections is Some(catalog) {
-      let page_sections = if generated_urls.contains(entry.url) { [] } else {
+      let page_sections = if generated_urls.contains(entry.url) {
+        []
+      } else {
         catalog.get(entry.url).unwrap_or([])
       }
       buf.write_string(",\n    \"sections\": [")
       for i = 0; i < page_sections.length(); i = i + 1 {
-        if i > 0 { buf.write_string(", ") }
+        if i > 0 {
+          buf.write_string(", ")
+        }
         let section = page_sections[i]
         buf.write_string("{\"heading\": ")
         @strutil.write_json_string(buf, section.heading)
@@ -365,8 +390,11 @@ fn render_content_entries(
           buf.write_string(", \"fragment\": ")
           @strutil.write_json_string(buf, fragment)
         }
-        if retentions.get(entry.url) is Some(items) && items.get(i) is Some(binding) {
-          buf.write_string(", \"retention\": {\"version\": 1, \"algorithm\": \"sha256\", \"start\": ")
+        if retentions.get(entry.url) is Some(items) &&
+          items.get(i) is Some(binding) {
+          buf.write_string(
+            ", \"retention\": {\"version\": 1, \"algorithm\": \"sha256\", \"start\": ",
+          )
           buf.write_string(binding.start.to_string())
           buf.write_string(", \"end\": ")
           buf.write_string(binding.end.to_string())

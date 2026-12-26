@@ -26,7 +26,7 @@ pub(all) struct TagPage {
 pub(all) struct TagSummary {
   tag : String
   slug : String
-  count : Int
+  count : Int32
 }
 
 ///|
@@ -96,7 +96,7 @@ pub fn extract(
                   }
                   if !seen.contains(tag_slug) {
                     seen.set(tag_slug, true)
-                    tags.push({ value: tag_value, slug: tag_slug })
+                    tags.push({ value: tag_value, slug: tag_slug, })
                   }
                 }
               }
@@ -113,7 +113,7 @@ pub fn extract(
 }
 
 ///|
-pub fn render_page_tags(tags : Array[TagRef], base? : String = "") -> String {
+pub fn render_page_tags(tags : Array[TagRef], base~ : String = "") -> String {
   if tags.length() == 0 {
     return ""
   }
@@ -132,7 +132,7 @@ pub fn render_page_tags(tags : Array[TagRef], base? : String = "") -> String {
 }
 
 ///|
-pub fn render_tag_page(page : TagPage, base? : String = "") -> String {
+pub fn render_tag_page(page : TagPage, base~ : String = "") -> String {
   let out = StringBuilder()
   out.write_string("<main>\n")
   out.write_string("<h1>Tag: ")
@@ -157,15 +157,20 @@ pub fn render_tag_page(page : TagPage, base? : String = "") -> String {
 }
 
 ///|
+
 ///|
 /// Generated links carry the publication mount (`/wiki`); URLs stay relative
 /// to the publication root everywhere else.
 fn mounted(base : String, url : String) -> String {
-  if url.has_prefix("/") { base + url } else { url }
+  if url.has_prefix("/") {
+    base + url
+  } else {
+    url
+  }
 }
 
 ///|
-pub fn render_tag_index(index : TagIndex, base? : String = "") -> String {
+pub fn render_tag_index(index : TagIndex, base~ : String = "") -> String {
   let out = StringBuilder()
   out.write_string("<main>\n")
   out.write_string("<h1>Tags</h1>\n")

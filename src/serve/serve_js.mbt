@@ -4,7 +4,11 @@
 // native adapter's synchronous API. Builtin modules work in MoonBit ESM output.
 // No child process or additional dependency is installed. Process exit ends the
 // worker too. Files are read only from the configured output root.
-extern "js" fn serve_control_js(operation : String, port : Int, root : String) -> Bool =
+extern "js" fn serve_control_js(
+  operation : String,
+  port : Int32,
+  root : String,
+) -> Bool =
   #| function serveControl(operation, port, root) {
   #|   const key = Symbol.for('kurisu.lattice.serve.node.v1');
   #|   const previous = globalThis[key];
@@ -165,7 +169,7 @@ extern "js" fn serve_control_js(operation : String, port : Int, root : String) -
   #| }
 
 ///|
-pub fn start(port : Int, root : String) -> Bool {
+pub fn start(port : Int32, root : String) -> Bool {
   serve_control_js("start", port, root)
 }
 

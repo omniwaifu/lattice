@@ -1,6 +1,13 @@
 ///|
-fn alias_html(body : String, reserved? : Map[String, Bool]? = Some(Map([]))) -> String {
-  @markdown.render_with_leading_h1_boundary(body, Map([]), alias_reserved_ids=reserved).0.html
+fn alias_html(
+  body : String,
+  reserved~ : Map[String, Bool]? = Some(Map([])),
+) -> String {
+  @markdown.render_with_leading_h1_boundary(
+    body,
+    Map([]),
+    alias_reserved_ids=reserved,
+  ).0.html
 }
 
 ///|
@@ -46,7 +53,8 @@ test "GitHub-style aliases follow github-slugger for ASCII text" {
     let (body, expected) = case
     let html = alias_html(body)
     match expected {
-      Some(id) => assert_true(html.contains("<span id=\"" + id + "\"></span>"), msg=html)
+      Some(id) =>
+        assert_true(html.contains("<span id=\"" + id + "\"></span>"), msg=html)
       None => assert_false(html.contains("<span id="), msg=html)
     }
   }
@@ -56,41 +64,45 @@ test "GitHub-style aliases follow github-slugger for ASCII text" {
 test "an alias must name one heading and no existing ID" {
   let no_alias = [
     // Two headings share the GitHub fragment; the second is vue-js-2 here.
-    "## Vue.js\n\n## Vue.js\n",
-    "## Vue.js\n\n## Vue-js!\n\n## vue.JS\n",
+    "## Vue.js\n\n## Vue.js\n", "## Vue.js\n\n## Vue-js!\n\n## vue.JS\n",
     // Another heading's ID is the fragment.
-    "## Vue.js\n\n## VueJS\n",
+     "## Vue.js\n\n## VueJS\n",
     // A heading whose GitHub fragment is partly unknown could be the alias.
-    "## Vue.js\n\n## Vue.js—\n",
-    "## Vue.js\n\n## Vue.js™\n",
-    "## Vue.js\n\n## Vüe.js\n",
+     "## Vue.js\n\n## Vue.js—\n", "## Vue.js\n\n## Vue.js™\n", "## Vue.js\n\n## Vüe.js\n",
     "## R&amp;D.x\n\n## RD.x\n",
     // A footnote ID, top, and authored HTML or source text that names it.
-    "## fn-a.b\n\nText[^ab]\n\n[^ab]: Note\n",
-    "## To.p\n",
-    "## Vue.js\n\n<div id=\"vuejs\">Authored</div>\n",
-    "## Vue.js\n\n<a name='VueJS'></a>\n",
-    "## Vue.js\n\n<p id=vuejs>Authored</p>\n",
+     "## fn-a.b\n\nText[^ab]\n\n[^ab]: Note\n", "## To.p\n", "## Vue.js\n\n<div id=\"vuejs\">Authored</div>\n",
+    "## Vue.js\n\n<a name='VueJS'></a>\n", "## Vue.js\n\n<p id=vuejs>Authored</p>\n",
   ]
   for body in no_alias {
     assert_false(alias_html(body).contains("<span id="), msg=body)
   }
   // The other heading keeps its alias when only one of a pair is unsafe.
-  let html = alias_html("## Vue.js\n\n## Node.js\n\n<div id=\"nodejs\"></div>\n")
-  assert_true(html.contains("<h2 id=\"vue-js\"><span id=\"vuejs\"></span>Vue.js</h2>"))
+  let html = alias_html(
+    "## Vue.js\n\n## Node.js\n\n<div id=\"nodejs\"></div>\n",
+  )
+  assert_true(
+    html.contains("<h2 id=\"vue-js\"><span id=\"vuejs\"></span>Vue.js</h2>"),
+  )
   assert_true(html.contains("<h2 id=\"node-js\">Node.js</h2>"))
   // An unknown heading that cannot produce the fragment does not block it.
-  assert_true(alias_html("## Vue.js\n\n## Café\n").contains("<span id=\"vuejs\"></span>"))
+  assert_true(
+    alias_html("## Vue.js\n\n## Café\n").contains("<span id=\"vuejs\"></span>"),
+  )
   // A link to the fragment is not an ID and does not block it.
-  assert_true(alias_html("## Vue.js\n\n[Vue](#vuejs)\n").contains("<span id=\"vuejs\"></span>"))
+  assert_true(
+    alias_html("## Vue.js\n\n[Vue](#vuejs)\n").contains(
+      "<span id=\"vuejs\"></span>",
+    ),
+  )
 }
 
 ///|
 test "headings whose GitHub text differs get no alias" {
   for
     body in [
-      "## Café notes\n", "## Logo ![alt.png](/a.png)\n", "## See [[Other.Note]]\n", "## Line<br>break.x\n",
-      "## Price $x.y$\n", "## Cite[^n].x\n\n[^n]: n\n",
+      "## Café notes\n", "## Logo ![alt.png](/a.png)\n", "## See [[Other.Note]]\n",
+      "## Line<br>break.x\n", "## Price $x.y$\n", "## Cite[^n].x\n\n[^n]: n\n",
     ] {
     assert_false(alias_html(body).contains("<span id="), msg=body)
   }
@@ -99,10 +111,16 @@ test "headings whose GitHub text differs get no alias" {
 ///|
 test "reserved IDs and disabled aliases" {
   let body = "## Vue.js\n\n## Node.js\n"
-  let reserved = alias_html(body, reserved=Some(Map([("vuejs", true), ("lattice-search", true)])))
+  let reserved = alias_html(
+    body,
+    reserved=Some(Map([("vuejs", true), ("lattice-search", true)])),
+  )
   assert_false(reserved.contains("<span id=\"vuejs\">"))
   assert_true(reserved.contains("<span id=\"nodejs\"></span>"))
-  assert_eq(alias_html(body, reserved=None), "<h2 id=\"vue-js\">Vue.js</h2>\n<h2 id=\"node-js\">Node.js</h2>\n")
+  assert_eq(
+    alias_html(body, reserved=None),
+    "<h2 id=\"vue-js\">Vue.js</h2>\n<h2 id=\"node-js\">Node.js</h2>\n",
+  )
   // A page without such headings renders the same either way.
   let plain = "# Title\n\n## Setup\n\nText[^1]\n\n[^1]: Note\n"
   assert_eq(alias_html(plain), alias_html(plain, reserved=None))
@@ -114,6 +132,9 @@ test "nested headings get aliases in rendering order" {
   let html = alias_html(body)
   // The duplicate Vue.js blocks both aliases for it; Node.js keeps its own.
   assert_false(html.contains("<span id=\"vuejs\">"), msg=html)
-  assert_true(html.contains("<h3 id=\"node-js\"><span id=\"nodejs\"></span>Node.js</h3>"), msg=html)
+  assert_true(
+    html.contains("<h3 id=\"node-js\"><span id=\"nodejs\"></span>Node.js</h3>"),
+    msg=html,
+  )
   assert_true(html.contains("<h2 id=\"vue-js-2\">Vue.js</h2>"), msg=html)
 }

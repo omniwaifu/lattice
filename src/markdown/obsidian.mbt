@@ -70,9 +70,18 @@ fn block_id_attr(id : String) -> String {
 fn block_takes_id_attr(block : Block) -> Bool {
   match block {
     Paragraph(inlines) =>
-      !(inlines.length() == 1 && inlines[0] is Shortcode(call) && shortcode_is_block(call))
-    FencedCode(_, _) | Callout(_, _, _, _) | BlockQuote(_) | UnorderedList(_) |
-    OrderedList(_) | OrderedListFrom(_, _) | HRule | Table(_, _, _) | DefinitionList(_) => true
+      !(inlines.length() == 1 &&
+      inlines[0] is Shortcode(call) &&
+      shortcode_is_block(call))
+    FencedCode(_, _)
+    | Callout(_, _, _, _)
+    | BlockQuote(_)
+    | UnorderedList(_)
+    | OrderedList(_)
+    | OrderedListFrom(_, _)
+    | HRule
+    | Table(_, _, _)
+    | DefinitionList(_) => true
     Heading(_, _) | MathBlock(_) | HtmlBlock(_) => false
   }
 }
@@ -81,10 +90,16 @@ fn block_takes_id_attr(block : Block) -> Bool {
 /// Put the identifier on the rendered block's first start tag, or before the
 /// block as an empty anchor when the block cannot take the attribute.
 fn attach_block_id(block : Block, html : String, id : String) -> String {
-  if block_takes_id_attr(block) && html.has_prefix("<") && html.find(">") is Some(end) {
+  if block_takes_id_attr(block) &&
+    html.has_prefix("<") &&
+    html.find(">") is Some(end) {
     let tag = html[:end]
     if !tag.contains(" id=") {
-      let insert_at = if end > 0 && html[end - 1] == '/' { end - 1 } else { end }
+      let insert_at = if end > 0 && html[end - 1] == '/' {
+        end - 1
+      } else {
+        end
+      }
       return html[:insert_at].trim_end(chars=" ").to_owned() +
         block_id_attr(id) +
         (if insert_at < end { " " } else { "" }) +
@@ -106,7 +121,7 @@ pub fn image_embed_target(raw : String) -> String {
 ///|
 /// Obsidian embed options after the path: a final `300` or `300x200` sets the
 /// size, and any other text is the alt text, as in `![[chart.png|Sales|400]]`.
-fn image_embed_options(raw : String) -> (String?, (Int, Int?)?) {
+fn image_embed_options(raw : String) -> (String?, (Int32, Int32?)?) {
   guard raw.split_once("|") is Some((_, options)) else { return (None, None) }
   let parts = options.split("|").map(part => part.trim().to_owned()).collect()
   let size = match parts.last() {
@@ -121,13 +136,19 @@ fn image_embed_options(raw : String) -> (String?, (Int, Int?)?) {
 }
 
 ///|
-fn parse_embed_size(text : String) -> (Int, Int?)? {
-  fn dimension(part : StringView) -> Int? {
-    if part.length() == 0 || part.length() > 5 || !part.iter().all(c => c >= '0' && c <= '9') {
+fn parse_embed_size(text : String) -> (Int32, Int32?)? {
+  fn dimension(part : StringView) -> Int32? {
+    if part.length() == 0 ||
+      part.length() > 5 ||
+      !part.iter().all(c => c >= '0' && c <= '9') {
       return None
     }
     let value = @strutil.parse_positive_int(part.to_owned()).unwrap_or(0)
-    if value > 0 { Some(value) } else { None }
+    if value > 0 {
+      Some(value)
+    } else {
+      None
+    }
   }
 
   match text.split_once("x") {
@@ -164,7 +185,11 @@ pub fn is_note_embed(raw : String) -> Bool {
   extension.to_lower() == "md" ||
   extension.length() == 0 ||
   extension.length() > 8 ||
-  !extension.iter().all(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+  !extension
+  .iter()
+  .all(c => {
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+  })
 }
 
 ///|
@@ -185,7 +210,9 @@ pub fn inline_note_embeds(body : String) -> Array[String] {
     lines_of(preprocess_callout_next_line(strip_comments(body))),
   )
   fn record(inline : Inline) -> Unit {
-    if inline is ImageEmbed(raw) && is_note_embed(raw) { found.push(raw) }
+    if inline is ImageEmbed(raw) && is_note_embed(raw) {
+      found.push(raw)
+    }
   }
 
   fn check(blocks : Array[Block]) -> Unit {
@@ -212,7 +239,13 @@ pub fn inline_note_embeds(body : String) -> Array[String] {
   // Footnote text is inline, so an embed there is never on a line of its own.
   for footnote in footnotes {
     visit_inlines(
-      parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~),
+      parse_inlines_with_code_ranges(
+        footnote.text,
+        0,
+        footnote.text.length(),
+        None,
+        references~,
+      ),
       record,
     )
   }
@@ -222,19 +255,25 @@ pub fn inline_note_embeds(body : String) -> Array[String] {
 ///|
 /// The blocks an embed shows: the whole note, a heading and the blocks under it
 /// up to the next heading of the same or a higher level, or one `^id` block.
-fn select_embed_blocks(blocks : Array[Block], fragment : String?) -> Array[Block]? {
+fn select_embed_blocks(
+  blocks : Array[Block],
+  fragment : String?,
+) -> Array[Block]? {
   guard fragment is Some(fragment) else { return Some(blocks) }
   if fragment.has_prefix("^") {
-    return find_block_by_id(blocks, fragment[1:].to_owned()).map(block => [block])
+    return find_block_by_id(blocks, fragment[1:].to_owned()).map(block => {
+      [block]
+    })
   }
   // Number duplicate headings in rendering order, including headings inside
   // quotes and callouts, so `intro-2` selects the same heading its id names.
-  let counts : Map[String, Int] = Map([])
+  let counts : Map[String, Int32] = Map([])
   fn search(blocks : Array[Block]) -> Array[Block]? {
     for i, block in blocks {
       match block {
         Heading(level, inlines) => {
-          if next_heading_anchor(plain_text_inlines(inlines), counts) != fragment {
+          if next_heading_anchor(plain_text_inlines(inlines), counts) !=
+            fragment {
             continue
           }
           let selected = [block]
@@ -247,10 +286,14 @@ fn select_embed_blocks(blocks : Array[Block], fragment : String?) -> Array[Block
           return Some(selected)
         }
         BlockQuote(inner) | Callout(_, _, _, inner) =>
-          if search(inner) is Some(found) { return Some(found) }
+          if search(inner) is Some(found) {
+            return Some(found)
+          }
         UnorderedList(items) | OrderedList(items) | OrderedListFrom(_, items) =>
           for item in items {
-            if search(item.children) is Some(found) { return Some(found) }
+            if search(item.children) is Some(found) {
+              return Some(found)
+            }
           }
         _ => ()
       }
@@ -269,16 +312,27 @@ fn find_block_by_id(blocks : Array[Block], id : String) -> Block? {
       return Some(block)
     }
     match block {
-      Paragraph(inlines) if inlines.last() is Some(BlockId(own)) && own == id && inlines.length() > 1 =>
-        return Some(block)
+      Paragraph(inlines) if inlines.last() is Some(BlockId(own)) &&
+        own == id &&
+        inlines.length() > 1 => return Some(block)
       BlockQuote(inner) | Callout(_, _, _, inner) =>
-        if find_block_by_id(inner, id) is Some(found) { return Some(found) }
+        if find_block_by_id(inner, id) is Some(found) {
+          return Some(found)
+        }
       UnorderedList(items) | OrderedList(items) | OrderedListFrom(_, items) =>
         for item in items {
           if item.inlines.last() is Some(BlockId(own)) && own == id {
-            return Some(if block is UnorderedList(_) { UnorderedList([item]) } else { OrderedList([item]) })
+            return Some(
+              if block is UnorderedList(_) {
+                UnorderedList([item])
+              } else {
+                OrderedList([item])
+              },
+            )
           }
-          if find_block_by_id(item.children, id) is Some(found) { return Some(found) }
+          if find_block_by_id(item.children, id) is Some(found) {
+            return Some(found)
+          }
         }
       _ => ()
     }
@@ -298,22 +352,35 @@ pub fn render_note_embed(
   let (blocks, footnotes, references) = parse_document_blocks(
     lines_of(preprocess_callout_next_line(strip_comments(body))),
   )
-  guard select_embed_blocks(blocks, fragment) is Some(selected) else { return None }
-  let counts : HeadingIds = { counts: Map([]), aliases: Map([]), ids: false }
-  let fn_map : Map[String, Int] = Map([(embedded_footnotes, 0)])
+  guard select_embed_blocks(blocks, fragment) is Some(selected) else {
+    return None
+  }
+  let counts : HeadingIds = { counts: Map([]), aliases: Map([]), ids: false, }
+  let fn_map : Map[String, Int32] = Map([(embedded_footnotes, 0)])
   for i, footnote in footnotes {
     fn_map.set(footnote.label, i + 1)
   }
-  let rendered = render_blocks_with_issues(selected, wl, counts, fn_map, None, None)
+  let rendered = render_blocks_with_issues(
+    selected,
+    wl,
+    counts,
+    fn_map,
+    None,
+    None,
+  )
   let cited : Map[String, Bool] = Map([])
   visit_blocks(selected, fn(inline) {
-    if inline is FootnoteRef(label) { cited.set(label, true) }
+    if inline is FootnoteRef(label) {
+      cited.set(label, true)
+    }
   })
   let notes = footnotes.filter(note => cited.contains(note.label))
   if notes.is_empty() {
     return Some(rendered.html)
   }
-  Some(rendered.html + render_footnotes_section(notes, references, wl, fn_map).html)
+  Some(
+    rendered.html + render_footnotes_section(notes, references, wl, fn_map).html,
+  )
 }
 
 ///|
@@ -322,7 +389,9 @@ pub fn render_note_embed(
 pub fn note_embeds(body : String) -> Array[String] {
   let found : Array[String] = []
   visit_body_inlines(body, fn(inline) {
-    if inline is ImageEmbed(raw) && is_note_embed(raw) { found.push(raw) }
+    if inline is ImageEmbed(raw) && is_note_embed(raw) {
+      found.push(raw)
+    }
   })
   found
 }
@@ -334,10 +403,14 @@ pub fn note_embeds_in(body : String, fragment : String?) -> Array[String] {
   let (blocks, _, _) = parse_document_blocks(
     lines_of(preprocess_callout_next_line(strip_comments(body))),
   )
-  guard select_embed_blocks(blocks, fragment) is Some(selected) else { return [] }
+  guard select_embed_blocks(blocks, fragment) is Some(selected) else {
+    return []
+  }
   let found : Array[String] = []
   visit_blocks(selected, fn(inline) {
-    if inline is ImageEmbed(raw) && is_note_embed(raw) { found.push(raw) }
+    if inline is ImageEmbed(raw) && is_note_embed(raw) {
+      found.push(raw)
+    }
   })
   found
 }
@@ -345,17 +418,24 @@ pub fn note_embeds_in(body : String, fragment : String?) -> Array[String] {
 ///|
 /// Markdown link and image destinations in the part of a note an embed shows.
 /// The embedding page resolves them against its own URL.
-pub fn note_embed_destinations(body : String, fragment : String?) -> Array[String] {
+pub fn note_embed_destinations(
+  body : String,
+  fragment : String?,
+) -> Array[String] {
   let (blocks, footnotes, references) = parse_document_blocks(
     lines_of(preprocess_callout_next_line(strip_comments(body))),
   )
-  guard select_embed_blocks(blocks, fragment) is Some(selected) else { return [] }
+  guard select_embed_blocks(blocks, fragment) is Some(selected) else {
+    return []
+  }
   let found : Array[String] = []
   fn record(inline : Inline) -> Unit {
     match inline {
       Link(_, url) | Image(_, url) => found.push(url)
       Shortcode(call) =>
-        if shortcode_media_src(call) is Some(src) { found.push(src) }
+        if shortcode_media_src(call) is Some(src) {
+          found.push(src)
+        }
       _ => ()
     }
   }
@@ -363,12 +443,20 @@ pub fn note_embed_destinations(body : String, fragment : String?) -> Array[Strin
   visit_blocks(selected, record)
   let cited : Map[String, Bool] = Map([])
   visit_blocks(selected, fn(inline) {
-    if inline is FootnoteRef(label) { cited.set(label, true) }
+    if inline is FootnoteRef(label) {
+      cited.set(label, true)
+    }
   })
   for footnote in footnotes {
     if cited.contains(footnote.label) {
       visit_inlines(
-        parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~),
+        parse_inlines_with_code_ranges(
+          footnote.text,
+          0,
+          footnote.text.length(),
+          None,
+          references~,
+        ),
         record,
       )
     }

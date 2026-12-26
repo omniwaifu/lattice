@@ -25,10 +25,11 @@ test "schema fields with spaces validate their exact frontmatter keys" {
     .filter(v => v.path.has_suffix("/posts/beta.md"))
     .map(v => v.message)
   assert_eq(messages.length(), 3)
-  for prefix in [
-    "creation_date: unrecognized field", "modification date: unrecognized field",
-    "review date: expected Date",
-  ] {
+  for
+    prefix in [
+      "creation_date: unrecognized field", "modification date: unrecognized field",
+      "review date: expected Date",
+    ] {
     assert_true(messages.iter().any(m => m.has_prefix(prefix)), msg=prefix)
   }
 }

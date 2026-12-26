@@ -13,8 +13,8 @@ fn authored_source_url(collection_name : String, slug : String) -> String {
 fn register_note_aliases(
   collections : Array[CollectionSources],
   page_index : Map[String, String],
-  allow_missing_frontmatter? : Bool = false,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> Array[@lint.LintViolation] {
   let violations : Array[@lint.LintViolation] = []
   let canonical = page_index.copy()
@@ -23,12 +23,20 @@ fn register_note_aliases(
   let sources : Array[(SourceFile, String)] = []
   for collection in collections {
     for source in collection.sources {
-      sources.push((source, authored_source_url(collection.definition.name, source.slug)))
+      sources.push(
+        (source, authored_source_url(collection.definition.name, source.slug)),
+      )
     }
   }
   sources.sort_by_key(fn(pair) { pair.0.path })
   for (source, url) in sources {
-    let fm = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter~) {
+    let fm = match
+      parse_frontmatter_cached(
+        parsed,
+        source.path,
+        source.content,
+        allow_missing_frontmatter~,
+      ) {
       Ok(fm) => fm
       Err(_) => continue
     }
@@ -129,21 +137,25 @@ fn note_alias_schema(schema : @schema.Schema, enabled : Bool) -> @schema.Schema 
 /// sharing another source's URL. Final output ownership filters this metadata.
 fn searchable_note_aliases(
   content : String,
-  allow_missing_frontmatter? : Bool = false,
-  path? : String? = None,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  path~ : String? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[String] {
   let parsed_fm = match (parsed, path) {
     (Some(cache), Some(source_path)) => cache.parse_text(source_path, content)
     _ => @frontmatter.parse_detailed(content, allow_missing_frontmatter~)
   }
   guard parsed_fm is Ok(fm) else { return [] }
-  guard fm.fields.get("aliases") is Some(@frontmatter.FArray(values)) else { return [] }
+  guard fm.fields.get("aliases") is Some(@frontmatter.FArray(values)) else {
+    return []
+  }
   let names : Array[String] = []
   for value in values {
     if value is @frontmatter.FStr(text) {
       let name = text.trim().to_owned()
-      if !name.is_empty() && !names.contains(name) { names.push(name) }
+      if !name.is_empty() && !names.contains(name) {
+        names.push(name)
+      }
     }
   }
   names.sort()

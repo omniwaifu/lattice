@@ -16,16 +16,24 @@ test "Obsidian research callout keeps rich title and nested content" {
 
 ///|
 test "Obsidian callouts fold natively and nest" {
-  let html = @markdown.render("> [!faq]- Question\n> Answer\n>\n> > [!tip]+\n> > Nested answer", Map([]))
+  let html = @markdown.render(
+    "> [!faq]- Question\n> Answer\n>\n> > [!tip]+\n> > Nested answer",
+    Map([]),
+  )
   assert_true(html.contains("<details class=\"callout callout-faq\">"))
-  assert_true(html.contains("<summary class=\"callout-title\">Question</summary>"))
+  assert_true(
+    html.contains("<summary class=\"callout-title\">Question</summary>"),
+  )
   assert_true(html.contains("<details class=\"callout callout-tip\" open>"))
   assert_true(html.contains(">Tip</summary>"))
 }
 
 ///|
 test "callout syntax is limited to valid blockquote headers" {
-  let html = @markdown.render("[!note] Plain\n\n> Ordinary quote\n> [!tip] not first\n\n> [!bad\"type] Literal\n\n```md\n> [!warning] Code\n```", Map([]))
+  let html = @markdown.render(
+    "[!note] Plain\n\n> Ordinary quote\n> [!tip] not first\n\n> [!bad\"type] Literal\n\n```md\n> [!warning] Code\n```",
+    Map([]),
+  )
   assert_false(html.contains("class=\"callout"))
   assert_true(html.contains("<blockquote>"))
   assert_true(html.contains("[!note] Plain"))
@@ -33,7 +41,10 @@ test "callout syntax is limited to valid blockquote headers" {
 
 ///|
 test "custom callouts have safe default titles and title only bodies" {
-  let html = @markdown.render("> [!custom-note]\n\n> [!note] **Title only**", Map([]))
+  let html = @markdown.render(
+    "> [!custom-note]\n\n> [!note] **Title only**",
+    Map([]),
+  )
   assert_true(html.contains("class=\"callout callout-custom-note\""))
   assert_true(html.contains(">Custom-note</p>"))
   assert_true(html.contains("<strong>Title only</strong>"))
@@ -52,7 +63,10 @@ test "callout traversal includes title and body but excludes code" {
 ///|
 test "callout footnotes and search text retain title and body" {
   let body = "> [!note] A **finding**\n> A measurement[^source].\n>\n> [^source]: Supporting source"
-  let (rendered, _, sections) = @markdown.render_with_text_sections(body, Map([]))
+  let (rendered, _, sections) = @markdown.render_with_text_sections(
+    body,
+    Map([]),
+  )
   assert_true(rendered.html.contains("class=\"footnotes\""))
   assert_true(rendered.html.contains("Supporting source"))
   assert_true(sections[0].body.contains("finding"))

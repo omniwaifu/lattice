@@ -1,5 +1,5 @@
 import {
-  "kurisu/lattice/src/strutil" @strutil,
-  "kurisu/lattice/src/data" @data,
+  "kurisu/lattice/src/strutil",
+  "kurisu/lattice/src/data",
   "kurisu/lattice/src/frontmatter",
 }

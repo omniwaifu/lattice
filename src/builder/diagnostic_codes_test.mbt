@@ -58,7 +58,9 @@ test "build and audience check pin diagnostic codes for schema, shortcode, and a
   assert_false(@fs.path_exists(config.output_dir))
 
   let checked = @builder.check(config, audience=Some(@builder.Audience::Public))
-  assert_true(has_violation_kind(checked.violations, @lint.MissingRequiredFrontmatter))
+  assert_true(
+    has_violation_kind(checked.violations, @lint.MissingRequiredFrontmatter),
+  )
   assert_true(has_violation_kind(checked.violations, @lint.SchemaError))
   assert_true(has_violation_kind(checked.violations, @lint.ShortcodeError))
   assert_true(has_violation_kind(checked.violations, @lint.MissingImageAlt))
@@ -75,13 +77,12 @@ test "unparseable frontmatter emits E003 in ordinary mode and fails closed with 
     "---\ntitle: Broken\nvisibility: public\nBody without closing delimiter.\n",
   )
 
-  let ordinary_built = @builder.build(
-    pub_cfg,
-    @cache.empty(pub_cfg.output_dir),
-  )
+  let ordinary_built = @builder.build(pub_cfg, @cache.empty(pub_cfg.output_dir))
   assert_true(has_diagnostic_code(ordinary_built.diagnostics, "E003"))
   let ordinary_checked = @builder.check(pub_cfg)
-  assert_true(has_violation_kind(ordinary_checked.violations, @lint.FrontmatterError))
+  assert_true(
+    has_violation_kind(ordinary_checked.violations, @lint.FrontmatterError),
+  )
 
   let pub_built = @builder.build(
     pub_cfg,
@@ -94,7 +95,9 @@ test "unparseable frontmatter emits E003 in ordinary mode and fails closed with 
     pub_cfg,
     audience=Some(@builder.Audience::Public),
   )
-  assert_true(has_violation_kind(pub_checked.violations, @lint.PublicationVisibilityError))
+  assert_true(
+    has_violation_kind(pub_checked.violations, @lint.PublicationVisibilityError),
+  )
   assert_false(has_violation_kind(pub_checked.violations, @lint.IOError))
 
   let priv_cfg = private_audience_fixture("diag_bad_fm_priv")
@@ -107,7 +110,12 @@ test "unparseable frontmatter emits E003 in ordinary mode and fails closed with 
     priv_cfg,
     audience=Some(@builder.Audience::Private),
   )
-  assert_true(has_violation_kind(priv_checked.violations, @lint.PublicationVisibilityError))
+  assert_true(
+    has_violation_kind(
+      priv_checked.violations,
+      @lint.PublicationVisibilityError,
+    ),
+  )
   assert_false(has_violation_kind(priv_checked.violations, @lint.IOError))
 }
 
@@ -118,8 +126,7 @@ test "build and audience check pin E004, E014, E015 link and boundary codes" {
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
     public_audience_source(
-      "public",
-      "Broken [[missing-note]], bad [local](/missing-page/), and secret [ref](./secret.md).",
+      "public", "Broken [[missing-note]], bad [local](/missing-page/), and secret [ref](./secret.md).",
     ),
   )
   @fs.write_string_to_file(
@@ -142,7 +149,9 @@ test "build and audience check pin E004, E014, E015 link and boundary codes" {
   let checked = @builder.check(config, audience=Some(@builder.Audience::Public))
   assert_true(has_violation_kind(checked.violations, @lint.BrokenWikilink))
   assert_true(has_violation_kind(checked.violations, @lint.BrokenLocalLink))
-  assert_true(has_violation_kind(checked.violations, @lint.PublicationVisibilityError))
+  assert_true(
+    has_violation_kind(checked.violations, @lint.PublicationVisibilityError),
+  )
   assert_false(has_violation_kind(checked.violations, @lint.IOError))
   assert_false(@fs.path_exists(config.output_dir))
 }
@@ -164,7 +173,9 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
     tpl_cfg,
     audience=Some(@builder.Audience::Public),
   )
-  assert_true(has_violation_kind(tpl_checked.violations, @lint.TemplateSlotError))
+  assert_true(
+    has_violation_kind(tpl_checked.violations, @lint.TemplateSlotError),
+  )
   assert_false(has_violation_kind(tpl_checked.violations, @lint.IOError))
 
   // E007: missing data slot during render
@@ -210,7 +221,9 @@ test "build and audience check pin E006 template slot, E007 data, E009 collectio
     coll_cfg,
     audience=Some(@builder.Audience::Public),
   )
-  assert_true(has_violation_kind(coll_checked.violations, @lint.CollectionsError))
+  assert_true(
+    has_violation_kind(coll_checked.violations, @lint.CollectionsError),
+  )
   assert_false(has_violation_kind(coll_checked.violations, @lint.IOError))
 
   // E010: duplicate slug between collection and standalone
@@ -256,7 +269,10 @@ test "private audience check classifies validation errors without writing output
     "<html><body>{{page.missing_field}}{{content}}</body></html>",
   )
 
-  let checked = @builder.check(config, audience=Some(@builder.Audience::Private))
+  let checked = @builder.check(
+    config,
+    audience=Some(@builder.Audience::Private),
+  )
   assert_true(has_violation_kind(checked.violations, @lint.SchemaError))
   assert_true(has_violation_kind(checked.violations, @lint.ShortcodeError))
   assert_true(has_violation_kind(checked.violations, @lint.TemplateSlotError))
@@ -270,7 +286,9 @@ test "check --audience public matches publication blockers and leaves existing o
   defer publication_cleanup(config)
   @fs.write_string_to_file(
     config.content_dir + "/posts/alpha.md",
-    public_audience_source("public", "Links to [secret](./secret.md) and [[missing]]."),
+    public_audience_source(
+      "public", "Links to [secret](./secret.md) and [[missing]].",
+    ),
   )
   @fs.write_string_to_file(
     config.content_dir + "/posts/secret.md",
@@ -290,11 +308,18 @@ test "check --audience public matches publication blockers and leaves existing o
   )
   assert_eq(
     checked_links.violations.length(),
-    built_links.diagnostics.filter(d => d.severity == @diagnostic.Error).length(),
+    built_links.diagnostics
+    .filter(d => d.severity == @diagnostic.Error)
+    .length(),
   )
-  assert_true(has_violation_kind(checked_links.violations, @lint.BrokenWikilink))
   assert_true(
-    has_violation_kind(checked_links.violations, @lint.PublicationVisibilityError),
+    has_violation_kind(checked_links.violations, @lint.BrokenWikilink),
+  )
+  assert_true(
+    has_violation_kind(
+      checked_links.violations,
+      @lint.PublicationVisibilityError,
+    ),
   )
   assert_false(@fs.path_exists(config.output_dir))
 
@@ -355,6 +380,10 @@ test "plain check lints broken wikilinks in excluded drafts without publishing t
     strict_wikilinks=true,
   )
   assert_eq(built.errors, 0)
-  assert_false(@fs.path_exists(config.output_dir + "/posts/draft-broken/index.html"))
-  assert_false(@fs.path_exists(config.output_dir + "/posts/draft-ok/index.html"))
+  assert_false(
+    @fs.path_exists(config.output_dir + "/posts/draft-broken/index.html"),
+  )
+  assert_false(
+    @fs.path_exists(config.output_dir + "/posts/draft-ok/index.html"),
+  )
 }

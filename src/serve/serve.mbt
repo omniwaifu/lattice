@@ -14,17 +14,17 @@
 
 ///|
 pub(all) struct ServeConfig {
-  port : Int
+  port : Int32
   root : String
 }
 
 ///|
-pub fn default_port() -> Int {
+pub fn default_port() -> Int32 {
   4321
 }
 
 ///|
 /// Validate that port is in the usable range 1..65535.
-pub fn is_valid_port(port : Int) -> Bool {
+pub fn is_valid_port(port : Int32) -> Bool {
   port >= 1 && port <= 65535
 }

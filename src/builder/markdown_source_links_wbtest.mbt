@@ -11,15 +11,23 @@ test "source link keys identify one file across path spellings" {
 ///|
 test "Markdown links to published sources resolve from the linking file" {
   let published : Map[String, String] = Map([
-    ("/vault/Docker/Docker Compose Reference Docs.md", "/notes/docker/docker-compose-reference-docs/"),
+    (
+      "/vault/Docker/Docker Compose Reference Docs.md", "/notes/docker/docker-compose-reference-docs/",
+    ),
     ("/vault/Cloud/index.md", "/notes/cloud/index/"),
     ("/vault/index.md", "/notes/index/"),
   ])
   let from = "/vault/Docker/index.md"
   for
     case in [
-      ("Docker Compose Reference Docs.md", Some("/notes/docker/docker-compose-reference-docs/")),
-      ("./Docker%20Compose%20Reference%20Docs.md#Setup%20Notes", Some("/notes/docker/docker-compose-reference-docs/#Setup%20Notes")),
+      (
+        "Docker Compose Reference Docs.md",
+        Some("/notes/docker/docker-compose-reference-docs/"),
+      ),
+      (
+        "./Docker%20Compose%20Reference%20Docs.md#Setup%20Notes",
+        Some("/notes/docker/docker-compose-reference-docs/#Setup%20Notes"),
+      ),
       ("../Cloud/index.md", Some("/notes/cloud/index/")),
       ("../index.md#", Some("/notes/index/#")),
       // Left as written for the local link audit.
@@ -42,7 +50,11 @@ test "Markdown links to published sources resolve from the linking file" {
   }
   // A source without a directory resolves against the working directory.
   assert_eq(
-    markdown_source_link("b.md", "a.md", Map([(source_link_key("b.md"), "/b/")])),
+    markdown_source_link(
+      "b.md",
+      "a.md",
+      Map([(source_link_key("b.md"), "/b/")]),
+    ),
     Some("/b/"),
   )
 }

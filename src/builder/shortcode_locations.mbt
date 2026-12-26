@@ -6,8 +6,8 @@
 fn shortcode_issue_locations(
   source : String,
   issues : Array[@markdown.ShortcodeIssue],
-) -> Array[(Int?, Int?)] {
-  let calls : Array[(Int, @shortcode.ShortcodeCall)] = []
+) -> Array[(Int32?, Int32?)] {
+  let calls : Array[(Int32, @shortcode.ShortcodeCall)] = []
   let mut cursor = 0
   while cursor < source.length() {
     let start = @strutil.find_str(source, cursor, "{{<", source.length())

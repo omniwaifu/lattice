@@ -8,7 +8,7 @@ test "template render with data" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -52,7 +52,7 @@ test "template missing required slot at render" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -80,7 +80,7 @@ test "template multiple data slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -105,7 +105,7 @@ test "template nested data path" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -129,7 +129,7 @@ test "template mixed data and standard slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -168,7 +168,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_next.parts[0] {
@@ -180,7 +180,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_prev.parts[0] {
@@ -193,7 +193,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_page.parts {
@@ -205,7 +205,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_first.parts[0] {
@@ -217,7 +217,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_last.parts[0] {
@@ -229,7 +229,7 @@ test "template parse new pagination slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl_page_url.parts[0] {
@@ -244,7 +244,7 @@ test "template parse date component slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl.parts {
@@ -262,7 +262,7 @@ test "template parse content metadata slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -292,7 +292,7 @@ test "template render missing new slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -497,7 +497,7 @@ test "template parse reading_time and word_count slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let mut has_rt = false
@@ -520,7 +520,7 @@ test "template parse table_of_contents slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let mut has_toc = false
@@ -539,7 +539,7 @@ test "template parse author and excerpt slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let mut has_author = false
@@ -562,7 +562,7 @@ test "template render reading_time and word_count slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -584,7 +584,7 @@ test "template render table_of_contents slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -607,7 +607,7 @@ test "template render description slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -628,7 +628,7 @@ test "template conditional renders body when slot is non-empty" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -649,7 +649,7 @@ test "template conditional hides body when slot is empty string" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -667,7 +667,7 @@ test "template conditional hides body when slot is absent from map" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -685,7 +685,7 @@ test "template conditional nested slot inside conditional renders correctly" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -705,7 +705,7 @@ test "template conditional with prev_post_url slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -766,7 +766,7 @@ test "template conditional nested conditionals - simple case" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots_with : Map[@template.TemplateSlot, String] = Map([])
@@ -831,7 +831,7 @@ test "template conditional multiple conditionals in template" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -881,7 +881,7 @@ test "template conditional with data slot inside body" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -903,7 +903,7 @@ test "parse {{page.field}} frontmatter slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   // Should have two parts: Text and FrontmatterSlot
@@ -926,7 +926,7 @@ test "render {{page.field}} with field present" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -944,7 +944,7 @@ test "render {{page.field}} with missing field" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -974,7 +974,7 @@ test "{{?page.field}} conditional renders body when field is present and non-emp
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -995,7 +995,7 @@ test "{{?page.field}} conditional renders nothing when field is absent" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1016,7 +1016,7 @@ test "{{?page.field}} conditional renders nothing when field is empty string" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1037,7 +1037,7 @@ test "{{?page.field}} conditional nested inside {{?slot}} conditional" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1073,7 +1073,7 @@ test "{{?page.field}} conditional with multiple page fields" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1145,7 +1145,7 @@ test "render {{page.field}} in conditional body with data store" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let store = @data.new_store([
@@ -1169,7 +1169,7 @@ test "parse {{#each data.nav.items}}...{{/each}} loop" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1200,7 +1200,7 @@ test "parse {{#each data.nav.links}}...{{/each}} with field access" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1235,7 +1235,7 @@ test "parse {{item.title}} creates LoopItemSlot with path" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1254,7 +1254,7 @@ test "parse {{item.a.b}} creates LoopItemSlot with nested path" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1299,7 +1299,7 @@ test "render loop over string array" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1348,7 +1348,7 @@ test "render loop over map array with field access" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1374,7 +1374,7 @@ test "render loop with non-array value renders nothing" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1397,7 +1397,7 @@ test "render loop with missing key renders nothing" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1422,7 +1422,7 @@ test "render {{item.field}} with non-map item renders empty" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1444,7 +1444,7 @@ test "render {{item}} outside loop renders empty" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1463,7 +1463,7 @@ test "parse {{#each}} with nested path" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1485,7 +1485,7 @@ test "parse {{#each page.keywords}}...{{/each}} loop" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1512,7 +1512,7 @@ test "parse {{#each page.tags}}...{{/each}} with text" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1546,7 +1546,7 @@ test "render {{#each page.keywords}} with array present" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1572,7 +1572,7 @@ test "render {{#each page.tags}} with missing field renders empty" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1598,7 +1598,7 @@ test "render {{#each page.contributors}} with empty array renders empty" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1624,7 +1624,7 @@ test "render {{#each page.keywords}} with {{item.field}} renders empty for strin
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
 
@@ -1651,7 +1651,7 @@ test "collect_frontmatter_refs returns empty for template with no page slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1665,7 +1665,7 @@ test "collect_frontmatter_refs collects {{page.field}} references" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1683,7 +1683,7 @@ test "collect_frontmatter_refs collects {{?page.field}} conditional refs" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1701,7 +1701,7 @@ test "collect_frontmatter_refs collects {{#each page.field}} loop refs" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1716,7 +1716,7 @@ test "collect_frontmatter_refs deduplicates repeated field references" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1733,7 +1733,7 @@ test "collect_frontmatter_refs collects refs from mixed expression types" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let refs = @template.collect_frontmatter_refs(tpl)
@@ -1749,7 +1749,7 @@ test "template parse body_no_h1 slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let mut has_body_no_h1 = false
@@ -1769,7 +1769,7 @@ test "template render body_no_h1 slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1786,7 +1786,7 @@ test "template parse head_meta slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   match tpl.parts[0] {
@@ -1801,7 +1801,7 @@ test "template render head_meta slot" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1832,7 +1832,7 @@ test "head.html conditional description - with description" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1869,7 +1869,7 @@ test "head.html conditional description - empty description omits meta tag" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1897,7 +1897,7 @@ test "{{page.title | upper}} renders uppercase" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1915,7 +1915,7 @@ test "{{page.title | lower}} renders lowercase" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1934,7 +1934,7 @@ test "{{page.description | truncate 20}} truncates with '...'" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1955,7 +1955,7 @@ test "{{page.description | truncate 20}} does NOT truncate short strings" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1974,7 +1974,7 @@ test "{{page.slug | upper | truncate 5}} chains two filters" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -1992,7 +1992,7 @@ test "{{date | date_part year}} extracts year from date string" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   // The Date slot renders the date string
@@ -2010,7 +2010,7 @@ test "{{date | date_part month}} extracts month from date string" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -2028,7 +2028,7 @@ test "{{page.missing_field | default \"N/A\"}} returns fallback for empty/missin
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -2046,7 +2046,7 @@ test "{{title | upper}} works on standard slots" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   let slots : Map[@template.TemplateSlot, String] = Map([])
@@ -2102,7 +2102,7 @@ test "known filters still parse successfully" {
     Ok(v) => v
     Err(_) => {
       assert_true(false)
-      { parts: [], required_slots: [], layout: None }
+      { parts: [], required_slots: [], layout: None, }
     }
   }
   // Should parse without error — all five filters are known

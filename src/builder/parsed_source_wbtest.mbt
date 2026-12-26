@@ -96,7 +96,12 @@ test "prepare_output populates the shared parse cache once per discovered source
     check_template_refs=true,
     parsed=Some(parsed),
   )
-  assert_eq(result.diagnostics.filter(d => d.severity == @diagnostic.Error).map(d => d.message), [])
+  assert_eq(
+    result.diagnostics
+    .filter(d => d.severity == @diagnostic.Error)
+    .map(d => d.message),
+    [],
+  )
   assert_eq(result.errors, 0)
   assert_eq(parsed.parse_count, 7)
 }

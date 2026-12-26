@@ -10,9 +10,13 @@ priv struct RedirectClaim {
 /// Redirects are publication-relative URL paths. Decode once, before comparing
 /// ownership, so a link and its redirect always refer to the same file.
 fn redirect_destination(route : String) -> Result[String, String] {
-  if !route.has_prefix("/") || route.contains("?") || route.contains("#") ||
+  if !route.has_prefix("/") ||
+    route.contains("?") ||
+    route.contains("#") ||
     route.iter().any(c => c.is_whitespace()) {
-    return Err("expected a path starting with / without whitespace, query or fragment")
+    return Err(
+      "expected a path starting with / without whitespace, query or fragment",
+    )
   }
   local_link_path(route, reject_dots=true).map(redirect_url_to_output_path)
 }
@@ -68,11 +72,15 @@ fn plan_redirects(
     let destination = match redirect_destination(claim.route) {
       Ok(path) => path
       Err(message) => {
-        diagnostics.push(build_error(
-          Some(claim.source), claim.line, None,
-          "redirect_from '" + claim.route + "': " + message,
-          kind=@lint.OutputConflict,
-        ))
+        diagnostics.push(
+          build_error(
+            Some(claim.source),
+            claim.line,
+            None,
+            "redirect_from '" + claim.route + "': " + message,
+            kind=@lint.OutputConflict,
+          ),
+        )
         continue
       }
     }

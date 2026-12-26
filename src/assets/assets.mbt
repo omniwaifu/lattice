@@ -94,7 +94,7 @@ fn read_tree(
       let bytes = @fs.read_file_to_bytes(src_path) catch {
         @fs.IOError(msg) => return Err(FileReadError(src_path, msg))
       }
-      assets.push({ relative_path, bytes })
+      assets.push({ relative_path, bytes, })
     }
   }
   Ok(())
@@ -141,7 +141,7 @@ fn copy_file(
 fn copy_tree(
   src_dir : String,
   dest_dir : String,
-) -> Result[Int, AssetCopyError] {
+) -> Result[Int32, AssetCopyError] {
   match ensure_dir(dest_dir) {
     Ok(_) => ()
     Err(e) => return Err(e)
@@ -271,7 +271,7 @@ pub fn check_static(site_root : String, static_dir : String) -> AssetValidation 
 pub fn read_static(
   site_root : String,
   static_dir : String,
-  directories? : Array[String] = [],
+  directories~ : Array[String] = [],
 ) -> Result[Array[StaticAsset], AssetCopyError] {
   let source_root = @strutil.join_path(site_root, static_dir)
   if !@fs.path_exists(source_root) {
@@ -302,7 +302,7 @@ pub fn copy_static(
   site_root : String,
   output_dir : String,
   static_dir : String,
-) -> Result[Int, AssetCopyError] {
+) -> Result[Int32, AssetCopyError] {
   let source_root = @strutil.join_path(site_root, static_dir)
   if !@fs.path_exists(source_root) {
     return Ok(0)
@@ -405,26 +405,34 @@ pub fn read_static_selected(
   site_root : String,
   static_dir : String,
   allowlist : Array[String]?,
-  directories? : Array[String] = [],
+  directories~ : Array[String] = [],
 ) -> Result[StaticSelection, AssetCopyError] {
   let paths = match allowlist {
-    None => return match read_static(site_root, static_dir, directories~) {
-      Ok(assets) => Ok({ assets, withheld_paths: [] })
-      Err(e) => Err(e)
-    }
+    None =>
+      return match read_static(site_root, static_dir, directories~) {
+        Ok(assets) => Ok({ assets, withheld_paths: [], })
+        Err(e) => Err(e)
+      }
     Some(paths) => paths
   }
   let source_root = @strutil.join_path(site_root, static_dir)
   match @config.validate_static_allowlist(paths) {
-    Err(@config.InvalidValue(_, msg)) => return Err(SourceReadError(source_root, msg))
-    Err(_) => return Err(SourceReadError(source_root, "invalid static_allowlist"))
+    Err(@config.InvalidValue(_, msg)) =>
+      return Err(SourceReadError(source_root, msg))
+    Err(_) =>
+      return Err(SourceReadError(source_root, "invalid static_allowlist"))
     Ok(_) => ()
   }
   if !@fs.path_exists(source_root) {
     if paths.is_empty() {
-      return Ok({ assets: [], withheld_paths: [] })
+      return Ok({ assets: [], withheld_paths: [], })
     }
-    return Err(FileReadError(@strutil.join_path(source_root, paths[0]), "allowlisted static file does not exist"))
+    return Err(
+      FileReadError(
+        @strutil.join_path(source_root, paths[0]),
+        "allowlisted static file does not exist",
+      ),
+    )
   }
   let is_dir = @fs.is_dir(source_root) catch {
     @fs.IOError(msg) => return Err(SourceReadError(source_root, msg))
@@ -437,13 +445,17 @@ pub fn read_static_selected(
   for relative_path in paths {
     let source = @strutil.join_path(source_root, relative_path)
     if !@fs.path_exists(source) {
-      return Err(FileReadError(source, "allowlisted static file does not exist"))
+      return Err(
+        FileReadError(source, "allowlisted static file does not exist"),
+      )
     }
     let is_file = @fs.is_file(source) catch {
       @fs.IOError(msg) => return Err(FileReadError(source, msg))
     }
     if !is_file {
-      return Err(FileReadError(source, "allowlisted static path is not a regular file"))
+      return Err(
+        FileReadError(source, "allowlisted static path is not a regular file"),
+      )
     }
     selected[relative_path] = true
   }
@@ -461,7 +473,7 @@ pub fn read_static_selected(
     let bytes = @fs.read_file_to_bytes(source) catch {
       @fs.IOError(msg) => return Err(FileReadError(source, msg))
     }
-    assets.push({ relative_path, bytes })
+    assets.push({ relative_path, bytes, })
     let parts = relative_path.split("/").collect()
     let mut parent = ""
     for i = 0; i < parts.length(); i = i + 1 {
@@ -472,5 +484,5 @@ pub fn read_static_selected(
     }
   }
   directories.append(selected_directories)
-  Ok({ assets, withheld_paths })
+  Ok({ assets, withheld_paths, })
 }

@@ -73,21 +73,21 @@ fn collect_snapshot_entries(
     return
   }
   guard if_present(path, "cannot stat", @fs.is_dir) is Some(is_dir) else {
-    entries.push({ path, stamp: -1L })
+    entries.push({ path, stamp: -1L, })
     return
   }
   if !is_dir {
-    entries.push({ path, stamp: file_mtime_millis(path) })
+    entries.push({ path, stamp: file_mtime_millis(path), })
     return
   }
   guard if_present(path, "cannot read directory", @files.list_dir)
     is Some(children) else {
-    entries.push({ path, stamp: -1L })
+    entries.push({ path, stamp: -1L, })
     return
   }
   // Directory membership is represented by child entries, not directory mtimes.
   // In particular, creating excluded output must not dirty its parent.
-  entries.push({ path, stamp: 0L })
+  entries.push({ path, stamp: 0L, })
   children.sort()
   let mut i = 0
   while i < children.length() {
@@ -114,7 +114,7 @@ fn collect_markdown_snapshot_entries(
     if child.to_lower().has_suffix(".md") {
       let child_path = path + "/" + child
       if if_present(child_path, "cannot stat", @fs.is_dir) is Some(false) {
-        entries.push({ path: child_path, stamp: file_mtime_millis(child_path) })
+        entries.push({ path: child_path, stamp: file_mtime_millis(child_path), })
       }
     }
   }
@@ -125,8 +125,8 @@ fn collect_markdown_snapshot_entries(
 /// Missing source directories are rescanned so later files are discovered.
 pub fn take_snapshot(
   paths : Array[String],
-  source_dirs? : Array[String] = [],
-  excluded_dirs? : Array[String] = [],
+  source_dirs~ : Array[String] = [],
+  excluded_dirs~ : Array[String] = [],
 ) -> Array[SnapshotEntry] raise WatchError {
   let roots : Array[String] = []
   let mut i = 0
@@ -169,7 +169,7 @@ pub fn take_snapshot(
 ///|
 /// Convert days-since-Unix-epoch (1970-01-01) to YYYY-MM-DD using
 /// Howard Hinnant's civil_from_days algorithm.
-pub fn unix_days_to_ymd(days : Int) -> String {
+pub fn unix_days_to_ymd(days : Int32) -> String {
   let z = days + 719468
   let era = if z >= 0 { z / 146097 } else { (z - 146096) / 146097 }
   let doe = z - era * 146097
@@ -184,7 +184,7 @@ pub fn unix_days_to_ymd(days : Int) -> String {
 }
 
 ///|
-pub fn ymd_pad2(n : Int) -> String {
+pub fn ymd_pad2(n : Int32) -> String {
   if n < 10 {
     "0" + n.to_string()
   } else {
@@ -193,7 +193,7 @@ pub fn ymd_pad2(n : Int) -> String {
 }
 
 ///|
-pub fn ymd_pad4(n : Int) -> String {
+pub fn ymd_pad4(n : Int32) -> String {
   let s = n.to_string()
   if s.length() >= 4 {
     s

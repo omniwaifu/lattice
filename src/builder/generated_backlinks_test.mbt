@@ -15,6 +15,8 @@ test "a page template with a bare backlinks slot still renders the 404 page" {
   assert_eq(built.errors, 0)
   let not_found = @fs.read_file_to_string(config.output_dir + "/404.html")
   assert_true(not_found.contains("<aside></aside>"), msg=not_found)
-  let alpha = @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html")
+  let alpha = @fs.read_file_to_string(
+    config.output_dir + "/posts/alpha/index.html",
+  )
   assert_true(alpha.contains("href=\"/posts/beta/\""), msg=alpha)
 }

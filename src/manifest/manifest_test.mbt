@@ -61,31 +61,27 @@ test "manifest v2 accepts standard JSON key order, unicode escapes, and omitted 
 test "manifest render omits targets key when targets array is empty" {
   let rendered = @manifest.render({
     version: @manifest.MANIFEST_VERSION,
-    entries: [{ src: "a.md", mtime: 1L, out: "out/a/index.html", targets: [] }],
+    entries: [{ src: "a.md", mtime: 1L, out: "out/a/index.html", targets: [], }],
   })
   assert_false(rendered.contains("\"targets\""))
 }
 
 ///|
 test "manifest v2 rejects numeric mtime, overflow, unknown fields, and malformed JSON" {
-  for bad in [
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":1,\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"9223372036854775808\",\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"-9223372036854775809\",\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"not-a-num\",\"out\":\"o\"}]}",
-    "{\"version\":4294967297,\"entries\":[]}",
-    "{\"version\":2.5,\"entries\":[]}",
-    "{\"version\":\"2\",\"entries\":[]}",
-    "{\"version\":2,\"entries\":[],\"extra\":1}",
-    "{\"version\":2,\"entries\":[{\"mtime\":\"1\",\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":123,\"mtime\":\"1\",\"out\":\"o\"}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\",\"out\":\"o\",\"targets\":[1]}]}",
-    "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\",\"out\":\"o\",\"extra\":1}]}",
-    "not json",
-    "{\"version\":2,\"entries\":[]} trailing",
-  ] {
+  for
+    bad in [
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":1,\"out\":\"o\"}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"9223372036854775808\",\"out\":\"o\"}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"-9223372036854775809\",\"out\":\"o\"}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"not-a-num\",\"out\":\"o\"}]}",
+      "{\"version\":4294967297,\"entries\":[]}", "{\"version\":2.5,\"entries\":[]}",
+      "{\"version\":\"2\",\"entries\":[]}", "{\"version\":2,\"entries\":[],\"extra\":1}",
+      "{\"version\":2,\"entries\":[{\"mtime\":\"1\",\"out\":\"o\"}]}", "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"out\":\"o\"}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\"}]}", "{\"version\":2,\"entries\":[{\"src\":123,\"mtime\":\"1\",\"out\":\"o\"}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\",\"out\":\"o\",\"targets\":[1]}]}",
+      "{\"version\":2,\"entries\":[{\"src\":\"a.md\",\"mtime\":\"1\",\"out\":\"o\",\"extra\":1}]}",
+      "not json", "{\"version\":2,\"entries\":[]} trailing",
+    ] {
     let rejected = try {
       ignore(@manifest.parse(bad))
       false

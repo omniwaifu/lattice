@@ -32,7 +32,7 @@ test "line endings produce one soft break and preserve code span text" {
 ///|
 test "space break lookbehind and CRLF lookahead stay inside inline slices" {
   let source = "  \nSecond"
-  let render_slice = fn(source : String, from : Int, to : Int) {
+  let render_slice = fn(source : String, from : Int32, to : Int32) {
     @markdown.parse_inlines(source, from, to).map(fn(inline) {
       @markdown.render_inline(inline, Map([]))
     })

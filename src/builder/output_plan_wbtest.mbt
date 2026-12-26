@@ -85,8 +85,12 @@ test "pruned file parents release conflicts and preserve explicit empty director
   output.write_text(root + "/page/3", "final file")
   output.prune_files(Map([(0, true)]))
   output.preflight()
-  assert_false(output.directory_index.contains(output_path_key(root + "/page/3")))
-  assert_true(output.directory_index.contains(output_path_key(root + "/keep/empty")))
+  assert_false(
+    output.directory_index.contains(output_path_key(root + "/page/3")),
+  )
+  assert_true(
+    output.directory_index.contains(output_path_key(root + "/keep/empty")),
+  )
   assert_eq(output.files.length(), 1)
   assert_false(@fs.path_exists(root))
 }
@@ -122,11 +126,7 @@ test "pruning preserves inventory origins and records removed candidates" {
     "removed",
     origin=Page("removed.md"),
   )
-  output.write_text(
-    root + "/kept.html",
-    "kept",
-    origin=Page("kept.md"),
-  )
+  output.write_text(root + "/kept.html", "kept", origin=Page("kept.md"))
   output.prune_files(Map([(0, true)]))
   assert_eq(output.origins.length(), 1)
   assert_true(output.origins[0] is Page("kept.md"))

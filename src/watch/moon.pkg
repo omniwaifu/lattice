@@ -5,13 +5,12 @@ import {
   "moonbitlang/core/path",
 }
 
-
 import {
-  "kurisu/lattice/tests/fixtures" @fixtures,
+  "kurisu/lattice/tests/fixtures",
 } for "test"
 
 import {
-  "kurisu/lattice/tests/fixtures" @fixtures,
+  "kurisu/lattice/tests/fixtures",
 } for "wbtest"
 
 options(

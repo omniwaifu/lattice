@@ -6,6 +6,6 @@ test "builder inline layout retains recursive discovery" {
     "[[collections]]\nname = notes\ndir = content\n" +
     "schema = title:String\nrecursive = true\n",
   ).unwrap()
-  let layout = load_project_layout({ ..config, site, collections_path: None }).unwrap()
+  let layout = load_project_layout({ ..config, site, collections_path: None, }).unwrap()
   assert_true(layout.collections[0].recursive)
 }

@@ -1,4 +1,4 @@
 import {
-  "moonbitlang/core/json" @json,
-  "kurisu/lattice/src/strutil" @strutil,
+  "moonbitlang/core/json",
+  "kurisu/lattice/src/strutil",
 }

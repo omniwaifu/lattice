@@ -3,8 +3,8 @@ test "cache render and parse roundtrip including unicode and control chars" {
   let source = @cache.render({
     version: @cache.CACHE_VERSION,
     entries: [
-      { slug: "posts/hello", fingerprint: "123" },
-      { slug: "😀/é", fingerprint: "a\b\u000c\n\r\t/\"\\\u001b" },
+      { slug: "posts/hello", fingerprint: "123", },
+      { slug: "😀/é", fingerprint: "a\b\u000c\n\r\t/\"\\\u001b", },
     ],
   })
   let parsed = @cache.parse(source)
@@ -29,22 +29,14 @@ test "cache v2 accepts standard JSON key order and unicode escapes" {
 
 ///|
 test "cache v2 rejects version overflow, floats, and invalid JSON" {
-  for bad in [
-    "{\"version\":4294967297,\"entries\":[]}",
-    "{\"version\":-1,\"entries\":[]}",
-    "{\"version\":2.5,\"entries\":[]}",
-    "{\"version\":\"2\",\"entries\":[]}",
-    "{\"version\":2,\"entries\":[],\"extra\":1}",
-    "{\"version\":2}",
-    "{\"entries\":[]}",
-    "{\"version\":2,\"entries\":{}}",
-    "{\"version\":2,\"entries\":[{\"slug\":\"a\"}]}",
-    "{\"version\":2,\"entries\":[{\"slug\":1,\"fingerprint\":\"x\"}]}",
-    "{\"version\":2,\"entries\":[{\"slug\":\"a\",\"fingerprint\":\"x\",\"extra\":1}]}",
-    "[]",
-    "{invalid",
-    "{\"version\":2,\"entries\":[]} trailing",
-  ] {
+  for
+    bad in [
+      "{\"version\":4294967297,\"entries\":[]}", "{\"version\":-1,\"entries\":[]}",
+      "{\"version\":2.5,\"entries\":[]}", "{\"version\":\"2\",\"entries\":[]}", "{\"version\":2,\"entries\":[],\"extra\":1}",
+      "{\"version\":2}", "{\"entries\":[]}", "{\"version\":2,\"entries\":{}}", "{\"version\":2,\"entries\":[{\"slug\":\"a\"}]}",
+      "{\"version\":2,\"entries\":[{\"slug\":1,\"fingerprint\":\"x\"}]}", "{\"version\":2,\"entries\":[{\"slug\":\"a\",\"fingerprint\":\"x\",\"extra\":1}]}",
+      "[]", "{invalid", "{\"version\":2,\"entries\":[]} trailing",
+    ] {
     let rejected = try {
       ignore(@cache.parse(bad))
       false
@@ -79,8 +71,8 @@ test "render_store serializes current entries with standard JSON escaping" {
     @cache.render({
       version: @cache.CACHE_VERSION,
       entries: [
-        { slug: "posts/with\"quotes", fingerprint: "new\\fingerprint" },
-        { slug: "about", fingerprint: "456" },
+        { slug: "posts/with\"quotes", fingerprint: "new\\fingerprint", },
+        { slug: "about", fingerprint: "456", },
       ],
     }),
   )

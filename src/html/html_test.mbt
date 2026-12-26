@@ -287,9 +287,9 @@ test "render_structured_data_script emits breadcrumb list alongside blog posting
   let script = @html.render_structured_data_script([
     @html.BreadcrumbList({
       items: [
-        { name: "Lattice", item: "https://example.com/" },
-        { name: "posts", item: "https://example.com/posts/" },
-        { name: "Test Page", item: "https://example.com/posts/test-page/" },
+        { name: "Lattice", item: "https://example.com/", },
+        { name: "posts", item: "https://example.com/posts/", },
+        { name: "Test Page", item: "https://example.com/posts/test-page/", },
       ],
     }),
     @html.BlogPosting({

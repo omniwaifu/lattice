@@ -65,13 +65,21 @@ fn OutputPlan::exclude_page(
 /// Uses build's full preparation and destination preflight, never publish.
 /// A fresh cache deliberately lists all intended files, not incremental writes.
 /// Warnings (including broken wikilinks) retain build's policy; use check strictly.
-pub fn inventory(config : BuildConfig, fresh_output? : Bool = false, audience? : Audience? = None) -> PublicationInventory {
+pub fn inventory(
+  config : BuildConfig,
+  fresh_output~ : Bool = false,
+  audience~ : Audience? = None,
+) -> PublicationInventory {
   inventory_with_fragments(config, fresh_output~, audience~).0
 }
 
 ///|
 /// Additive detailed preview; the original inventory API and record stay intact.
-pub fn inventory_with_fragments(config : BuildConfig, fresh_output? : Bool = false, audience? : Audience? = None) -> (PublicationInventory, Map[String, Array[String]?]) {
+pub fn inventory_with_fragments(
+  config : BuildConfig,
+  fresh_output~ : Bool = false,
+  audience~ : Audience? = None,
+) -> (PublicationInventory, Map[String, Array[String]?]) {
   let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
   let prepared = prepare_output(
     { ..config, force_rebuild: true, },
@@ -96,7 +104,7 @@ pub fn inventory_with_fragments(config : BuildConfig, fresh_output? : Bool = fal
   let entries : Array[InventoryEntry] = []
   let fragments : Map[String, Array[String]?] = Map([])
   if ready {
-    let final_slots : Map[String, Int] = Map([])
+    let final_slots : Map[String, Int32] = Map([])
     for index, (path, _) in output.files {
       final_slots.set(path, index)
     }
@@ -111,23 +119,29 @@ pub fn inventory_with_fragments(config : BuildConfig, fresh_output? : Bool = fal
         }
       }
       let entry = inventory_entry(
-          output.root,
-          path,
-          output.origins[index],
-          if included {
-            "planned"
-          } else {
-            "excluded"
-          },
-          reason,
-        )
+        output.root,
+        path,
+        output.origins[index],
+        if included {
+          "planned"
+        } else {
+          "excluded"
+        },
+        reason,
+      )
       entries.push(entry)
-      if included && entry.kind != "build_metadata" && inventory_is_html(entry.path) {
+      if included &&
+        entry.kind != "build_metadata" &&
+        inventory_is_html(entry.path) {
         let targets = match content {
           Text(html) | OptionalText(html) => inventory_html_fragments(html)
           Binary(bytes) => {
             let html = @utf8.decode(bytes) catch { _ => "" }
-            if html == "" && bytes.length() > 0 { None } else { inventory_html_fragments(html) }
+            if html == "" && bytes.length() > 0 {
+              None
+            } else {
+              inventory_html_fragments(html)
+            }
           }
         }
         fragments.set(entry.path, targets)
@@ -163,12 +177,15 @@ pub fn inventory_with_fragments(config : BuildConfig, fresh_output? : Bool = fal
     }
     @diagnostic.format_diagnostic(a).compare(@diagnostic.format_diagnostic(b))
   })
-  ({
-    output_dir: Some(output.root),
-    ready,
-    entries,
-    diagnostics: prepared.diagnostics,
-  }, fragments)
+  (
+    {
+      output_dir: Some(output.root),
+      ready,
+      entries,
+      diagnostics: prepared.diagnostics,
+    },
+    fragments,
+  )
 }
 
 ///|
@@ -180,7 +197,7 @@ fn inventory_string(value : String?) -> Json {
 }
 
 ///|
-fn inventory_integer(value : Int?) -> Json {
+fn inventory_integer(value : Int32?) -> Json {
   match value {
     Some(value) => Json::number(value.to_double())
     None => Json::null()
@@ -191,17 +208,26 @@ fn inventory_integer(value : Int?) -> Json {
 let inventory_notice : String = "Forced-build preview only: no output, cache or manifest writes. Not a filesystem-success or privacy guarantee. Vault types do not filter publication; static assets are copied wholesale unless static_allowlist selects exact files. Existing stale files are not removed or inventoried."
 
 ///|
-pub fn format_inventory_json(result : PublicationInventory, fragments? : Map[String, Array[String]?] = Map([])) -> String {
+pub fn format_inventory_json(
+  result : PublicationInventory,
+  fragments~ : Map[String, Array[String]?] = Map([]),
+) -> String {
   let entries = result.entries.map(fn(entry) {
     let fields = Map([
-        ("path", Json::string(entry.path)),
-        ("source", inventory_string(entry.source)),
-        ("kind", Json::string(entry.kind)),
-        ("status", Json::string(entry.status)),
-        ("reason", Json::string(entry.reason)),
-      ])
+      ("path", Json::string(entry.path)),
+      ("source", inventory_string(entry.source)),
+      ("kind", Json::string(entry.kind)),
+      ("status", Json::string(entry.status)),
+      ("reason", Json::string(entry.reason)),
+    ])
     if entry.status == "planned" && fragments.get(entry.path) is Some(targets) {
-      fields.set("fragments", match targets { Some(ids) => Json::array(ids.map(Json::string)); None => Json::null() })
+      fields.set(
+        "fragments",
+        match targets {
+          Some(ids) => Json::array(ids.map(Json::string))
+          None => Json::null()
+        },
+      )
     }
     Json::object(fields)
   })
@@ -240,7 +266,10 @@ pub fn format_inventory_json(result : PublicationInventory, fragments? : Map[Str
 }
 
 ///|
-pub fn format_inventory(result : PublicationInventory, fragments? : Map[String, Array[String]?] = Map([])) -> String {
+pub fn format_inventory(
+  result : PublicationInventory,
+  fragments~ : Map[String, Array[String]?] = Map([]),
+) -> String {
   let lines = [
     "Publication inventory: " +
     (if result.ready { "prepared" } else { "blocked" }),
@@ -267,7 +296,15 @@ pub fn format_inventory(result : PublicationInventory, fragments? : Map[String, 
   let ordered_fragments = fragments.to_array()
   ordered_fragments.sort_by_key(pair => pair.0)
   for (path, targets) in ordered_fragments {
-    lines.push("fragments " + Json::string(path).stringify() + " " + (match targets { Some(ids) => Json::array(ids.map(Json::string)).stringify(); None => "unknown" }))
+    lines.push(
+      "fragments " +
+      Json::string(path).stringify() +
+      " " +
+      (match targets {
+        Some(ids) => Json::array(ids.map(Json::string)).stringify()
+        None => "unknown"
+      }),
+    )
   }
   for d in result.diagnostics {
     lines.push(@diagnostic.format_diagnostic(d))

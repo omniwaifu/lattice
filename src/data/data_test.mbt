@@ -250,7 +250,6 @@ test "data parse error on malformed assignment" {
   }
 }
 
-
 ///|
 test "data parser enforces boolean boundaries, trailing commas, and trailing tokens" {
   let root = @fixtures.new_root("data_strict_edges")
@@ -266,7 +265,10 @@ test "data parser enforces boolean boundaries, trailing commas, and trailing tok
   )
   let store = @data.load_from_dir(root, Map([])).unwrap()
   assert_eq(@data.resolve_string(store, "ok", ["label"]).unwrap(), "true_story")
-  assert_eq(@data.resolve_string(store, "ok", ["mode"]).unwrap(), "false_positive")
+  assert_eq(
+    @data.resolve_string(store, "ok", ["mode"]).unwrap(),
+    "false_positive",
+  )
   assert_eq(@data.resolve_string(store, "ok", ["flag"]).unwrap(), "true")
   match @data.resolve(store, "ok", ["items"]) {
     Ok(@frontmatter.FArray(items)) => assert_eq(items.length(), 2)

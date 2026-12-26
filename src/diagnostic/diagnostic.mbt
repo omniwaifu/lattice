@@ -19,8 +19,8 @@ pub(all) struct Diagnostic {
   severity : Severity
   code : String?
   path : String?
-  line : Int?
-  column : Int?
+  line : Int32?
+  column : Int32?
   message : String
   note : String?
 }
@@ -72,7 +72,7 @@ pub fn warning(message : String) -> Diagnostic {
 }
 
 ///|
-pub fn count_errors(items : Array[Diagnostic]) -> Int {
+pub fn count_errors(items : Array[Diagnostic]) -> Int32 {
   let mut total = 0
   for d in items {
     match d.severity {
@@ -184,7 +184,10 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       Some(
         "check that the target file exists and its slug matches the link target",
       )
-    @lint.BrokenLocalLink => Some("link a published URL or the path of a published Markdown source, with an existing heading fragment; write web links as https://host/path")
+    @lint.BrokenLocalLink =>
+      Some(
+        "link a published URL or the path of a published Markdown source, with an existing heading fragment; write web links as https://host/path",
+      )
     @lint.DanglingTagReference =>
       Some("ensure the referenced tag has a corresponding tag page template")
     @lint.TemplateSlotError =>
@@ -198,16 +201,26 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
       Some("review the collections config file for syntax errors")
     @lint.DuplicateSlug =>
       Some("rename one of the conflicting files so slugs are unique")
-    @lint.OutputConflict => Some("choose a distinct output path for the conflicting declaration")
-    @lint.IOError => Some("check file permissions, that the path exists and that text is UTF-8")
+    @lint.OutputConflict =>
+      Some("choose a distinct output path for the conflicting declaration")
+    @lint.IOError =>
+      Some(
+        "check file permissions, that the path exists and that text is UTF-8",
+      )
     @lint.ConfigError =>
       Some("check site configuration syntax, required fields and values")
     @lint.PublicationVisibilityError =>
-      Some("private publication is not supported; keep private notes and attachments outside the public build inputs")
+      Some(
+        "private publication is not supported; keep private notes and attachments outside the public build inputs",
+      )
     @lint.MissingPreviousUrl =>
-      Some("redirect the old URL with redirect_from, or delete its entry from the list if the page was retired")
+      Some(
+        "redirect the old URL with redirect_from, or delete its entry from the list if the page was retired",
+      )
     @lint.UnclosedComment =>
-      Some("close the %% comment with %%; everything after an unclosed %% is hidden")
+      Some(
+        "close the %% comment with %%; everything after an unclosed %% is hidden",
+      )
     @lint.MissingImageAlt =>
       Some(
         "add descriptive alt text; for decorative images use an image/figure shortcode with explicit alt=\"\"",
@@ -235,14 +248,14 @@ pub fn of_lint_violation(v : @lint.LintViolation) -> Diagnostic {
 /// Count of diagnostics for a single error code.
 pub(all) struct CodeCount {
   code : String
-  count : Int
+  count : Int32
 }
 
 ///|
 /// Count of diagnostics for a single file path.
 pub(all) struct DiagnosticFileCount {
   path : String
-  count : Int
+  count : Int32
 }
 
 ///|
@@ -256,8 +269,8 @@ pub(all) struct DiagnosticFileCount {
 /// Used by the build command to emit a structured summary after the
 /// individual diagnostic lines.
 pub(all) struct DiagnosticSummary {
-  error_count : Int
-  warning_count : Int
+  error_count : Int32
+  warning_count : Int32
   by_code : Array[CodeCount]
   by_file : Array[DiagnosticFileCount]
 }
@@ -269,8 +282,8 @@ pub(all) struct DiagnosticSummary {
 pub fn summarize(diagnostics : Array[Diagnostic]) -> DiagnosticSummary {
   let mut error_count = 0
   let mut warning_count = 0
-  let code_counts : Map[String, Int] = Map([])
-  let file_counts : Map[String, Int] = Map([])
+  let code_counts : Map[String, Int32] = Map([])
+  let file_counts : Map[String, Int32] = Map([])
 
   for d in diagnostics {
     match d.severity {
@@ -301,17 +314,17 @@ pub fn summarize(diagnostics : Array[Diagnostic]) -> DiagnosticSummary {
 
   let by_code : Array[CodeCount] = []
   for code, count in code_counts {
-    by_code.push({ code, count })
+    by_code.push({ code, count, })
   }
   by_code.sort_by((a, b) => b.count.compare(a.count))
 
   let by_file : Array[DiagnosticFileCount] = []
   for path, count in file_counts {
-    by_file.push({ path, count })
+    by_file.push({ path, count, })
   }
   by_file.sort_by((a, b) => b.count.compare(a.count))
 
-  { error_count, warning_count, by_code, by_file }
+  { error_count, warning_count, by_code, by_file, }
 }
 
 ///|

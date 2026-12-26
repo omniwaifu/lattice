@@ -34,7 +34,11 @@ fn parse_signed_int64_decimal(s : String) -> Int64 {
     acc = acc * 10L + (u - 48).to_int64()
     i = i + 1
   }
-  if neg { -acc } else { acc }
+  if neg {
+    -acc
+  } else {
+    acc
+  }
 }
 
 ///|

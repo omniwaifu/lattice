@@ -34,10 +34,20 @@ fn register_image_assets(
   config : BuildConfig,
   index : Map[String, String],
   collections : Array[CollectionSources],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Unit {
-  if !collections.iter().flat_map(c => c.sources.iter()).any(fn(source) {
-      match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+  if !collections
+    .iter()
+    .flat_map(c => c.sources.iter())
+    .any(fn(source) {
+      match
+        parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
         Ok(fm) => !@markdown.extract_image_embeds(fm.body).is_empty()
         Err(_) => false
       }
@@ -46,8 +56,11 @@ fn register_image_assets(
   }
   let static_dir = static_dir_name(config.site)
   guard @assets.read_static_selected(
-    config.content_dir, static_dir, config.site.static_allowlist,
-  ) is Ok(selection) else {
+      config.content_dir,
+      static_dir,
+      config.site.static_allowlist,
+    )
+    is Ok(selection) else {
     return
   }
   let assets = selection.assets
@@ -61,7 +74,9 @@ fn register_image_assets(
     let parts = asset.relative_path.split("/").to_array()
     let basename = parts[parts.length() - 1].to_owned()
     for target in [asset.relative_path, basename] {
-      if target.has_prefix(qualified_prefix) { continue }
+      if target.has_prefix(qualified_prefix) {
+        continue
+      }
       let key = @markdown.image_embed_key(target)
       match index.get(key) {
         None => index.set(key, url)
@@ -88,8 +103,8 @@ fn image_embed_locations(
   source : String,
   body : String,
   targets : Array[String],
-) -> Array[(Int?, Int?)] {
-  let positions : Map[String, (Int?, Int?)] = Map([])
+) -> Array[(Int32?, Int32?)] {
+  let positions : Map[String, (Int32?, Int32?)] = Map([])
   let tagged = StringBuilder()
   let offset = source.length() - body.length()
   let mut line = 1
@@ -110,7 +125,7 @@ fn image_embed_locations(
   }
   tagged.write_view(source[cursor:])
   let marked = @markdown.extract_image_embeds(tagged.to_string())
-  let locations : Array[(Int?, Int?)] = []
+  let locations : Array[(Int32?, Int32?)] = []
   for i, target in targets {
     if marked.length() == targets.length() &&
       marked[i].split_once(":") is Some((id, text)) &&
@@ -130,8 +145,8 @@ fn check_image_embeds(
   index : Map[String, String],
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
-  unsupported_only? : Bool = false,
-  parsed? : ParsedSources? = None,
+  unsupported_only~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> Unit {
   let final_assets : Map[String, Bool] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
@@ -144,14 +159,31 @@ fn check_image_embeds(
     final_assets.set(image_asset_url(relative), is_asset)
   }
   for source in collections.iter().flat_map(c => c.sources.iter()) {
-    if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+    if !source_is_visible(
+        source,
+        config.include_drafts,
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+          Some(true),
+        parsed~,
+      ) {
       continue
     }
-    guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
+    guard parse_frontmatter_cached(
+        parsed,
+        source.path,
+        source.content,
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+          Some(true),
+      )
+      is Ok(fm) else {
+      continue
+    }
     let targets = @markdown.extract_image_embeds(fm.body)
-    let mut locations : Array[(Int?, Int?)] = []
+    let mut locations : Array[(Int32?, Int32?)] = []
     for i, target in targets {
-      if unsupported_only && image_embed_target_supported(target) { continue }
+      if unsupported_only && image_embed_target_supported(target) {
+        continue
+      }
       let key = @markdown.image_embed_key(target)
       let message = if !image_embed_target_supported(target) {
         Some(

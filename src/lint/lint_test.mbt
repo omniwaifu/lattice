@@ -492,11 +492,19 @@ test "lint violation_type_name for all remaining variants not yet individually t
 
 ///|
 test "JSON messages are opt in and do not become violations" {
-  let result : @lint.LintResult = { warnings: [], violations: [], messages: ["warning: uninspected \"nested\" directory"] }
+  let result : @lint.LintResult = {
+    warnings: [],
+    violations: [],
+    messages: ["warning: uninspected \"nested\" directory"],
+  }
   let standard = @lint.format_violations_json(result)
   assert_false(standard.contains("messages"))
   let detailed = @lint.format_violations_json(result, include_messages=true)
-  assert_true(detailed.contains("\"messages\": [\"warning: uninspected \\\"nested\\\" directory\"]"))
+  assert_true(
+    detailed.contains(
+      "\"messages\": [\"warning: uninspected \\\"nested\\\" directory\"]",
+    ),
+  )
   assert_true(detailed.contains("\"violations\": []"))
   assert_eq(@lint.summarize(result).total, 0)
 }

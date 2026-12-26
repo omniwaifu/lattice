@@ -1,5 +1,5 @@
 ///|
-pub fn sleep_ms(ms : Int) -> Unit {
+pub fn sleep_ms(ms : Int32) -> Unit {
   if ms <= 0 {
     return
   }

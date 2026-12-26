@@ -64,12 +64,19 @@ fn PageFailures::unknown(
       route == index ||
       route.has_prefix(index + "page/") ||
       route.has_prefix(index + "archive/") ||
-      (route.strip_prefix(index) is Some(rest) && is_archive_year(rest.to_owned()))
+      (
+        route.strip_prefix(index) is Some(rest) &&
+        is_archive_year(rest.to_owned())
+      )
   }
   // The field may be unreadable when the frontmatter is what failed.
   for _, content in self.sources {
     unknown = unknown ||
-      (bare != "" && content.contains("redirect_from") && content.contains(bare))
+      (
+        bare != "" &&
+        content.contains("redirect_from") &&
+        content.contains(bare)
+      )
   }
   unknown = unknown && !self.sources.is_empty()
   if unknown {
@@ -82,7 +89,8 @@ fn PageFailures::unknown(
 /// Archives are published by year and month, as `2026/` and `2026/04/`.
 fn is_archive_year(rest : String) -> Bool {
   match rest.split_once("/") {
-    Some((year, _)) => year.length() == 4 && year.iter().all(c => c.is_ascii_digit())
+    Some((year, _)) =>
+      year.length() == 4 && year.iter().all(c => c.is_ascii_digit())
     None => false
   }
 }
@@ -96,7 +104,7 @@ fn audit_despite_failures(
   diagnostics : Array[@diagnostic.Diagnostic],
   local_links : Bool,
   parsed : ParsedSources?,
-  previous? : (String, Array[PreviousUrl])? = None,
+  previous~ : (String, Array[PreviousUrl])? = None,
 ) -> Bool {
   let failures = PageFailures::new()
   let output = OutputPlan::new(config.output_dir)
@@ -123,7 +131,9 @@ fn audit_despite_failures(
       }
       if reported.message == found.message {
         known = true
-      } else if found.message.has_prefix(reported.message + "; Nearby valid targets") {
+      } else if found.message.has_prefix(
+          reported.message + "; Nearby valid targets",
+        ) {
         // The complete plan can offer a suggestion the first pass could not.
         diagnostics[index] = found
         known = true

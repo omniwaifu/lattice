@@ -14,7 +14,7 @@ fn source_link_key(path : String) -> String {
 fn published_markdown_sources(
   collections : Array[CollectionSources],
   config : BuildConfig,
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Map[String, String] {
   let sources : Map[String, String] = Map([])
   for collection in collections {
@@ -44,7 +44,7 @@ fn published_markdown_sources(
 fn markdown_source_path(
   target : String,
   source_path : String,
-  lenient? : Bool = false,
+  lenient~ : Bool = false,
 ) -> (String, String?)? {
   if target == "" ||
     target.has_prefix("/") ||
@@ -72,7 +72,9 @@ fn markdown_source_path(
       return None
     }
     for segment in path.split("/") {
-      let decoded = @percent.decode(segment.to_owned()) catch { _ => return None }
+      let decoded = @percent.decode(segment.to_owned()) catch {
+        _ => return None
+      }
       if decoded.contains("/") || decoded.contains("\\") {
         return None
       }
@@ -107,9 +109,7 @@ fn markdown_source_link(
   guard markdown_source_path(target, source_path) is Some((key, fragment)) else {
     return None
   }
-  guard published_sources.get(key) is Some(url) else {
-    return None
-  }
+  guard published_sources.get(key) is Some(url) else { return None }
   match fragment {
     Some(fragment) => Some(url + "#" + fragment)
     None => Some(url)
@@ -134,7 +134,7 @@ fn resolve_markdown_source_links(
     let (target, text) = link
     if markdown_source_link(target, source_path, published_sources) is Some(url) {
       links.push({
-        raw: { target, display: Some(text), source_file: source_path },
+        raw: { target, display: Some(text), source_file: source_path, },
         url,
         title: text,
         markdown_link: true,

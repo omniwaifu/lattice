@@ -5,7 +5,8 @@ fn local_link_base_path(base : String) -> String {
   match base.split_once("://") {
     Some((_, rest)) =>
       match rest.split_once("/") {
-        Some((_, path)) => ("/" + path.to_owned()).trim_end(chars="/").to_owned()
+        Some((_, path)) =>
+          ("/" + path.to_owned()).trim_end(chars="/").to_owned()
         None => ""
       }
     None =>
@@ -21,7 +22,11 @@ fn local_link_base_path(base : String) -> String {
 /// Keep internal graph identities publication-relative. Add the configured
 /// mount only at the HTML boundary, preserving same-page fragments.
 fn mounted_href(base : String, url : String) -> String {
-  if url.has_prefix("/") { base + url } else { url }
+  if url.has_prefix("/") {
+    base + url
+  } else {
+    url
+  }
 }
 
 ///|
@@ -37,7 +42,8 @@ fn published_destination(
   sources : Map[String, String],
   base : String,
 ) -> String {
-  if !link.is_image && markdown_source_link(link.target, path, sources) is Some(url) {
+  if !link.is_image &&
+    markdown_source_link(link.target, path, sources) is Some(url) {
     mounted_href(base, url)
   } else {
     link.target
@@ -47,7 +53,10 @@ fn published_destination(
 ///|
 /// Normalize URL segments before mapping them into the output directory. Reject
 /// encoded separators and backslashes rather than inventing server semantics.
-fn local_link_path(path : String, reject_dots? : Bool = false) -> Result[String, String] {
+fn local_link_path(
+  path : String,
+  reject_dots~ : Bool = false,
+) -> Result[String, String] {
   if path.contains("//") {
     return Err("repeated path separators are not supported")
   }
@@ -192,9 +201,9 @@ fn check_output_local_links(
   config : BuildConfig,
   output : OutputPlan,
   violations : Array[@lint.LintViolation],
-  markdown_sources? : Map[String, String] = Map([]),
-  parsed? : ParsedSources? = None,
-  failures? : PageFailures? = None,
+  markdown_sources~ : Map[String, String] = Map([]),
+  parsed~ : ParsedSources? = None,
+  failures~ : PageFailures? = None,
 ) -> Unit {
   let files : Map[String, OutputContents] = Map([])
   let owners : Map[String, OutputOrigin] = Map([])
@@ -220,7 +229,13 @@ fn check_output_local_links(
   let base = local_link_base_path(config.site.base_url)
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) {
+      if !source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          parsed~,
+        ) {
         continue
       }
       let source_url = match source_urls.get(source.path) {
@@ -241,7 +256,14 @@ fn check_output_local_links(
       if !owned && !set_aside && output.audience is None {
         continue
       }
-      let body = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+      let body = match
+        parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        ) {
         Ok(fm) => fm.body
         Err(_) => continue
       }
@@ -255,10 +277,17 @@ fn check_output_local_links(
       }
       let seen : Map[@markdown.LinkDestination, Bool] = Map([])
       for link in @markdown.link_destinations(body, include_images=true) {
-        if seen.contains(link) { continue }
+        if seen.contains(link) {
+          continue
+        }
         seen.set(link, true)
         let target = link.target
-        let destination = published_destination(link, source.path, markdown_sources, base)
+        let destination = published_destination(
+          link,
+          source.path,
+          markdown_sources,
+          base,
+        )
         let resolved = local_link_destination(destination, source_url, base)
         let error = match resolved {
           Err(error) => Some(error)
@@ -283,7 +312,15 @@ fn check_output_local_links(
                   (!files.contains(path) || fragment is Some(_)) &&
                   failures.unknown(url, heading=fragment is Some(_)) => None
                 None if link.is_image =>
-                  Some(unpublished_media_reason(config, source.path, link, url, base))
+                  Some(
+                    unpublished_media_reason(
+                      config,
+                      source.path,
+                      link,
+                      url,
+                      base,
+                    ),
+                  )
                 None =>
                   Some(
                     "destination '" + url + "' is not in the publication plan",
@@ -336,7 +373,7 @@ fn check_output_local_links(
 /// The position of a link destination when its spelling has one source location.
 /// A link whose text repeats its destination, `[https:/x](https:/x)`, is located
 /// by the `](` that opens the destination.
-fn local_link_location(content : String, target : String) -> (Int?, Int?) {
+fn local_link_location(content : String, target : String) -> (Int32?, Int32?) {
   if target == "" {
     return (None, None)
   }
@@ -347,7 +384,8 @@ fn local_link_location(content : String, target : String) -> (Int?, Int?) {
     let needle = opener + target
     if content.split(needle).count() == 2 {
       return match line_col_of_first(content, needle) {
-        (Some(line), Some(column)) => (Some(line), Some(column + opener.length()))
+        (Some(line), Some(column)) =>
+          (Some(line), Some(column + opener.length()))
         located => located
       }
     }

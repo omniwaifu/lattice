@@ -8,7 +8,7 @@
 /// renderers so failures become explicit structural errors.
 pub(all) enum ShortcodeParam {
   StringParam(String)
-  IntParam(Int)
+  IntParam(Int32)
   BoolParam(Bool)
 }
 
@@ -60,7 +60,7 @@ pub impl Show for ShortcodeError with fn output(self, logger) {
 }
 
 ///|
-fn parse_int_shortcode(s : String) -> Int? {
+fn parse_int_shortcode(s : String) -> Int32? {
   if s.length() == 0 {
     return None
   }
@@ -90,7 +90,7 @@ fn parse_int_shortcode(s : String) -> Int? {
 }
 
 ///|
-fn parse_name_shortcode(s : String, pos : Int) -> (String, Int) {
+fn parse_name_shortcode(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   while i < s.length() && @strutil.is_ident_part(@strutil.char_at(s, i)) {
     i = i + 1
@@ -101,8 +101,8 @@ fn parse_name_shortcode(s : String, pos : Int) -> (String, Int) {
 ///|
 fn parse_quoted_shortcode(
   s : String,
-  pos : Int,
-) -> Result[(String, Int), String] {
+  pos : Int32,
+) -> Result[(String, Int32), String] {
   if pos >= s.length() || @strutil.char_at(s, pos) != '"' {
     return Err("expected quote")
   }
@@ -140,8 +140,8 @@ fn parse_quoted_shortcode(
 ///|
 fn parse_value_shortcode(
   s : String,
-  pos : Int,
-) -> Result[(ShortcodeParam, Int), String] {
+  pos : Int32,
+) -> Result[(ShortcodeParam, Int32), String] {
   if pos >= s.length() {
     return Err("expected value")
   }
@@ -206,7 +206,7 @@ pub fn parse(raw : String) -> Result[ShortcodeCall, ShortcodeError] {
     }
   }
 
-  Ok({ name, params })
+  Ok({ name, params, })
 }
 
 ///|
@@ -257,7 +257,7 @@ fn optional_string_param(
 fn optional_int_param(
   call : ShortcodeCall,
   key : String,
-) -> Result[Int?, ShortcodeError] {
+) -> Result[Int32?, ShortcodeError] {
   match call.params.get(key) {
     Some(IntParam(v)) => Ok(Some(v))
     Some(_) => Err(InvalidParamType(call.name, key, "Int"))
@@ -458,7 +458,9 @@ pub fn render(call : ShortcodeCall) -> Result[String, ShortcodeError] {
 pub fn error_text(err : ShortcodeError) -> String {
   match err {
     UnknownShortcode(name) =>
-      "unknown shortcode '" + name + "'; available: callout, figure, image, video"
+      "unknown shortcode '" +
+      name +
+      "'; available: callout, figure, image, video"
     MissingParam(shortcode, param) =>
       "shortcode '" + shortcode + "' missing param '" + param + "'"
     InvalidParamType(shortcode, param, expected) =>

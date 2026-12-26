@@ -1,10 +1,10 @@
 ///|
 /// Typed pagination model for index-style pages.
 pub struct PaginatedIndex[T] {
-  page_number : Int
-  total_pages : Int
-  page_size : Int
-  total_items : Int
+  page_number : Int32
+  total_pages : Int32
+  page_size : Int32
+  total_items : Int32
   documents : Array[T]
   prev_url : String?
   next_url : String?
@@ -17,8 +17,8 @@ pub struct PaginatedIndex[T] {
 /// - Empty document lists still produce one logical page.
 pub fn[T] paginate(
   documents : Array[T],
-  page_size : Int,
-  page_url_for : (Int) -> String,
+  page_size : Int32,
+  page_url_for : (Int32) -> String,
 ) -> Array[PaginatedIndex[T]] {
   let effective_page_size = if page_size > 0 { page_size } else { 1 }
   let total_items = documents.length()

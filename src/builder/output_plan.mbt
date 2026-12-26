@@ -41,12 +41,20 @@ fn relative_path(path : String, base : String) -> String {
 }
 
 ///|
-fn OutputPlan::new(root : String, fresh_output? : Bool = false, audience? : Audience? = None) -> OutputPlan {
+fn OutputPlan::new(
+  root : String,
+  fresh_output~ : Bool = false,
+  audience~ : Audience? = None,
+) -> OutputPlan {
   {
     root: output_path_key(root),
     fresh_output,
     audience,
-    public_projection: if audience == Some(Public) { Some(PublicProjection::new()) } else { None },
+    public_projection: if audience == Some(Public) {
+      Some(PublicProjection::new())
+    } else {
+      None
+    },
     directories: [],
     requested_directories: [],
     directory_index: Map([]),
@@ -132,7 +140,7 @@ fn OutputPlan::write_text(
   self : OutputPlan,
   path : String,
   content : String,
-  origin? : OutputOrigin = Generated,
+  origin~ : OutputOrigin = Generated,
 ) -> Unit raise @fs.IOError {
   self.files.push((self.file_path(path), Text(content)))
   self.origins.push(origin)
@@ -143,7 +151,7 @@ fn OutputPlan::write_optional_text(
   self : OutputPlan,
   path : String,
   content : String,
-  origin? : OutputOrigin = Generated,
+  origin~ : OutputOrigin = Generated,
 ) -> Unit raise @fs.IOError {
   self.files.push(
     (
@@ -163,14 +171,17 @@ fn OutputPlan::write_bytes(
   self : OutputPlan,
   path : String,
   content : Bytes,
-  origin? : OutputOrigin = Generated,
+  origin~ : OutputOrigin = Generated,
 ) -> Unit raise @fs.IOError {
   self.files.push((self.file_path(path), Binary(content)))
   self.origins.push(origin)
 }
 
 ///|
-fn OutputPlan::prune_files(self : OutputPlan, dropped : Map[Int, Bool]) -> Unit {
+fn OutputPlan::prune_files(
+  self : OutputPlan,
+  dropped : Map[Int32, Bool],
+) -> Unit {
   let retained = self.files
     .iter2()
     .iter()
@@ -260,7 +271,7 @@ fn OutputPlan::publish(
   }
   // Default builds preserve ordered writes and append cache/manifest last.
   // Fresh publication writes only the final winner for each output path.
-  let final_slots : Map[String, Int] = Map([])
+  let final_slots : Map[String, Int32] = Map([])
   if self.fresh_output {
     for index, (path, _) in self.files {
       final_slots.set(path, index)
@@ -268,7 +279,9 @@ fn OutputPlan::publish(
   }
   for metadata in [false, true] {
     for index, file in self.files {
-      if (self.origins[index] is BuildMetadata) != metadata { continue }
+      if (self.origins[index] is BuildMetadata) != metadata {
+        continue
+      }
       if self.fresh_output && final_slots.get(file.0) != Some(index) {
         continue
       }
@@ -299,12 +312,15 @@ fn OutputPlan::publish(
 fn plan_static_assets(
   config : BuildConfig,
   output : OutputPlan,
-) -> Result[Int, @assets.AssetCopyError] {
+) -> Result[Int32, @assets.AssetCopyError] {
   let static_dir = static_dir_name(config.site)
   let directories : Array[String] = []
   let selection = match
     @assets.read_static_selected(
-      config.content_dir, static_dir, config.site.static_allowlist, directories~,
+      config.content_dir,
+      static_dir,
+      config.site.static_allowlist,
+      directories~,
     ) {
     Ok(selection) => selection
     Err(err) => return Err(err)
@@ -316,9 +332,12 @@ fn plan_static_assets(
       inventory_entry(
         output.root,
         @strutil.join_path(destination, relative_path),
-        StaticAsset(@strutil.join_path(
-          @strutil.join_path(config.content_dir, static_dir), relative_path,
-        )),
+        StaticAsset(
+          @strutil.join_path(
+            @strutil.join_path(config.content_dir, static_dir),
+            relative_path,
+          ),
+        ),
         "excluded",
         "not selected by static_allowlist; existing output is not removed",
       ),

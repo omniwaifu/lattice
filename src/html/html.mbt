@@ -144,7 +144,7 @@ pub fn render_head_meta(
   title : String,
   description : String?,
   url : String,
-  og_type? : String = "article",
+  og_type~ : String = "article",
 ) -> String {
   let tags = StringBuilder()
   tags.write_string("  <meta property=\"og:title\" content=\"")
@@ -267,7 +267,7 @@ fn write_json_int_field_html(
   wrote_field : Bool,
   indent : String,
   key : String,
-  value : Int,
+  value : Int32,
 ) -> Bool {
   if wrote_field {
     buf.write_string(",\n")
@@ -282,7 +282,10 @@ fn write_json_int_field_html(
 }
 
 ///|
-fn render_blog_posting_json_ld(data : BlogPostingData, date_modified : String?) -> String {
+fn render_blog_posting_json_ld(
+  data : BlogPostingData,
+  date_modified : String?,
+) -> String {
   let buf = StringBuilder()
   buf.write_string("{")
   let mut wrote_field = false
@@ -327,7 +330,8 @@ fn render_blog_posting_json_ld(data : BlogPostingData, date_modified : String?) 
     None => ()
   }
   match date_modified {
-    Some(date) => wrote_field = write_json_field_html(buf, true, "  ", "dateModified", date)
+    Some(date) =>
+      wrote_field = write_json_field_html(buf, true, "  ", "dateModified", date)
     None => ()
   }
   match data.image {
@@ -457,7 +461,10 @@ fn render_website_json_ld(data : WebSiteData) -> String {
 }
 
 ///|
-fn render_structured_data_json(data : StructuredData, date_modified : String?) -> String {
+fn render_structured_data_json(
+  data : StructuredData,
+  date_modified : String?,
+) -> String {
   match data {
     BlogPosting(v) => render_blog_posting_json_ld(v, date_modified)
     BreadcrumbList(v) => render_breadcrumb_list_json_ld(v)
@@ -466,7 +473,10 @@ fn render_structured_data_json(data : StructuredData, date_modified : String?) -
 }
 
 ///|
-pub fn render_structured_data_script(items : Array[StructuredData], date_modified? : String? = None) -> String {
+pub fn render_structured_data_script(
+  items : Array[StructuredData],
+  date_modified~ : String? = None,
+) -> String {
   if items.length() == 0 {
     return ""
   }
@@ -549,8 +559,8 @@ pub fn render_feed_link_tag(title : String, feed_url : String) -> String {
 pub fn render_page(
   meta : PageMeta,
   body_html : String,
-  body_offset? : (Int) -> Unit = fn(_) { () },
-  date_modified? : String? = None,
+  body_offset~ : (Int32) -> Unit = fn(_) { () },
+  date_modified~ : String? = None,
 ) -> String {
   let lang = if meta.lang.length() > 0 { meta.lang } else { "en" }
   let desc_tag = match meta.description {
@@ -641,7 +651,8 @@ pub fn render_page(
     None => ""
   }
   let structured_data_script = render_structured_data_script(
-    meta.structured_data, date_modified~,
+    meta.structured_data,
+    date_modified~,
   )
   let prefix = "<!doctype html>\n" +
     "<html lang=\"" +

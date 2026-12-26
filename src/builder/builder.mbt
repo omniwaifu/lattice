@@ -37,12 +37,12 @@ pub(all) struct SourceFile {
 
 ///|
 pub(all) struct BuildResult {
-  errors : Int
+  errors : Int32
   diagnostics : Array[@diagnostic.Diagnostic]
-  rebuilt_pages : Int
-  unchanged_pages : Int
-  skipped_drafts : Int
-  redirect_count : Int
+  rebuilt_pages : Int32
+  unchanged_pages : Int32
+  skipped_drafts : Int32
+  redirect_count : Int32
   messages : Array[String]
 }
 
@@ -56,7 +56,7 @@ priv struct CollectionSources {
 priv struct CollectionRenderResult {
   name : String
   pages : Array[@graph.GraphPage]
-  page_size : Int?
+  page_size : Int32?
   description : String?
 }
 
@@ -111,12 +111,16 @@ priv struct BacklinkRef {
 /// `title_fallback = filename`), a blank title uses the fallback too.
 fn extract_title(
   fm : @frontmatter.Frontmatter,
-  fallback? : String? = None,
+  fallback~ : String? = None,
 ) -> String {
   match (fm.fields.get("title"), fallback) {
     (Some(@frontmatter.FStr(t)), None) => t
     (Some(@frontmatter.FStr(t)), Some(name)) =>
-      if @strutil.trim(t).length() == 0 { name } else { t }
+      if @strutil.trim(t).length() == 0 {
+        name
+      } else {
+        t
+      }
     (_, Some(name)) => name
     (_, None) => "Untitled"
   }
@@ -199,7 +203,7 @@ fn extract_toc_enabled(fm : @frontmatter.Frontmatter) -> Bool {
 }
 
 ///|
-fn extract_toc_depth(fm : @frontmatter.Frontmatter) -> Int {
+fn extract_toc_depth(fm : @frontmatter.Frontmatter) -> Int32 {
   match fm.fields.get("toc_depth") {
     Some(@frontmatter.FInt(depth)) =>
       if depth < 2L {
@@ -342,7 +346,7 @@ fn compare_pages_by_date(
   a : @graph.GraphPage,
   b : @graph.GraphPage,
   desc : Bool,
-) -> Int {
+) -> Int32 {
   let ad = extract_iso_date_prefix(a.date)
   let bd = extract_iso_date_prefix(b.date)
   // For DateDesc: pages with dates come first (desc order), then no-date pages
@@ -372,7 +376,7 @@ fn compare_pages_by_title(
   a : @graph.GraphPage,
   b : @graph.GraphPage,
   desc : Bool,
-) -> Int {
+) -> Int32 {
   let cmp = compare_titles(a.title, b.title)
   if desc {
     -cmp
@@ -385,7 +389,7 @@ fn compare_pages_by_title(
 /// Alphabetical title order: ignoring case first, then by code unit so titles
 /// that differ only in case keep a stable order. MoonBit's `String` comparison
 /// orders shorter strings first, which listed `Zed` before `Apple`.
-fn compare_titles(a : String, b : String) -> Int {
+fn compare_titles(a : String, b : String) -> Int32 {
   let folded = compare_code_units(a.to_lower(), b.to_lower())
   if folded != 0 {
     folded
@@ -395,7 +399,7 @@ fn compare_titles(a : String, b : String) -> Int {
 }
 
 ///|
-fn compare_code_units(a : String, b : String) -> Int {
+fn compare_code_units(a : String, b : String) -> Int32 {
   let shared = if a.length() < b.length() { a.length() } else { b.length() }
   for i in 0..<shared {
     if a[i] != b[i] {
@@ -408,7 +412,7 @@ fn compare_code_units(a : String, b : String) -> Int {
 ///|
 /// Compare two pages by weight (lower weight = earlier).
 /// Pages without a weight field sort after every explicit Int weight.
-fn compare_pages_by_weight(a : @graph.GraphPage, b : @graph.GraphPage) -> Int {
+fn compare_pages_by_weight(a : @graph.GraphPage, b : @graph.GraphPage) -> Int32 {
   match (a.weight, b.weight) {
     (Some(wa), Some(wb)) => if wa == wb { 0 } else if wa < wb { -1 } else { 1 }
     (Some(_), None) => -1
@@ -423,7 +427,7 @@ fn compare_pages_by_order(
   a : @graph.GraphPage,
   b : @graph.GraphPage,
   order : @collections.SortOrder,
-) -> Int {
+) -> Int32 {
   match order {
     @collections.DateDesc => compare_pages_by_date(a, b, true)
     @collections.DateAsc => compare_pages_by_date(a, b, false)
@@ -457,19 +461,25 @@ pub fn sort_collection_pages(
 fn build_wikilink_map(
   resolved : Array[@wikilink.ResolvedWikilink],
   base_url : String,
-  body? : String = "",
-  page_index? : Map[String, String] = Map([]),
+  body~ : String = "",
+  page_index~ : Map[String, String] = Map([]),
 ) -> Map[String, String] {
   let base = local_link_base_path(base_url)
   let m : Map[String, String] = Map([])
   for link in resolved {
     // Markdown source links use their own key; they cannot alias a wiki target.
-    let key = if link.markdown_link { @markdown.markdown_link_key(link.raw.target) } else { link.raw.target }
+    let key = if link.markdown_link {
+      @markdown.markdown_link_key(link.raw.target)
+    } else {
+      link.raw.target
+    }
     m.set(key, mounted_href(base, link.url))
   }
   for target in @markdown.extract_image_embeds(body) {
     let key = @markdown.image_embed_key(target)
-    if page_index.get(key) is Some(url) && url != "" { m.set(key, mounted_href(base, url)) }
+    if page_index.get(key) is Some(url) && url != "" {
+      m.set(key, mounted_href(base, url))
+    }
   }
   m
 }
@@ -478,9 +488,9 @@ fn build_wikilink_map(
 fn extract_link_targets(
   source : String,
   slug : String,
-  allow_missing_frontmatter? : Bool = false,
-  path? : String? = None,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  path~ : String? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[String] {
   let unique : Map[String, Bool] = Map([])
   let targets : Array[String] = []
@@ -509,11 +519,17 @@ fn extract_link_targets(
 fn source_is_visible(
   source : SourceFile,
   include_drafts : Bool,
-  allow_missing_frontmatter? : Bool = false,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> Bool {
   include_drafts ||
-  (match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter~) {
+  (match
+    parse_frontmatter_cached(
+      parsed,
+      source.path,
+      source.content,
+      allow_missing_frontmatter~,
+    ) {
     Ok(fm) => !is_draft(fm)
     // Keep malformed sources in validation; parsing errors must still fail builds.
     Err(_) => true
@@ -529,17 +545,20 @@ fn source_is_visible(
 fn build_backlink_index(
   collection_sources : Array[CollectionSources],
   page_index : Map[String, String],
-  allow_missing_frontmatter? : Bool = false,
-  title_fallback? : @config.TitleFallback? = None,
-  markdown_sources? : Map[String, String] = Map([]),
-  title_paths? : Map[String, String] = Map([]),
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  title_fallback~ : @config.TitleFallback? = None,
+  markdown_sources~ : Map[String, String] = Map([]),
+  title_paths~ : Map[String, String] = Map([]),
+  parsed~ : ParsedSources? = None,
 ) -> Map[String, Array[BacklinkRef]] {
   let index : Map[String, Array[BacklinkRef]] = Map([])
   let canonical_by_url : Map[String, String] = Map([])
   for collection in collection_sources {
     for source in collection.sources {
-      canonical_by_url.set(authored_source_url(collection.definition.name, source.slug), source.slug)
+      canonical_by_url.set(
+        authored_source_url(collection.definition.name, source.slug),
+        source.slug,
+      )
     }
   }
   let mut i = 0
@@ -550,17 +569,31 @@ fn build_backlink_index(
       let src = coll.sources[j]
       let source_url = if page_index.contains(src.slug) {
         authored_source_url(coll.definition.name, src.slug)
-      } else { "" }
-      let (source_title, body) = match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
+      } else {
+        ""
+      }
+      let (source_title, body) = match
+        parse_frontmatter_cached(
+          parsed,
+          src.path,
+          src.content,
+          allow_missing_frontmatter~,
+        ) {
         Ok(fm) =>
-          (extract_title(fm, fallback=title_fallback_for(title_fallback, src)), fm.body)
+          (
+            extract_title(fm, fallback=title_fallback_for(title_fallback, src)),
+            fm.body,
+          )
         Err(_) => (src.slug, src.content)
       }
       let raw_links = @wikilink.extract(body, src.slug)
       // A Markdown link to a source names its page by URL alone, as the page
       // renders it; a wikilink and a Markdown link to one note count once.
-      let markdown_targets = resolve_markdown_source_links(body, src.path, markdown_sources)
-        .map(link => canonical_by_url.get(resolved_link_page(link)).unwrap_or(""))
+      let markdown_targets = resolve_markdown_source_links(
+        body,
+        src.path,
+        markdown_sources,
+      ).map(link => canonical_by_url.get(resolved_link_page(link)).unwrap_or(""))
       // Backlinks identify referring notes, not individual link occurrences.
       let seen_targets : Map[String, Bool] = Map([])
       let mut k = 0
@@ -574,7 +607,8 @@ fn build_backlink_index(
         } else {
           markdown_targets[k - raw_links.length()]
         }
-        if target != "" && source_url != "" &&
+        if target != "" &&
+          source_url != "" &&
           page_index.contains(target) &&
           !seen_targets.contains(target) {
           seen_targets.set(target, true)
@@ -600,7 +634,10 @@ fn build_backlink_index(
 ///|
 /// Render an HTML backlinks section from a list of referring pages.
 /// Returns an empty string when there are no backlinks.
-fn render_backlinks_html(backlinks : Array[BacklinkRef], base~ : String) -> String {
+fn render_backlinks_html(
+  backlinks : Array[BacklinkRef],
+  base~ : String,
+) -> String {
   // Directory enumeration differs across runtimes; public URLs define a stable order.
   let backlinks = backlinks.copy()
   backlinks.sort_by_key(fn(entry) { entry.url })
@@ -608,7 +645,9 @@ fn render_backlinks_html(backlinks : Array[BacklinkRef], base~ : String) -> Stri
     return ""
   }
   let buf = StringBuilder()
-  buf.write_string("<section class=\"backlinks\" data-lattice-backlinks>\n<h2>Backlinks</h2>\n<ul>\n")
+  buf.write_string(
+    "<section class=\"backlinks\" data-lattice-backlinks>\n<h2>Backlinks</h2>\n<ul>\n",
+  )
   let mut i = 0
   while i < backlinks.length() {
     let bl = backlinks[i]
@@ -625,7 +664,7 @@ fn render_backlinks_html(backlinks : Array[BacklinkRef], base~ : String) -> Stri
 ///|
 fn filter_toc_entries(
   entries : Array[@markdown.TocEntry],
-  max_depth : Int,
+  max_depth : Int32,
 ) -> Array[@markdown.TocEntry] {
   let filtered : Array[@markdown.TocEntry] = []
   let mut i = 0
@@ -655,11 +694,11 @@ priv struct ProcessedDocument {
   body_text : String
   headings : Array[@markdown.TocEntry]
   sections : Array[@markdown.TextSection]
-  section_fragments : Map[Int, String]
-  section_offsets : Array[Int?]
-  passage_ranges : Array[(Int, Int, Int)]
-  wikilink_blocks : Array[(String, Int, Int)]
-  published_wikilink_blocks : Map[Int, Bool]
+  section_fragments : Map[Int32, String]
+  section_offsets : Array[Int32?]
+  passage_ranges : Array[(Int32, Int32, Int32)]
+  wikilink_blocks : Array[(String, Int32, Int32)]
+  published_wikilink_blocks : Map[Int32, Bool]
   resolved_links : Array[@wikilink.ResolvedWikilink]
   tags : Array[@tags.TagRef]
 }
@@ -727,7 +766,7 @@ pub fn group_pages_by_year_month(
   for key, page_list in groups_map {
     let year = @strutil.substr(key, 0, 4)
     let month = @strutil.substr(key, 5, 7)
-    groups.push({ year, month, pages: page_list })
+    groups.push({ year, month, pages: page_list, })
   }
 
   // Sort groups by year descending, then month descending
@@ -814,8 +853,8 @@ pub fn aggregate_pages_by_year(
 /// `paths` holds folder context for notes whose titles collide.
 pub fn render_archive_page_content(
   pages : Array[@graph.GraphPage],
-  paths? : Map[String, String] = Map([]),
-  base? : String = "",
+  paths~ : Map[String, String] = Map([]),
+  base~ : String = "",
 ) -> String {
   let buf = StringBuilder()
   buf.write_string("<ul>\n")
@@ -855,7 +894,11 @@ fn render_archive_page(
   data_store : @data.DataStore,
   title_paths : Map[String, String],
 ) -> Result[String, String] {
-  let content = render_archive_page_content(pages, paths=title_paths, base=site_mount(site))
+  let content = render_archive_page_content(
+    pages,
+    paths=title_paths,
+    base=site_mount(site),
+  )
   let title = if month == "" {
     collection_name + " — " + year
   } else {
@@ -918,7 +961,15 @@ fn render_archive_page(
   slots.set(@template.Description, description)
 
   // Archives are single pages even when they reuse a paginated index template.
-  set_pagination_slots(slots, 1, 1, None, None, archive_path, base=site_mount(site))
+  set_pagination_slots(
+    slots,
+    1,
+    1,
+    None,
+    None,
+    archive_path,
+    base=site_mount(site),
+  )
 
   match archive_template {
     Some(tpl) =>
@@ -992,7 +1043,9 @@ pub fn render_archive_index(
       "/"
     let count = group.pages.length().to_string()
     buf.write_string("<li>")
-    buf.write_string(@html.anchor(mounted_href(site_mount(site), href), month_label))
+    buf.write_string(
+      @html.anchor(mounted_href(site_mount(site), href), month_label),
+    )
     buf.write_string(" (")
     buf.write_string(count)
     buf.write_string(" post")
@@ -1105,7 +1158,7 @@ fn build_archive_pages(
   messages : Array[String],
   output : OutputPlan,
   title_paths : Map[String, String],
-) -> (Int, Int) {
+) -> (Int32, Int32) {
   // Only build if collection has dated pages
   let has_dates = {
     let mut i = 0
@@ -1409,10 +1462,14 @@ pub fn render_redirect_page(canonical_url : String) -> String {
 ///|
 /// Schema validation separately diagnoses a malformed redirect declaration.
 fn extract_redirect_paths(fm : @frontmatter.Frontmatter) -> Array[String] {
-  guard fm.fields.get("redirect_from") is Some(@frontmatter.FArray(values)) else { return [] }
-  values.filter_map(value => match value {
-    @frontmatter.FStr(path) => Some(path)
-    _ => None
+  guard fm.fields.get("redirect_from") is Some(@frontmatter.FArray(values)) else {
+    return []
+  }
+  values.filter_map(value => {
+    match value {
+      @frontmatter.FStr(path) => Some(path)
+      _ => None
+    }
   })
 }
 
@@ -1430,14 +1487,14 @@ fn breadcrumb_item_builder(
   name : String,
   url : String,
 ) -> @html.BreadcrumbItemData {
-  { name, item: url }
+  { name, item: url, }
 }
 
 ///|
 fn collection_breadcrumb_structured_data_builder(
   site : @config.SiteConfig,
   collection_name : String,
-  page_number : Int,
+  page_number : Int32,
 ) -> Array[@html.StructuredData] {
   let items : Array[@html.BreadcrumbItemData] = []
   items.push(
@@ -1539,14 +1596,17 @@ fn templates_dir_for_build(config : BuildConfig) -> String {
 fn TemplateInputs::load_file(
   self : TemplateInputs,
   path : String,
-  relative? : Bool = false,
+  relative~ : Bool = false,
 ) -> Result[@template.Template?, String] {
   // Configured collection templates can specify an exact file. Page metadata
   // instead selects a file below the configured templates directory.
   let (root, name) = if relative {
     (self.directory, path)
   } else {
-    (@path.Path(path).dirname().to_string(), @path.Path(path).basename().to_owned())
+    (
+      @path.Path(path).dirname().to_string(),
+      @path.Path(path).basename().to_owned(),
+    )
   }
   let file = match self.resolve(root, name) {
     Ok(file) => file
@@ -1578,7 +1638,9 @@ fn TemplateInputs::load_file(
 }
 
 ///|
-fn TemplateInputs::load_defaults(self : TemplateInputs) -> Result[BuildTemplates, String] {
+fn TemplateInputs::load_defaults(
+  self : TemplateInputs,
+) -> Result[BuildTemplates, String] {
   let base = self.directory
   if !@fs.path_exists(base) {
     return Ok({
@@ -1609,7 +1671,7 @@ fn TemplateInputs::load_defaults(self : TemplateInputs) -> Result[BuildTemplates
     Ok(t) => t
     Err(msg) => return Err(msg)
   }
-  Ok({ page, index, tag_page, tag_index, archive })
+  Ok({ page, index, tag_page, tag_index, archive, })
 }
 
 ///|
@@ -1630,7 +1692,7 @@ fn TemplateInputs::load_collection(
 }
 
 ///|
-fn line_col_of_first(source : String, pattern : String) -> (Int?, Int?) {
+fn line_col_of_first(source : String, pattern : String) -> (Int32?, Int32?) {
   let n = source.length()
   let plen = pattern.length()
   if plen == 0 || plen > n {
@@ -1670,8 +1732,8 @@ fn line_col_of_first(source : String, pattern : String) -> (Int?, Int?) {
 ///|
 fn build_error(
   path : String?,
-  line : Int?,
-  column : Int?,
+  line : Int32?,
+  column : Int32?,
   message : String,
   kind~ : @lint.ViolationType,
 ) -> @diagnostic.Diagnostic {
@@ -1688,7 +1750,12 @@ fn build_error(
 }
 
 ///|
-fn build_io_error(path : String?, line : Int?, column : Int?, message : String) -> @diagnostic.Diagnostic {
+fn build_io_error(
+  path : String?,
+  line : Int32?,
+  column : Int32?,
+  message : String,
+) -> @diagnostic.Diagnostic {
   build_error(path, line, column, message, kind=@lint.IOError)
 }
 
@@ -1714,7 +1781,8 @@ fn check_template_frontmatter_refs(
     valid_fields.set(field.name, true)
   }
   for field in @template.collect_frontmatter_refs(tpl) {
-    if !valid_fields.contains(field) && @schema.reserved_field_type(field) is None {
+    if !valid_fields.contains(field) &&
+      @schema.reserved_field_type(field) is None {
       diagnostics.push(
         @diagnostic.of_lint_violation({
           path: template_path,
@@ -1745,10 +1813,10 @@ priv enum BuildWarning {
 ///|
 fn build_warning(
   path : String?,
-  line : Int?,
-  column : Int?,
+  line : Int32?,
+  column : Int32?,
   message : String,
-  warning? : BuildWarning = Advisory(@lint.IOError),
+  warning~ : BuildWarning = Advisory(@lint.IOError),
 ) -> @diagnostic.Diagnostic {
   let (kind, code) = match warning {
     Advisory(kind) => (Some(kind), @diagnostic.code_for_violation(kind))
@@ -1796,7 +1864,7 @@ fn missing_required_fields_note(schema : @schema.Schema) -> String? {
 
 ///|
 fn template_violation(path : String, message : String) -> @lint.LintViolation {
-  { path, line: None, column: None, kind: @lint.TemplateSlotError, message }
+  { path, line: None, column: None, kind: @lint.TemplateSlotError, message, }
 }
 
 ///|
@@ -1847,11 +1915,11 @@ fn TemplateInputs::lint_defaults(self : TemplateInputs) -> TemplateLoadResult {
     Ok(t) => archive = t
     Err(msg) => violations.push(template_violation(archive_path, msg))
   }
-  { templates: { page, index, tag_page, tag_index, archive }, violations }
+  { templates: { page, index, tag_page, tag_index, archive, }, violations, }
 }
 
 ///|
-fn rendered_body_no_h1(body_html : String, leading_h1_end : Int?) -> String {
+fn rendered_body_no_h1(body_html : String, leading_h1_end : Int32?) -> String {
   match leading_h1_end {
     Some(end) => body_html[end:].to_owned()
     None => @html.strip_leading_h1(body_html)
@@ -1871,8 +1939,8 @@ fn build_template_slots(
   tag_name : String,
   tag_count : String,
   base_url : String,
-  og_type? : String = "article",
-  page_title? : String? = None,
+  og_type~ : String = "article",
+  page_title~ : String? = None,
 ) -> Map[@template.TemplateSlot, String] {
   let slots : Map[@template.TemplateSlot, String] = Map([])
   slots.set(@template.ReaderMetadata, "")
@@ -1919,8 +1987,8 @@ fn build_template_slots(
 /// is_last_page, page_url.
 fn set_pagination_slots(
   slots : Map[@template.TemplateSlot, String],
-  page_number : Int,
-  total_pages : Int,
+  page_number : Int32,
+  total_pages : Int32,
   prev_url : String?,
   next_url : String?,
   page_url : String,
@@ -1967,11 +2035,15 @@ fn collection_index_url(collection_name : String) -> String {
 /// user-defined schema. The minimal contract is that every page has a title
 /// for HTML output and the sitemap. Supported optional fields remain typed;
 /// the configured tag field is also an optional string array.
-fn standalone_default_schema(tag_field? : String = "tags") -> @schema.Schema {
+fn standalone_default_schema(tag_field~ : String = "tags") -> @schema.Schema {
   let schema : @schema.Schema = {
     name: "_standalone",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
       {
         name: "description",
         field_type: @schema.TOptional(@schema.TString(None, None)),
@@ -2077,7 +2149,7 @@ pub fn collection_index_lookup_alias(
 ///|
 fn collection_index_page_url(
   collection_name : String,
-  page_number : Int,
+  page_number : Int32,
 ) -> String {
   if page_number <= 1 {
     return collection_index_url(collection_name)
@@ -2086,7 +2158,7 @@ fn collection_index_page_url(
 }
 
 ///|
-fn tags_index_page_url(page_number : Int) -> String {
+fn tags_index_page_url(page_number : Int32) -> String {
   if page_number <= 1 {
     return "/tags/"
   }
@@ -2094,7 +2166,7 @@ fn tags_index_page_url(page_number : Int) -> String {
 }
 
 ///|
-fn tag_page_url(slug : String, page_number : Int) -> String {
+fn tag_page_url(slug : String, page_number : Int32) -> String {
   if page_number <= 1 {
     return @tags.tag_url(slug)
   }
@@ -2104,7 +2176,7 @@ fn tag_page_url(slug : String, page_number : Int) -> String {
 ///|
 fn build_nav_links_html(
   collections : Array[@collections.CollectionDef],
-  base? : String = "",
+  base~ : String = "",
 ) -> String {
   let links : Array[(String, String)] = []
   links.push((mounted_href(base, "/tags/"), "tags"))
@@ -2192,7 +2264,9 @@ pub fn is_non_content_file(filename : String) -> Bool {
 
 ///|
 /// Source path keys of every collection's `exclude` entries.
-fn collection_excluded_paths(collections : Array[@collections.CollectionDef]) -> Array[String] {
+fn collection_excluded_paths(
+  collections : Array[@collections.CollectionDef],
+) -> Array[String] {
   let paths : Array[String] = []
   for collection in collections {
     for path in collection.exclude {
@@ -2212,9 +2286,9 @@ fn collection_excluded_paths(collections : Array[@collections.CollectionDef]) ->
 fn collect_root_sources(
   content_dir : String,
   collected_paths : Map[String, Bool],
-  allow_missing_frontmatter? : Bool = false,
-  excluded_paths? : Array[String] = [],
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  excluded_paths~ : Array[String] = [],
+  parsed~ : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
   let entries = @files.list_dir(content_dir)
   entries.sort_by(compare_code_units)
@@ -2242,7 +2316,11 @@ fn collect_root_sources(
           fingerprint: @cache.fingerprint_for_source(path, content),
           stamp: @watch.file_stamp(path),
           link_targets: extract_link_targets(
-            content, file_slug, allow_missing_frontmatter~, path=Some(path), parsed~,
+            content,
+            file_slug,
+            allow_missing_frontmatter~,
+            path=Some(path),
+            parsed~,
           ),
         })
       }
@@ -2253,7 +2331,7 @@ fn collect_root_sources(
 }
 
 ///|
-fn page_size_for_site(site : @config.SiteConfig) -> Int? {
+fn page_size_for_site(site : @config.SiteConfig) -> Int32? {
   site.page_size
 }
 
@@ -2261,7 +2339,7 @@ fn page_size_for_site(site : @config.SiteConfig) -> Int? {
 fn page_size_for_collection(
   site : @config.SiteConfig,
   collection : @collections.CollectionDef,
-) -> Int? {
+) -> Int32? {
   match collection.page_size {
     Some(size) => Some(size)
     None => page_size_for_site(site)
@@ -2271,8 +2349,8 @@ fn page_size_for_collection(
 ///|
 fn[T] paginate_with_optional_size(
   documents : Array[T],
-  page_size : Int?,
-  page_url_for : (Int) -> String,
+  page_size : Int32?,
+  page_url_for : (Int32) -> String,
 ) -> Array[@pagination.PaginatedIndex[T]] {
   match page_size {
     Some(size) => @pagination.paginate(documents, size, page_url_for)
@@ -2313,7 +2391,13 @@ fn data_error_diagnostic(err : @data.DataError) -> @diagnostic.Diagnostic {
       } else {
         "data." + file + "." + key
       }
-      build_error(None, None, None, key_message + ": " + msg, kind=@lint.DataError)
+      build_error(
+        None,
+        None,
+        None,
+        key_message + ": " + msg,
+        kind=@lint.DataError,
+      )
     }
     @data.IOError(path, msg) =>
       build_error(Some(path), None, None, msg, kind=@lint.IOError)
@@ -2324,13 +2408,18 @@ fn data_error_diagnostic(err : @data.DataError) -> @diagnostic.Diagnostic {
 fn asset_error_diagnostic(
   err : @assets.AssetCopyError,
 ) -> @diagnostic.Diagnostic {
-  build_io_error(Some(@assets.error_path(err)), None, None, asset_error_text(err))
+  build_io_error(
+    Some(@assets.error_path(err)),
+    None,
+    None,
+    asset_error_text(err),
+  )
 }
 
 ///|
 fn render_pagination_nav(
-  page_number : Int,
-  total_pages : Int,
+  page_number : Int32,
+  total_pages : Int32,
   prev_url : String?,
   next_url : String?,
   base~ : String,
@@ -2347,12 +2436,16 @@ fn render_pagination_nav(
   nav.write_string("</p>\n<ul>\n")
   match prev_url {
     Some(url) =>
-      nav.write_string("<li>" + @html.anchor(mounted_href(base, url), "Previous") + "</li>\n")
+      nav.write_string(
+        "<li>" + @html.anchor(mounted_href(base, url), "Previous") + "</li>\n",
+      )
     None => nav.write_string("<li><span>Previous</span></li>\n")
   }
   match next_url {
     Some(url) =>
-      nav.write_string("<li>" + @html.anchor(mounted_href(base, url), "Next") + "</li>\n")
+      nav.write_string(
+        "<li>" + @html.anchor(mounted_href(base, url), "Next") + "</li>\n",
+      )
     None => nav.write_string("<li><span>Next</span></li>\n")
   }
   nav.write_string("</ul>\n</nav>\n")
@@ -2399,10 +2492,17 @@ fn collapse_whitespace_builder(s : String) -> String {
 
 ///|
 fn extract_excerpt_builder(markdown_body : String) -> String {
-  for block in @markdown.parse_blocks(@strutil.split_lines(@markdown.strip_comments(markdown_body))) {
+  for
+    block in @markdown.parse_blocks(
+      @strutil.split_lines(@markdown.strip_comments(markdown_body)),
+    ) {
     if block is @markdown.Paragraph(inlines) {
-      let excerpt = collapse_whitespace_builder(@markdown.plain_text_inlines(inlines))
-      if !excerpt.is_empty() { return excerpt }
+      let excerpt = collapse_whitespace_builder(
+        @markdown.plain_text_inlines(inlines),
+      )
+      if !excerpt.is_empty() {
+        return excerpt
+      }
     }
   }
   ""
@@ -2411,7 +2511,7 @@ fn extract_excerpt_builder(markdown_body : String) -> String {
 ///|
 /// Count words in a markdown body, skipping fenced code blocks.
 /// Words are whitespace-delimited runs of non-whitespace characters.
-pub fn count_words_markdown(body : String) -> Int {
+pub fn count_words_markdown(body : String) -> Int32 {
   let ls = @strutil.split_lines(@markdown.strip_comments(body))
   let mut count = 0
   let mut i = 0
@@ -2451,7 +2551,7 @@ pub fn count_words_markdown(body : String) -> Int {
 ///|
 /// Return "N min" reading time from a word count at ~225 wpm (200–250 wpm midpoint).
 /// Minimum result is "1 min".
-pub fn reading_time_str(word_count : Int) -> String {
+pub fn reading_time_str(word_count : Int32) -> String {
   let mins = if word_count <= 0 {
     1
   } else {
@@ -2468,7 +2568,7 @@ pub fn reading_time_str(word_count : Int) -> String {
 ///|
 /// Return integer reading time in minutes from a word count at ~225 wpm.
 /// Minimum result is 1. Returns None for empty/zero word count.
-pub fn reading_time_minutes(word_count : Int) -> Int? {
+pub fn reading_time_minutes(word_count : Int32) -> Int32? {
   if word_count <= 0 {
     None
   } else {
@@ -2483,7 +2583,7 @@ pub fn reading_time_minutes(word_count : Int) -> Int? {
 
 ///|
 /// Truncate a string to at most max_len characters.
-pub fn truncate_to_builder(s : String, max_len : Int) -> String {
+pub fn truncate_to_builder(s : String, max_len : Int32) -> String {
   if s.length() <= max_len {
     s
   } else {
@@ -2498,10 +2598,10 @@ pub fn truncate_to_builder(s : String, max_len : Int) -> String {
 ///|
 fn superseded_source_urls(
   output : OutputPlan,
-  source_marks : Map[String, (String, Int)],
-  dropped : Map[Int, Bool],
+  source_marks : Map[String, (String, Int32)],
+  dropped : Map[Int32, Bool],
 ) -> Map[String, Bool] {
-  let last_write : Map[String, Int] = Map([])
+  let last_write : Map[String, Int32] = Map([])
   for index = 0; index < output.files.length(); index = index + 1 {
     if !dropped.contains(index) {
       let (path, _) = output.files[index]
@@ -2521,11 +2621,11 @@ fn superseded_source_urls(
 ///|
 fn retain_authored_overwrites(
   output : OutputPlan,
-  source_marks : Map[String, (String, Int)],
-  dropped : Map[Int, Bool],
-) -> Map[Int, Bool] {
-  let last_write : Map[String, Int] = Map([])
-  let last_retained : Map[String, Int] = Map([])
+  source_marks : Map[String, (String, Int32)],
+  dropped : Map[Int32, Bool],
+) -> Map[Int32, Bool] {
+  let last_write : Map[String, Int32] = Map([])
+  let last_retained : Map[String, Int32] = Map([])
   for index = 0; index < output.files.length(); index = index + 1 {
     let (path, _) = output.files[index]
     last_write.set(path, index)
@@ -2533,15 +2633,17 @@ fn retain_authored_overwrites(
       last_retained.set(path, index)
     }
   }
-  let retained : Map[Int, Bool] = Map([])
+  let retained : Map[Int32, Bool] = Map([])
   for (_, mark) in source_marks {
     let (path, after_source) = mark
     let unmasked = match last_retained.get(path) {
       Some(index) => index < after_source
       None => true
     }
-    if unmasked && last_write.get(path) is Some(index) &&
-      index >= after_source && dropped.contains(index) {
+    if unmasked &&
+      last_write.get(path) is Some(index) &&
+      index >= after_source &&
+      dropped.contains(index) {
       // Each normalized path is independent: retain its original last writer
       // once, without revisiting membership or iterating ownership decisions.
       dropped.remove(index)
@@ -2557,7 +2659,7 @@ fn add_tagged_page(
   slug : String,
   pages_by_slug : Map[String, Array[@tags.TaggedPage]],
 ) -> Unit {
-  let page : @tags.TaggedPage = { title: doc.title, url: doc.url, slug }
+  let page : @tags.TaggedPage = { title: doc.title, url: doc.url, slug, }
   for tag in doc.tags {
     match pages_by_slug.get(tag.slug) {
       Some(pages) => pages.push(page)
@@ -2584,10 +2686,10 @@ fn schema_reports_field(
 fn collect_tag_catalog(
   collection_sources : Array[CollectionSources],
   tags_field : String,
-  include_drafts? : Bool = true,
-  aliases_enabled? : Bool = false,
-  allow_missing_frontmatter? : Bool = false,
-  parsed? : ParsedSources? = None,
+  include_drafts~ : Bool = true,
+  aliases_enabled~ : Bool = false,
+  allow_missing_frontmatter~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> TagCatalog {
   let ordered_slugs : Array[String] = []
   let name_by_slug : Map[String, String] = Map([])
@@ -2597,9 +2699,18 @@ fn collect_tag_catalog(
     let mut j = 0
     while j < coll.sources.length() {
       let src = coll.sources[j]
-      match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
+      match
+        parse_frontmatter_cached(
+          parsed,
+          src.path,
+          src.content,
+          allow_missing_frontmatter~,
+        ) {
         Ok(fm) => {
-          let schema_errors = @schema.validate(fm, note_alias_schema(coll.definition.schema, aliases_enabled))
+          let schema_errors = @schema.validate(
+            fm,
+            note_alias_schema(coll.definition.schema, aliases_enabled),
+          )
           if schema_errors.length() == 0 && (include_drafts || !is_draft(fm)) {
             match @tags.extract(fm, tags_field) {
               Ok(tag_refs) => {
@@ -2623,7 +2734,7 @@ fn collect_tag_catalog(
     }
     i = i + 1
   }
-  { ordered_slugs, name_by_slug }
+  { ordered_slugs, name_by_slug, }
 }
 
 ///|
@@ -2636,7 +2747,7 @@ fn render_tag_page_html(
   nav_links_html : String,
   custom_css : String,
   data_store : @data.DataStore,
-  empty_destination? : String? = None,
+  empty_destination~ : String? = None,
 ) -> Result[String, @template.TemplateError] {
   let nav = render_pagination_nav(
     pagination.page_number,
@@ -2645,7 +2756,10 @@ fn render_tag_page_html(
     pagination.next_url,
     base=site_mount(site),
   )
-  let body = inject_nav_before_main_close(@tags.render_tag_page(page, base=site_mount(site)), nav)
+  let body = inject_nav_before_main_close(
+    @tags.render_tag_page(page, base=site_mount(site)),
+    nav,
+  )
   let title_suffix = if pagination.total_pages > 1 {
     " (page " + pagination.page_number.to_string() + ")"
   } else {
@@ -2694,7 +2808,13 @@ fn render_tag_page_html(
         base=site_mount(site),
       )
       if empty_destination is Some(_) {
-        for slot in [@template.PageNum, @template.TotalPages, @template.IsFirstPage, @template.IsLastPage] {
+        for
+          slot in [
+            @template.PageNum,
+            @template.TotalPages,
+            @template.IsFirstPage,
+            @template.IsLastPage,
+          ] {
           slots.set(slot, "")
         }
       }
@@ -2711,10 +2831,7 @@ fn render_tag_page_html(
       }
     }
     None => {
-      let canonical = @strutil.absolute_url(
-        site.base_url,
-        url,
-      )
+      let canonical = @strutil.absolute_url(site.base_url, url)
       let meta : @html.PageMeta = {
         title: full_title,
         description: Some(description),
@@ -2741,7 +2858,7 @@ fn render_tags_index_html(
   nav_links_html : String,
   custom_css : String,
   data_store : @data.DataStore,
-  empty_destination? : String? = None,
+  empty_destination~ : String? = None,
 ) -> Result[String, @template.TemplateError] {
   let nav = render_pagination_nav(
     pagination.page_number,
@@ -2750,7 +2867,10 @@ fn render_tags_index_html(
     pagination.next_url,
     base=site_mount(site),
   )
-  let body = inject_nav_before_main_close(@tags.render_tag_index(index, base=site_mount(site)), nav)
+  let body = inject_nav_before_main_close(
+    @tags.render_tag_index(index, base=site_mount(site)),
+    nav,
+  )
   let title_suffix = if pagination.total_pages > 1 {
     " (page " + pagination.page_number.to_string() + ")"
   } else {
@@ -2793,7 +2913,13 @@ fn render_tags_index_html(
         base=site_mount(site),
       )
       if empty_destination is Some(_) {
-        for slot in [@template.PageNum, @template.TotalPages, @template.IsFirstPage, @template.IsLastPage] {
+        for
+          slot in [
+            @template.PageNum,
+            @template.TotalPages,
+            @template.IsFirstPage,
+            @template.IsLastPage,
+          ] {
           slots.set(slot, "")
         }
       }
@@ -2810,10 +2936,7 @@ fn render_tags_index_html(
       }
     }
     None => {
-      let canonical = @strutil.absolute_url(
-        site.base_url,
-        url,
-      )
+      let canonical = @strutil.absolute_url(site.base_url, url)
       let meta : @html.PageMeta = {
         title: full_title,
         description: Some(description),
@@ -2848,18 +2971,19 @@ fn render_404_page(
   nav_links_html : String,
   custom_css : String,
   data_store : @data.DataStore,
-  authored? : Array[Bool] = [],
-  image_index? : Map[String, String] = Map([]),
+  authored~ : Array[Bool] = [],
+  image_index~ : Map[String, String] = Map([]),
   selected_404~ : Array[SourceFile],
   diagnostics~ : Array[@diagnostic.Diagnostic],
-  markdown_sources? : Map[String, String] = Map([]),
-  parsed? : ParsedSources? = None,
+  markdown_sources~ : Map[String, String] = Map([]),
+  parsed~ : ParsedSources? = None,
 ) -> Result[String, @diagnostic.Diagnostic] {
   let page_path = config.content_dir + "/404.md"
   // Template priority: 404.html → page.html → default. Its IDs are known before
   // the body renders; a load error is still reported after the body's own errors.
   let template_dir = template_inputs.directory
-  let (template_path, error_template_result) = match template_inputs.load_file(template_dir + "/404.html") {
+  let (template_path, error_template_result) = match
+    template_inputs.load_file(template_dir + "/404.html") {
     Ok(Some(tpl)) => (template_dir + "/404.html", Ok(Some(tpl)))
     Ok(None) => (template_dir + "/page.html", Ok(templates.page))
     Err(msg) => (template_dir + "/404.html", Err(msg))
@@ -2868,58 +2992,117 @@ fn render_404_page(
 
   let (title, body_html, description, leading_h1_end) = if !selected_404.is_empty() {
     let source = selected_404[0].content
-    match parse_frontmatter_cached(parsed, page_path, source, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    match
+      parse_frontmatter_cached(
+        parsed,
+        page_path,
+        source,
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+          Some(true),
+      ) {
       Err(e) => {
         let (line, detail) = e.location(offset=1)
-        return Err(build_error(Some(page_path), line, None, "404.md frontmatter: " + detail, kind=@lint.FrontmatterError))
+        return Err(
+          build_error(
+            Some(page_path),
+            line,
+            None,
+            "404.md frontmatter: " + detail,
+            kind=@lint.FrontmatterError,
+          ),
+        )
       }
       Ok(fm) => {
         for err in @schema.validate_reserved(fm) {
-          return Err(build_error(Some(page_path), fm.field_line(err.field),
-            None, "schema: " + err.field + ": " + err.message, kind=@lint.SchemaError))
+          return Err(
+            build_error(
+              Some(page_path),
+              fm.field_line(err.field),
+              None,
+              "schema: " + err.field + ": " + err.message,
+              kind=@lint.SchemaError,
+            ),
+          )
         }
         for violation in image_alt_violations(fm.body, page_path, config.site) {
           diagnostics.push(@diagnostic.of_lint_violation(violation))
         }
-        if unterminated_comment_warning(source, fm.body, page_path) is Some(diagnostic) {
+        if unterminated_comment_warning(source, fm.body, page_path)
+          is Some(diagnostic) {
           diagnostics.push(diagnostic)
         }
         // The 404 page renders without other notes' content.
         for raw in @markdown.note_embeds(fm.body) {
           let (line, column) = line_col_of_first(source, "![[" + raw + "]]")
-          return Err(build_error(Some(page_path), line, column, "note embed ![[" + raw + "]]: the 404 page cannot embed notes", kind=@lint.BrokenWikilink))
+          return Err(
+            build_error(
+              Some(page_path),
+              line,
+              column,
+              "note embed ![[" + raw + "]]: the 404 page cannot embed notes",
+              kind=@lint.BrokenWikilink,
+            ),
+          )
         }
-        let (resolved, errors) = @wikilink.resolve(@wikilink.extract(fm.body, page_path), image_index)
+        let (resolved, errors) = @wikilink.resolve(
+          @wikilink.extract(fm.body, page_path),
+          image_index,
+        )
         for err in errors {
           let (line, column) = fragment_link_location(source, err.link)
           let message = "[[" + err.link.target + "]]: " + err.message
           if err.ambiguous {
-            diagnostics.push(build_error(Some(page_path), line, column, message, kind=@lint.BrokenWikilink))
+            diagnostics.push(
+              build_error(
+                Some(page_path),
+                line,
+                column,
+                message,
+                kind=@lint.BrokenWikilink,
+              ),
+            )
           } else {
-            diagnostics.push(build_warning(Some(page_path), line, column, message, warning=Advisory(@lint.BrokenWikilink)))
+            diagnostics.push(
+              build_warning(
+                Some(page_path),
+                line,
+                column,
+                message,
+                warning=Advisory(@lint.BrokenWikilink),
+              ),
+            )
           }
         }
         let wl_map = build_wikilink_map(
-          resolved + resolve_markdown_source_links(fm.body, page_path, markdown_sources),
+          resolved +
+          resolve_markdown_source_links(fm.body, page_path, markdown_sources),
           config.site.base_url,
           body=fm.body,
           page_index=image_index,
         )
-        let (markdown_result, leading_h1_end) =
-          @markdown.render_with_leading_h1_boundary(
-            fm.body,
-            wl_map,
-            alias_reserved_ids=match error_template_result {
-              Ok(tpl) => heading_alias_reserved_ids(tpl)
-              Err(_) => None
-            },
-          )
+        let (markdown_result, leading_h1_end) = @markdown.render_with_leading_h1_boundary(
+          fm.body,
+          wl_map,
+          alias_reserved_ids=match error_template_result {
+            Ok(tpl) => heading_alias_reserved_ids(tpl)
+            Err(_) => None
+          },
+        )
         if markdown_result.shortcode_errors.length() > 0 {
-          let (line, column) = shortcode_issue_locations(source, markdown_result.shortcode_errors)[0]
-          return Err(build_error(Some(page_path), line, column,
-            "404.md shortcode error: " +
-            @shortcode.error_text(markdown_result.shortcode_errors[0].error), kind=@lint.ShortcodeError,
-          ))
+          let (line, column) = shortcode_issue_locations(
+              source,
+              markdown_result.shortcode_errors,
+            )[0]
+          return Err(
+            build_error(
+              Some(page_path),
+              line,
+              column,
+              "404.md shortcode error: " +
+              @shortcode.error_text(markdown_result.shortcode_errors[0].error),
+              kind=@lint.ShortcodeError,
+            ),
+          )
         }
         let description = match extract_description(fm) {
           Some(d) => d
@@ -2929,8 +3112,10 @@ fn render_404_page(
         authored.push(visible)
         if !visible {
           (
-            "Page Not Found", "<h1>Page Not Found</h1>\n<p>The page you are looking for does not exist.</p>\n",
-            "Page not found", None,
+            "Page Not Found",
+            "<h1>Page Not Found</h1>\n<p>The page you are looking for does not exist.</p>\n",
+            "Page not found",
+            None,
           )
         } else {
           (extract_title(fm), markdown_result.html, description, leading_h1_end)
@@ -2939,8 +3124,10 @@ fn render_404_page(
     }
   } else {
     (
-      "Page Not Found", "<h1>Page Not Found</h1>\n<p>The page you are looking for does not exist.</p>\n",
-      "Page not found", None,
+      "Page Not Found",
+      "<h1>Page Not Found</h1>\n<p>The page you are looking for does not exist.</p>\n",
+      "Page not found",
+      None,
     )
   }
 
@@ -2948,7 +3135,16 @@ fn render_404_page(
 
   let error_template = match error_template_result {
     Ok(tpl) => tpl
-    Err(msg) => return Err(build_error(Some(template_path), None, None, msg, kind=@lint.TemplateSlotError))
+    Err(msg) =>
+      return Err(
+        build_error(
+          Some(template_path),
+          None,
+          None,
+          msg,
+          kind=@lint.TemplateSlotError,
+        ),
+      )
   }
   match error_template {
     Some(tpl) => {
@@ -2990,7 +3186,16 @@ fn render_404_page(
           Map([]),
         ) {
         Ok(html) => Ok(html)
-        Err(e) => Err(build_error(Some(template_path), None, None, "404 page template: " + template_error_text(e), kind=template_error_kind(e)))
+        Err(e) =>
+          Err(
+            build_error(
+              Some(template_path),
+              None,
+              None,
+              "404 page template: " + template_error_text(e),
+              kind=template_error_kind(e),
+            ),
+          )
       }
     }
     None => {
@@ -3024,7 +3229,7 @@ fn render_collection_index(
   custom_css : String,
   data_store : @data.DataStore,
   collection_description : String?,
-  feed_enabled? : Bool = true,
+  feed_enabled~ : Bool = true,
 ) -> Result[String, @template.TemplateError] {
   let pages = pagination.documents
   let title_by_slug : Map[String, String] = Map([])
@@ -3058,7 +3263,9 @@ fn render_collection_index(
   while i < pages.length() {
     let p = pages[i]
     body.write_string("<li>")
-    body.write_string(@html.anchor(mounted_href(site_mount(site), p.url), p.title))
+    body.write_string(
+      @html.anchor(mounted_href(site_mount(site), p.url), p.title),
+    )
     body.write_string(" <code>")
     body.write_string(@strutil.escape_html_attr(p.slug))
     body.write_string("</code></li>\n")
@@ -3071,7 +3278,9 @@ fn render_collection_index(
   while i < pages.length() {
     let p = pages[i]
     body.write_string("<section>\n<h3>")
-    body.write_string(@html.anchor(mounted_href(site_mount(site), p.url), p.title))
+    body.write_string(
+      @html.anchor(mounted_href(site_mount(site), p.url), p.title),
+    )
     body.write_string("</h3>\n")
     body.write_string("<p>Source slug: <code>")
     body.write_string(@strutil.escape_html_attr(p.slug))
@@ -3084,7 +3293,11 @@ fn render_collection_index(
       while j < p.outgoing.length() {
         let edge = p.outgoing[j]
         let target_title = match
-          (if edge.markdown_link { title_by_url.get(resolved_link_page(edge)) } else { title_by_slug.get(@wikilink.lookup_key(edge.raw.target)) }) {
+          (if edge.markdown_link {
+            title_by_url.get(resolved_link_page(edge))
+          } else {
+            title_by_slug.get(@wikilink.lookup_key(edge.raw.target))
+          }) {
           Some(t) => t
           None => edge.title
         }
@@ -3100,7 +3313,9 @@ fn render_collection_index(
         } else {
           edge.url
         }
-        body.write_string(@html.anchor(mounted_href(site_mount(site), target_url), target_title))
+        body.write_string(
+          @html.anchor(mounted_href(site_mount(site), target_url), target_title),
+        )
         body.write_string(" <code>")
         body.write_string(@strutil.escape_html_attr(edge.raw.target))
         body.write_string("</code>")
@@ -3190,12 +3405,13 @@ fn render_collection_index(
           )
           let feed_link_markup = if feed_enabled {
             @html.render_feed_link_tag(full_title, feed_url)
-          } else { "" }
+          } else {
+            ""
+          }
           let combined_markup = structured_data_markup + feed_link_markup
           return Ok(@html.inject_head_markup(html, combined_markup))
         }
-        Err(e) =>
-          return Err(e)
+        Err(e) => return Err(e)
       }
     }
     None => ()
@@ -3217,7 +3433,11 @@ fn render_collection_index(
     canonical_url: Some(canonical),
     og_image: site.og_image,
     og_type: Some("website"), // collection index page
-    feed_url: if feed_enabled { Some(feed_url) } else { None },
+    feed_url: if feed_enabled {
+      Some(feed_url)
+    } else {
+      None
+    },
     structured_data: collection_breadcrumb_structured_data_builder(
       site,
       collection_name,
@@ -3415,7 +3635,7 @@ fn unterminated_comment_warning(
   source : String,
   body : String,
   path : String,
-  check_mode? : Bool = false,
+  check_mode~ : Bool = false,
 ) -> @diagnostic.Diagnostic? {
   if !@markdown.has_unterminated_comment(body) {
     return None
@@ -3444,9 +3664,21 @@ fn unterminated_comment_warning(
   let message = "unclosed %% comment hides the rest of the note; close it with %%"
   Some(
     if check_mode {
-      build_error(Some(path), Some(line), column, message, kind=@lint.UnclosedComment)
+      build_error(
+        Some(path),
+        Some(line),
+        column,
+        message,
+        kind=@lint.UnclosedComment,
+      )
     } else {
-      build_warning(Some(path), Some(line), column, message, warning=Advisory(@lint.UnclosedComment))
+      build_warning(
+        Some(path),
+        Some(line),
+        column,
+        message,
+        warning=Advisory(@lint.UnclosedComment),
+      )
     },
   )
 }
@@ -3457,7 +3689,9 @@ fn image_alt_violations(
   path : String,
   site : @config.SiteConfig,
 ) -> Array[@lint.LintViolation] {
-  if site.require_image_alt != Some(true) { return [] }
+  if site.require_image_alt != Some(true) {
+    return []
+  }
   @markdown.missing_image_alt_urls(body).map(url => {
     path,
     line: None,
@@ -3495,16 +3729,22 @@ fn process_document(
   prev_post_title : String,
   next_post_url : String,
   next_post_title : String,
-  backlink_count? : Int = 0,
-  fallback_title? : String? = None,
-  markdown_sources? : Map[String, String] = Map([]),
-  parsed? : ParsedSources? = None,
-  check_mode? : Bool = false,
-  embeds? : EmbedContext? = None,
+  backlink_count~ : Int32 = 0,
+  fallback_title~ : String? = None,
+  markdown_sources~ : Map[String, String] = Map([]),
+  parsed~ : ParsedSources? = None,
+  check_mode~ : Bool = false,
+  embeds~ : EmbedContext? = None,
 ) -> BuildDocOutcome {
   let diagnostics : Array[@diagnostic.Diagnostic] = []
   // Step 1: parse frontmatter
-  let fm = match parse_frontmatter_cached(parsed, source_path, source, allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true)) {
+  let fm = match
+    parse_frontmatter_cached(
+      parsed,
+      source_path,
+      source,
+      allow_missing_frontmatter=site.allow_missing_frontmatter == Some(true),
+    ) {
     Err(e) => {
       let (line, message) = e.location(offset=1)
       diagnostics.push(
@@ -3516,7 +3756,7 @@ fn process_document(
           kind=@lint.FrontmatterError,
         ),
       )
-      return { document: None, diagnostics }
+      return { document: None, diagnostics, }
     }
     Ok(fm) => fm
   }
@@ -3524,13 +3764,16 @@ fn process_document(
   let schema = note_alias_schema(schema, site.wikilink_aliases == Some(true))
   // Step 1b: check for per-page template override
   let custom_template = match extract_template(fm) {
-    Some(template_name) => {
+    Some(template_name) =>
       match template_inputs.load_file(template_name, relative=true) {
         Ok(Some(tpl)) => {
           if check_mode {
             check_template_frontmatter_refs(
-              Some(tpl), template_inputs.directory + "/" + template_name,
-              collection_name, schema, diagnostics,
+              Some(tpl),
+              template_inputs.directory + "/" + template_name,
+              collection_name,
+              schema,
+              diagnostics,
             )
           }
           Some(tpl)
@@ -3567,15 +3810,18 @@ fn process_document(
         }
         Err(msg) => {
           has_schema_errors = true
-          diagnostics.push(build_error(
-            Some(source_path), fm.field_line("template"), None,
-            "failed to load template '" + template_name + "': " + msg,
-            kind=@lint.TemplateSlotError,
-          ))
+          diagnostics.push(
+            build_error(
+              Some(source_path),
+              fm.field_line("template"),
+              None,
+              "failed to load template '" + template_name + "': " + msg,
+              kind=@lint.TemplateSlotError,
+            ),
+          )
           page_template
         }
       }
-    }
     None => page_template
   }
   // Step 2: validate against schema — collect ALL errors across all
@@ -3586,9 +3832,12 @@ fn process_document(
     diagnostics.push(@diagnostic.of_lint_violation(v))
     has_schema_errors = true
   }
-  if unterminated_comment_warning(source, fm.body, source_path, check_mode~) is Some(diagnostic) {
+  if unterminated_comment_warning(source, fm.body, source_path, check_mode~)
+    is Some(diagnostic) {
     diagnostics.push(diagnostic)
-    if check_mode { has_schema_errors = true }
+    if check_mode {
+      has_schema_errors = true
+    }
   }
   let schema_errors = @schema.validate(fm, schema)
   if schema_errors.length() > 0 {
@@ -3597,7 +3846,11 @@ fn process_document(
     let note = missing_required_fields_note(schema)
     while i < schema_errors.length() {
       let err = schema_errors[i]
-      let kind = if err.missing { @lint.MissingRequiredFrontmatter } else { @lint.SchemaError }
+      let kind = if err.missing {
+        @lint.MissingRequiredFrontmatter
+      } else {
+        @lint.SchemaError
+      }
       diagnostics.push({
         severity: @diagnostic.Error,
         kind: Some(kind),
@@ -3702,17 +3955,23 @@ fn process_document(
   // backlinks all use one resolved target.
   let raw_links = @wikilink.extract(fm.body, slug)
   let (wikilinks, link_errors) = @wikilink.resolve(raw_links, page_index)
-  let resolved = wikilinks + resolve_markdown_source_links(fm.body, source_path, markdown_sources)
+  let resolved = wikilinks +
+    resolve_markdown_source_links(fm.body, source_path, markdown_sources)
   if link_errors.length() > 0 {
     let mut i = 0
     while i < link_errors.length() {
       let marker = "[[" + link_errors[i].link.target + "]]"
       let (line, col) = fragment_link_location(source, link_errors[i].link)
       if link_errors[i].ambiguous {
-        diagnostics.push(@diagnostic.of_lint_violation({
-          path: source_path, line, column: col, kind: @lint.BrokenWikilink,
-          message: marker + ": " + link_errors[i].message,
-        }))
+        diagnostics.push(
+          @diagnostic.of_lint_violation({
+            path: source_path,
+            line,
+            column: col,
+            kind: @lint.BrokenWikilink,
+            message: marker + ": " + link_errors[i].message,
+          }),
+        )
         has_schema_errors = true
         i = i + 1
         continue
@@ -3743,7 +4002,15 @@ fn process_document(
   let embed_html : Map[String, String] = Map([])
   if embeds is Some(context) {
     let embed_diagnostics : Array[@diagnostic.Diagnostic] = []
-    note_embed_html(context, fm.body, source, source_path, [url], embed_html, embed_diagnostics)
+    note_embed_html(
+      context,
+      fm.body,
+      source,
+      source_path,
+      [url],
+      embed_html,
+      embed_diagnostics,
+    )
     if !embed_diagnostics.is_empty() {
       has_schema_errors = true
       diagnostics.append(embed_diagnostics)
@@ -3752,11 +4019,16 @@ fn process_document(
   // If any schema/tag/editorial errors accumulated, skip rendering but return
   // all diagnostics so the caller can report every violation at once.
   if has_schema_errors {
-    return { document: None, diagnostics }
+    return { document: None, diagnostics, }
   }
   if !render_page_html {
     // Body artifacts are needed even when page HTML is not requested.
-    let cache_links = build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~)
+    let cache_links = build_wikilink_map(
+      resolved,
+      site.base_url,
+      body=fm.body,
+      page_index~,
+    )
     for key, html in embed_html {
       cache_links.set(key, html)
     }
@@ -3792,15 +4064,20 @@ fn process_document(
       diagnostics,
     }
   }
-  let wl_map = build_wikilink_map(resolved, site.base_url, body=fm.body, page_index~)
+  let wl_map = build_wikilink_map(
+    resolved,
+    site.base_url,
+    body=fm.body,
+    page_index~,
+  )
   for key, html in embed_html {
     wl_map.set(key, html)
   }
   // Step 5: render markdown body to HTML fragment
-  let section_offsets : Array[Int?] = []
-  let section_ranges : Array[(Int, Int)] = []
-  let passage_ranges : Array[(Int, Int, Int)] = []
-  let wikilink_blocks : Array[(String, Int, Int)] = []
+  let section_offsets : Array[Int32?] = []
+  let section_ranges : Array[(Int32, Int32)] = []
+  let passage_ranges : Array[(Int32, Int32, Int32)] = []
+  let wikilink_blocks : Array[(String, Int32, Int32)] = []
   let (markdown_result, leading_h1_end, sections) = @markdown.render_with_text_sections(
     fm.body,
     wl_map,
@@ -3816,13 +4093,25 @@ fn process_document(
       rendered_body_no_h1(markdown_result.html, leading_h1_end).length(),
     ),
   )
-  add_backlink_slot_offsets(slot_offsets, wikilink_blocks, sections.length(),
-    markdown_result.html.length() - rendered_body_no_h1(markdown_result.html, leading_h1_end).length())
-  let slot_ranges = passage_slot_ranges(section_ranges, markdown_result.html.length() - rendered_body_no_h1(markdown_result.html, leading_h1_end).length())
-  let mut published_wikilink_blocks : Map[Int, Bool] = Map([])
-  let mut section_fragments : Map[Int, String] = Map([])
+  add_backlink_slot_offsets(
+    slot_offsets,
+    wikilink_blocks,
+    sections.length(),
+    markdown_result.html.length() -
+    rendered_body_no_h1(markdown_result.html, leading_h1_end).length(),
+  )
+  let slot_ranges = passage_slot_ranges(
+    section_ranges,
+    markdown_result.html.length() -
+    rendered_body_no_h1(markdown_result.html, leading_h1_end).length(),
+  )
+  let mut published_wikilink_blocks : Map[Int32, Bool] = Map([])
+  let mut section_fragments : Map[Int32, String] = Map([])
   if markdown_result.shortcode_errors.length() > 0 {
-    let locations = shortcode_issue_locations(source, markdown_result.shortcode_errors)
+    let locations = shortcode_issue_locations(
+      source,
+      markdown_result.shortcode_errors,
+    )
     let mut si = 0
     while si < markdown_result.shortcode_errors.length() {
       let (line, column) = locations[si]
@@ -3838,7 +4127,7 @@ fn process_document(
       )
       si = si + 1
     }
-    return { document: None, diagnostics }
+    return { document: None, diagnostics, }
   }
   let tag_badges = @tags.render_page_tags(page_tags, base=site_mount(site))
   let body_html = markdown_result.html + tag_badges
@@ -3880,7 +4169,7 @@ fn process_document(
   ) -> Result[String, @template.TemplateError] {
     match custom_template {
       Some(tpl) => {
-        let emitted : Array[(Int, Int)] = []
+        let emitted : Array[(Int32, Int32)] = []
         let slots = build_template_slots(
           full_title,
           body_html,
@@ -3898,9 +4187,15 @@ fn process_document(
         )
         slots.set(
           @template.ReaderMetadata,
-          reader_metadata_html(date_value, updated_value, page_tags, backlink_count, base=site_mount(site)),
+          reader_metadata_html(
+            date_value,
+            updated_value,
+            page_tags,
+            backlink_count,
+            base=site_mount(site),
+          ),
         )
-      slots.set(@template.BodyNoH1, body_no_h1)
+        slots.set(@template.BodyNoH1, body_no_h1)
         slots.set(@template.Backlinks, backlinks_html)
         slots.set(@template.RelatedNotes, related_notes_slot(fm, schema))
         slots.set(@template.TableOfContents, toc_html)
@@ -3947,9 +4242,15 @@ fn process_document(
         slots.set(@template.Year, year_val)
         slots.set(@template.Month, month_val)
         slots.set(@template.Day, day_val)
-        slots.set(@template.PrevPostUrl, mounted_href(site_mount(site), prev_post_url))
+        slots.set(
+          @template.PrevPostUrl,
+          mounted_href(site_mount(site), prev_post_url),
+        )
         slots.set(@template.PrevPostTitle, prev_post_title)
-        slots.set(@template.NextPostUrl, mounted_href(site_mount(site), next_post_url))
+        slots.set(
+          @template.NextPostUrl,
+          mounted_href(site_mount(site), next_post_url),
+        )
         slots.set(@template.NextPostTitle, next_post_title)
         let page_fields = frontmatter_to_strings(fm)
         let page_field_arrays = frontmatter_to_arrays(fm)
@@ -3966,18 +4267,32 @@ fn process_document(
             rendered_ranges=if record_origins { passage_ranges } else { [] },
           ) {
           Ok(html) => {
-            let candidates = section_fragment_candidates(html, emitted.filter(origin => origin.0 < sections.length()))
+            let candidates = section_fragment_candidates(
+              html,
+              emitted.filter(origin => origin.0 < sections.length()),
+            )
             let published = bind_backlink_shortcut(
               inject_passage_head(
                 html,
-                @html.render_structured_data_script(structured_data, date_modified=updated_value),
-                if record_origins { passage_ranges } else { [] },
+                @html.render_structured_data_script(
+                  structured_data,
+                  date_modified=updated_value,
+                ),
+                if record_origins {
+                  passage_ranges
+                } else {
+                  []
+                },
               ),
               backlink_count,
               ranges=if record_origins { passage_ranges } else { [] },
             )
             if record_origins {
-              published_wikilink_blocks = backlink_origin_blocks(html, emitted, sections.length())
+              published_wikilink_blocks = backlink_origin_blocks(
+                html,
+                emitted,
+                sections.length(),
+              )
               section_fragments = unique_section_fragments(
                 published, candidates,
               )
@@ -3999,23 +4314,52 @@ fn process_document(
           feed_url: None,
           structured_data,
         }
-        let emitted : Array[(Int, Int)] = []
-        let html = @html.render_page(meta, page_body, date_modified=updated_value, body_offset=fn(offset) {
-          if record_origins {
-            for (key, start, end) in slot_ranges.get(@template.Content).unwrap_or([]) {
-              passage_ranges.push((key, offset + toc_html.length() + start, offset + toc_html.length() + end))
+        let emitted : Array[(Int32, Int32)] = []
+        let html = @html.render_page(
+          meta,
+          page_body,
+          date_modified=updated_value,
+          body_offset=fn(offset) {
+            if record_origins {
+              for
+                (key, start, end) in slot_ranges
+                .get(@template.Content)
+                .unwrap_or([]) {
+                passage_ranges.push(
+                  (
+                    key,
+                    offset + toc_html.length() + start,
+                    offset + toc_html.length() + end,
+                  ),
+                )
+              }
             }
-          }
-          for
-            (index, start) in slot_offsets.get(@template.Content).unwrap_or([]) {
-            emitted.push((index, offset + toc_html.length() + start))
-          }
-        })
+            for
+              (index, start) in slot_offsets
+              .get(@template.Content)
+              .unwrap_or([]) {
+              emitted.push((index, offset + toc_html.length() + start))
+            }
+          },
+        )
         if record_origins {
-          published_wikilink_blocks = backlink_origin_blocks(html, emitted, sections.length())
-          section_fragments = section_fragment_candidates(html, emitted.filter(origin => origin.0 < sections.length()))
+          published_wikilink_blocks = backlink_origin_blocks(
+            html,
+            emitted,
+            sections.length(),
+          )
+          section_fragments = section_fragment_candidates(
+            html,
+            emitted.filter(origin => origin.0 < sections.length()),
+          )
         }
-        Ok(bind_backlink_shortcut(html, backlink_count, ranges=if record_origins { passage_ranges } else { [] }))
+        Ok(
+          bind_backlink_shortcut(
+            html,
+            backlink_count,
+            ranges=if record_origins { passage_ranges } else { [] },
+          ),
+        )
       }
     }
   }
@@ -4052,7 +4396,7 @@ fn process_document(
           kind=template_error_kind(msg),
         ),
       )
-      return { document: None, diagnostics }
+      return { document: None, diagnostics, }
     }
   }
   let root_html = if is_root_page_for_site(site, slug) {
@@ -4087,7 +4431,7 @@ fn process_document(
             kind=template_error_kind(msg),
           ),
         )
-        return { document: None, diagnostics }
+        return { document: None, diagnostics, }
       }
     }
   } else {
@@ -4137,9 +4481,9 @@ fn build_sorted_collection_pages(
   sources : Array[SourceFile],
   collection_name : String,
   sort_order : @collections.SortOrder,
-  allow_missing_frontmatter? : Bool = false,
-  title_fallback? : @config.TitleFallback? = None,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  title_fallback~ : @config.TitleFallback? = None,
+  parsed~ : ParsedSources? = None,
 ) -> SortedCollectionPages {
   // Parse each source to get title, date, and weight for sorting
   let pages : Array[(String, String, String?, Int64?)] = [] // (slug, title, date, weight)
@@ -4148,7 +4492,13 @@ fn build_sorted_collection_pages(
   let mut i = 0
   while i < sources.length() {
     let src = sources[i]
-    let (title, date_opt, weight_opt) = match parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
+    let (title, date_opt, weight_opt) = match
+      parse_frontmatter_cached(
+        parsed,
+        src.path,
+        src.content,
+        allow_missing_frontmatter~,
+      ) {
       Ok(fm) =>
         (
           extract_title(fm, fallback=title_fallback_for(title_fallback, src)),
@@ -4219,7 +4569,7 @@ fn build_sorted_collection_pages(
     i = i + 1
   }
 
-  { sorted_slugs, slug_to_title, slug_to_url }
+  { sorted_slugs, slug_to_title, slug_to_url, }
 }
 
 ///|
@@ -4232,7 +4582,7 @@ fn get_adjacent_pages(
   slug : String,
 ) -> (String, String, String, String) {
   let mut i = 0
-  let mut index : Int? = None
+  let mut index : Int32? = None
   while i < sorted.sorted_slugs.length() {
     if sorted.sorted_slugs[i] == slug {
       index = Some(i)
@@ -4294,10 +4644,10 @@ priv struct BuildDocOutcome {
 /// the render loop.
 pub fn collect_sources(
   content_dir : String,
-  allow_missing_frontmatter? : Bool = false,
-  recursive? : Bool = false,
-  exclude? : Array[String] = [],
-  excluded? : Array[String] = [],
+  allow_missing_frontmatter~ : Bool = false,
+  recursive~ : Bool = false,
+  exclude~ : Array[String] = [],
+  excluded~ : Array[String] = [],
 ) -> Array[SourceFile] raise @fs.IOError {
   collect_sources_with_cache(
     content_dir,
@@ -4311,35 +4661,50 @@ pub fn collect_sources(
 ///|
 fn collect_sources_with_cache(
   content_dir : String,
-  allow_missing_frontmatter? : Bool = false,
-  recursive? : Bool = false,
-  exclude? : Array[String] = [],
-  excluded? : Array[String] = [],
-  reserved? : String? = None,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  recursive~ : Bool = false,
+  exclude~ : Array[String] = [],
+  excluded~ : Array[String] = [],
+  reserved~ : String? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
   let sources : Array[SourceFile] = []
   // Excluded Markdown is listed by name, never read, so inventory can account
   // for it.
-  fn list_excluded(name : String, depth : Int) -> Unit raise @fs.IOError {
+  fn list_excluded(name : String, depth : Int32) -> Unit raise @fs.IOError {
     let path = content_dir + "/" + name
     if @fs.is_dir(path) {
-      if !recursive || depth > 64 { return }
+      if !recursive || depth > 64 {
+        return
+      }
       let entries = @files.list_dir(path)
       entries.sort()
-      for child in entries { list_excluded(name + "/" + child, depth + 1) }
+      for child in entries {
+        list_excluded(name + "/" + child, depth + 1)
+      }
     } else if name.to_lower().has_suffix(".md") {
       excluded.push(name)
     }
   }
-  fn walk(relative : String, depth : Int) -> Unit raise @fs.IOError {
+  fn walk(relative : String, depth : Int32) -> Unit raise @fs.IOError {
     // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
-    if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
+    if depth > 64 {
+      raise @fs.IOError(
+        "recursive collection exceeds 64 directory levels: " +
+        content_dir +
+        "/" +
+        relative,
+      )
+    }
     let entries = @files.list_dir(content_dir + "/" + relative)
     // Keep recursive discovery's established order. In flat mode use lexical
     // filename order on every host so equal sort keys and first-seen tags
     // have the same owner and pagination as the JS CLI.
-    if recursive { entries.sort() } else { entries.sort_by(compare_code_units) }
+    if recursive {
+      entries.sort()
+    } else {
+      entries.sort_by(compare_code_units)
+    }
     for filename in entries {
       let name = relative + filename
       let path = content_dir + "/" + name
@@ -4348,17 +4713,23 @@ fn collect_sources_with_cache(
         continue
       }
       if @fs.is_dir(path) {
-        if recursive { walk(name + "/", depth + 1) }
-        else if filename.to_lower().has_suffix(".md") {
+        if recursive {
+          walk(name + "/", depth + 1)
+        } else if filename.to_lower().has_suffix(".md") {
           raise @fs.IOError("Markdown source is a directory: " + path)
         }
       } else if filename.to_lower().has_suffix(".md") {
         // The dedicated 404 page has its own renderer and never becomes a note.
-        if reserved is Some(key) && public_source_path_key(path) == key { continue }
+        if reserved is Some(key) && public_source_path_key(path) == key {
+          continue
+        }
         let content = @files.read_text(path)
         let file_slug = @slug.path_to_slug(name)
         sources.push({
-          path, filename, slug: file_slug, content,
+          path,
+          filename,
+          slug: file_slug,
+          content,
           fingerprint: @cache.fingerprint_for_source(path, content),
           stamp: @watch.file_stamp(path),
           link_targets: extract_link_targets(
@@ -4486,12 +4857,18 @@ fn dependency_manifest_entries(
   }
   // Track the effective policy even when callers replace SiteConfig in memory
   // without editing config_path. Older manifests safely trigger a full rebuild.
-  let entries : Array[@manifest.ManifestEntry] = [{
-    src: "@lattice/allow_missing_frontmatter",
-    mtime: if config.site.allow_missing_frontmatter == Some(true) { 1L } else { 0L },
-    out: "",
-    targets: [],
-  }]
+  let entries : Array[@manifest.ManifestEntry] = [
+    {
+      src: "@lattice/allow_missing_frontmatter",
+      mtime: if config.site.allow_missing_frontmatter == Some(true) {
+        1L
+      } else {
+        0L
+      },
+      out: "",
+      targets: [],
+    },
+  ]
   let mut i = 0
   while i < snapshot.length() {
     entries.push({
@@ -4506,6 +4883,7 @@ fn dependency_manifest_entries(
 }
 
 ///|
+
 ///|
 fn source_output_path(
   config : BuildConfig,
@@ -4528,8 +4906,8 @@ fn source_output_path(
 fn resolved_link_targets_by_source(
   all_sources : Array[CollectionSources],
   page_index : Map[String, String],
-  allow_missing_frontmatter? : Bool = false,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> Map[String, Array[String]] {
   let canonical_by_url : Map[String, String] = Map([])
   let slug_by_source_path : Map[String, String] = Map([])
@@ -4544,7 +4922,12 @@ fn resolved_link_targets_by_source(
   for coll in all_sources {
     for src in coll.sources {
       let body = match
-        parse_frontmatter_cached(parsed, src.path, src.content, allow_missing_frontmatter~) {
+        parse_frontmatter_cached(
+          parsed,
+          src.path,
+          src.content,
+          allow_missing_frontmatter~,
+        ) {
         Ok(fm) => fm.body
         Err(_) => src.content
       }
@@ -4587,13 +4970,13 @@ fn build_incremental_state(
   let previous_entries : Map[String, @manifest.ManifestEntry] = Map([])
   let changed_sources : Map[String, Bool] = Map([])
   if config.force_rebuild {
-    return { force_full_rebuild: true, previous_entries, changed_sources }
+    return { force_full_rebuild: true, previous_entries, changed_sources, }
   }
 
   let manifest = match load_manifest(config, messages) {
     Some(file) => file
     None =>
-      return { force_full_rebuild: true, previous_entries, changed_sources }
+      return { force_full_rebuild: true, previous_entries, changed_sources, }
   }
 
   let mut i = 0
@@ -4607,7 +4990,7 @@ fn build_incremental_state(
     Ok(entries) => entries
     Err(msg) => {
       messages.push("[warn] incremental dependency snapshot failed: " + msg)
-      return { force_full_rebuild: true, previous_entries, changed_sources }
+      return { force_full_rebuild: true, previous_entries, changed_sources, }
     }
   }
 
@@ -4619,10 +5002,14 @@ fn build_incremental_state(
     match previous_entries.get(entry.src) {
       Some(previous) =>
         if previous.mtime != entry.mtime || previous.out != "" {
-          return { force_full_rebuild: true, previous_entries, changed_sources }
+          return {
+            force_full_rebuild: true,
+            previous_entries,
+            changed_sources,
+          }
         }
       None =>
-        return { force_full_rebuild: true, previous_entries, changed_sources }
+        return { force_full_rebuild: true, previous_entries, changed_sources, }
     }
     i = i + 1
   }
@@ -4634,13 +5021,13 @@ fn build_incremental_state(
     if entry.out == "" {
       found_previous_dependency = true
       if !current_dependencies.contains(entry.src) {
-        return { force_full_rebuild: true, previous_entries, changed_sources }
+        return { force_full_rebuild: true, previous_entries, changed_sources, }
       }
     }
     i = i + 1
   }
   if !found_previous_dependency {
-    return { force_full_rebuild: true, previous_entries, changed_sources }
+    return { force_full_rebuild: true, previous_entries, changed_sources, }
   }
 
   i = 0
@@ -4665,7 +5052,7 @@ fn build_incremental_state(
     i = i + 1
   }
 
-  { force_full_rebuild: false, previous_entries, changed_sources }
+  { force_full_rebuild: false, previous_entries, changed_sources, }
 }
 
 ///|
@@ -4724,7 +5111,7 @@ fn write_manifest(
     output.ensure_parent_dirs(manifest_path)
     output.write_text(
       manifest_path,
-      @manifest.render({ version: @manifest.MANIFEST_VERSION, entries: merged }),
+      @manifest.render({ version: @manifest.MANIFEST_VERSION, entries: merged, }),
       origin=BuildMetadata,
     )
     Ok(())
@@ -4799,13 +5186,19 @@ fn mark_backlink_targets_changed(
 pub fn build(
   config : BuildConfig,
   cache_store : @cache.CacheStore,
-  strict_wikilinks? : Bool = false,
-  strict_local_links? : Bool = false,
-  fresh_output? : Bool = false,
-  audience? : Audience? = None,
+  strict_wikilinks~ : Bool = false,
+  strict_local_links~ : Bool = false,
+  fresh_output~ : Bool = false,
+  audience~ : Audience? = None,
 ) -> BuildResult {
   let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
-  let result = prepare_output(config, cache_store, output, strict_wikilinks~, strict_local_links~)
+  let result = prepare_output(
+    config,
+    cache_store,
+    output,
+    strict_wikilinks~,
+    strict_local_links~,
+  )
   if result.errors > 0 {
     return result
   }
@@ -4849,14 +5242,15 @@ fn prepare_output(
   config : BuildConfig,
   cache_store : @cache.CacheStore,
   output : OutputPlan,
-  strict_wikilinks? : Bool = false,
-  strict_local_links? : Bool = false,
-  check_template_refs? : Bool = false,
-  check_mode? : Bool = false,
-  parsed? : ParsedSources? = None,
-  failures? : PageFailures? = None,
+  strict_wikilinks~ : Bool = false,
+  strict_local_links~ : Bool = false,
+  check_template_refs~ : Bool = false,
+  check_mode~ : Bool = false,
+  parsed~ : ParsedSources? = None,
+  failures~ : PageFailures? = None,
 ) -> BuildResult {
-  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter ==
+    Some(true)
   let parsed_cache = match parsed {
     Some(cache) => cache
     None =>
@@ -4869,11 +5263,21 @@ fn prepare_output(
   let public_mode = output.audience == Some(Public)
   let private_mode = output.audience == Some(Private)
   let explicit_audience = output.audience != None
-  if public_mode && (!output.fresh_output || config.site.static_allowlist is None) {
-    return fresh_output_failure(config, "public audience requires fresh_output=true and an explicit site.static_allowlist (an empty list is allowed)")
+  if public_mode &&
+    (!output.fresh_output || config.site.static_allowlist is None) {
+    return fresh_output_failure(
+      config, "public audience requires fresh_output=true and an explicit site.static_allowlist (an empty list is allowed)",
+    )
   }
-  if private_mode && (!output.fresh_output || config.site.static_allowlist is None || config.site.content_index_file is None) {
-    return fresh_output_failure(config, "private audience requires fresh_output=true, an explicit site.static_allowlist (an empty list is allowed), and site.content_index_file")
+  if private_mode &&
+    (
+      !output.fresh_output ||
+      config.site.static_allowlist is None ||
+      config.site.content_index_file is None
+    ) {
+    return fresh_output_failure(
+      config, "private audience requires fresh_output=true, an explicit site.static_allowlist (an empty list is allowed), and site.content_index_file",
+    )
   }
   if private_mode {
     validate_private_destination(config) catch {
@@ -4883,18 +5287,24 @@ fn prepare_output(
   // Private exports never generate public discovery artifacts. Derive policy
   // locally so the caller's configuration and ordinary/public defaults survive.
   let config = if private_mode {
-    { ..config, site: config.site.without_public_discovery() }
-  } else { config }
+    { ..config, site: config.site.without_public_discovery(), }
+  } else {
+    config
+  }
   let strict_wikilinks = strict_wikilinks || explicit_audience
   let strict_local_links = strict_local_links || explicit_audience
   // Strict validation needs every final HTML file in this exact preparation.
   // Incremental skips deliberately omit unchanged authored writes from the plan.
   let config = if output.fresh_output || strict_wikilinks || strict_local_links {
-    { ..config, force_rebuild: true }
+    { ..config, force_rebuild: true, }
   } else {
     config
   }
-  let cache_store = if output.fresh_output { @cache.empty(config.output_dir) } else { cache_store }
+  let cache_store = if output.fresh_output {
+    @cache.empty(config.output_dir)
+  } else {
+    cache_store
+  }
   let messages : Array[String] = []
   messages.push(
     if check_mode && !explicit_audience {
@@ -4944,14 +5354,22 @@ fn prepare_output(
     }
   }
 
-  for warning in source_coverage_warnings(config, collections, private_export=private_mode) {
+  for
+    warning in source_coverage_warnings(
+      config,
+      collections,
+      private_export=private_mode,
+    ) {
     diagnostics.push(warning)
   }
 
   messages.push(
     "[lattice] using " + collections.length().to_string() + " collections",
   )
-  let nav_links_html = build_nav_links_html(collections, base=site_mount(config.site))
+  let nav_links_html = build_nav_links_html(
+    collections,
+    base=site_mount(config.site),
+  )
   let custom_css = default_css()
   let data_store = match load_data_store(config, layout.data_schemas) {
     Ok(store) => store
@@ -5029,7 +5447,9 @@ fn prepare_output(
       if output.public_projection is Some(projection) {
         let slug = @slug.path_to_slug(name)
         projection.deny_source(
-          config, collection_def.content_dir + "/" + name, slug,
+          config,
+          collection_def.content_dir + "/" + name,
+          slug,
           collection_page_url(collection_def.name, slug),
         )
       }
@@ -5039,7 +5459,14 @@ fn prepare_output(
         "excluded by the collection's exclude setting",
       )
     }
-    let sources = project_public_sources(sources, collection_def.name, config, output, diagnostics, parsed~)
+    let sources = project_public_sources(
+      sources,
+      collection_def.name,
+      config,
+      output,
+      diagnostics,
+      parsed~,
+    )
     source_count = source_count + sources.length()
     collection_sources.push({ definition: collection_def, sources, })
     i = i + 1
@@ -5068,7 +5495,11 @@ fn prepare_output(
               (if owner == coll.definition.name {
                 "' in collection '" + owner + "'"
               } else {
-                "' in collections '" + owner + "' and '" + coll.definition.name + "'"
+                "' in collections '" +
+                owner +
+                "' and '" +
+                coll.definition.name +
+                "'"
               }) +
               slug_claimed_by(slug_source, source.slug),
               kind=@lint.DuplicateSlug,
@@ -5122,7 +5553,14 @@ fn prepare_output(
   for source in standalone_sources {
     collected_source_paths.set(public_source_path_key(source.path), true)
   }
-  let standalone_sources = project_public_sources(standalone_sources, "_standalone", config, output, diagnostics, parsed~)
+  let standalone_sources = project_public_sources(
+    standalone_sources,
+    "_standalone",
+    config,
+    output,
+    diagnostics,
+    parsed~,
+  )
   i = 0
   while i < standalone_sources.length() {
     let src = standalone_sources[i]
@@ -5182,7 +5620,14 @@ fn prepare_output(
       []
     }
   }
-  let root_sources = project_public_sources(root_sources, "_root", config, output, diagnostics, parsed~)
+  let root_sources = project_public_sources(
+    root_sources,
+    "_root",
+    config,
+    output,
+    diagnostics,
+    parsed~,
+  )
   let selected_404 = snapshot_404(config, output, diagnostics, parsed~)
   i = 0
   while i < root_sources.length() {
@@ -5194,7 +5639,11 @@ fn prepare_output(
             Some(src.path),
             None,
             None,
-            "root page slug '" + src.slug + "' conflicts with '" + owner + "'" +
+            "root page slug '" +
+            src.slug +
+            "' conflicts with '" +
+            owner +
+            "'" +
             slug_claimed_by(slug_source, src.slug),
             kind=@lint.DuplicateSlug,
           ),
@@ -5229,7 +5678,9 @@ fn prepare_output(
     all_sources_for_backlinks.push({
       definition: {
         name: "_standalone",
-        schema: standalone_default_schema(tag_field=tags_field_name(config.site)),
+        schema: standalone_default_schema(
+          tag_field=tags_field_name(config.site),
+        ),
         content_dir: standalone_dir,
         template: None,
         page_size: None,
@@ -5245,7 +5696,9 @@ fn prepare_output(
     all_sources_for_backlinks.push({
       definition: {
         name: "_root",
-        schema: standalone_default_schema(tag_field=tags_field_name(config.site)),
+        schema: standalone_default_schema(
+          tag_field=tags_field_name(config.site),
+        ),
         content_dir: config.content_dir,
         template: None,
         page_size: None,
@@ -5260,10 +5713,18 @@ fn prepare_output(
   // Explicit private export validates every declaration; compatibility mode
   // still rejects private intent before indexes, rendering or cache reuse.
   let audit_sources = with_404(all_sources_for_backlinks, selected_404)
-  let visibility_violations = if public_mode { [] } else {
-    publication_visibility_violations(config, audit_sources, private_export=private_mode, parsed~)
+  let visibility_violations = if public_mode {
+    []
+  } else {
+    publication_visibility_violations(
+      config,
+      audit_sources,
+      private_export=private_mode,
+      parsed~,
+    )
   }
-  if visibility_violations.length() > 0 || (explicit_audience && @diagnostic.count_errors(diagnostics) > 0) {
+  if visibility_violations.length() > 0 ||
+    (explicit_audience && @diagnostic.count_errors(diagnostics) > 0) {
     for violation in visibility_violations {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
     }
@@ -5280,8 +5741,12 @@ fn prepare_output(
   // Classify every Markdown source, including 404.md, before opening templates.
   let template_inputs : TemplateInputs = {
     directory: templates_dir_for_build(config),
-    excluded_sources: output.public_projection.map(projection => projection.denied_templates),
-    excluded_roots: collection_excluded_paths(collections).map(path => template_source_key(path)),
+    excluded_sources: output.public_projection.map(projection => {
+      projection.denied_templates
+    }),
+    excluded_roots: collection_excluded_paths(collections).map(path => {
+      template_source_key(path)
+    }),
   }
   let templates = if check_mode {
     let loaded = template_inputs.lint_defaults()
@@ -5294,7 +5759,13 @@ fn prepare_output(
       Ok(t) => t
       Err(msg) => {
         diagnostics.push(
-          build_error(None, None, None, "templates: " + msg, kind=@lint.TemplateSlotError),
+          build_error(
+            None,
+            None,
+            None,
+            "templates: " + msg,
+            kind=@lint.TemplateSlotError,
+          ),
         )
         return {
           errors: 1,
@@ -5311,13 +5782,26 @@ fn prepare_output(
   register_recursive_names(all_sources_for_backlinks, page_index)
   register_image_assets(config, page_index, audit_sources, parsed~)
   let alias_violations = if config.site.wikilink_aliases == Some(true) {
-    register_note_aliases(all_sources_for_backlinks, page_index, allow_missing_frontmatter~, parsed~)
-  } else { [] }
+    register_note_aliases(
+      all_sources_for_backlinks,
+      page_index,
+      allow_missing_frontmatter~,
+      parsed~,
+    )
+  } else {
+    []
+  }
   for violation in alias_violations {
     diagnostics.push(@diagnostic.of_lint_violation(violation))
   }
   // Validation knows every authored tag, including tags unique to hidden drafts.
-  let known_tags = collect_tag_catalog(all_sources_for_backlinks, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter~, parsed~).name_by_slug
+  let known_tags = collect_tag_catalog(
+      all_sources_for_backlinks,
+      tags_field,
+      aliases_enabled=config.site.wikilink_aliases == Some(true),
+      allow_missing_frontmatter~,
+      parsed~,
+    ).name_by_slug
   let tag_catalog = collect_tag_catalog(
     all_sources_for_backlinks,
     tags_field,
@@ -5331,8 +5815,16 @@ fn prepare_output(
   let visible_urls : Map[String, Bool] = Map([])
   for coll in all_sources_for_backlinks {
     for src in coll.sources {
-      if source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
-        visible_urls.set(authored_source_url(coll.definition.name, src.slug), true)
+      if source_is_visible(
+          src,
+          config.include_drafts,
+          allow_missing_frontmatter~,
+          parsed~,
+        ) {
+        visible_urls.set(
+          authored_source_url(coll.definition.name, src.slug),
+          true,
+        )
         match page_index.get(src.slug) {
           Some(url) => published_page_index.set(src.slug, url)
           None => ()
@@ -5341,20 +5833,37 @@ fn prepare_output(
     }
   }
   for (key, url) in page_index {
-    if visible_urls.contains(url) { published_page_index.set(key, url) }
+    if visible_urls.contains(url) {
+      published_page_index.set(key, url)
+    }
   }
-  let markdown_sources = published_markdown_sources(all_sources_for_backlinks, config, parsed~)
-  let embeds = embed_context(all_sources_for_backlinks, config, page_index, markdown_sources, parsed~)
+  let markdown_sources = published_markdown_sources(
+    all_sources_for_backlinks,
+    config,
+    parsed~,
+  )
+  let embeds = embed_context(
+    all_sources_for_backlinks,
+    config,
+    page_index,
+    markdown_sources,
+    parsed~,
+  )
   let title_paths = title_contexts(all_sources_for_backlinks, config, parsed~)
   let backlink_index = build_backlink_index(
-    all_sources_for_backlinks, published_page_index,
+    all_sources_for_backlinks,
+    published_page_index,
     allow_missing_frontmatter~,
     title_fallback=config.site.title_fallback,
     markdown_sources~,
     title_paths~,
     parsed~,
   )
-  let related_notes = related_notes_by_source(all_sources_for_backlinks, allow_missing_frontmatter~, parsed~)
+  let related_notes = related_notes_by_source(
+    all_sources_for_backlinks,
+    allow_missing_frontmatter~,
+    parsed~,
+  )
   let resolved_targets = resolved_link_targets_by_source(
     all_sources_for_backlinks,
     page_index,
@@ -5438,22 +5947,23 @@ fn prepare_output(
   let search_entries : Array[@search.SearchEntry] = []
   let content_entries : Array[@search.ContentEntry] = []
   let content_aliases_by_url : Map[String, Array[String]] = Map([])
-  let collect_content_navigation = content_index_file_name(config.site) is Some(_)
+  let collect_content_navigation = content_index_file_name(config.site)
+    is Some(_)
   let content_headings_by_url : Map[String, Array[@markdown.TocEntry]] = Map([])
   let content_sections_by_url : Map[String, Array[@markdown.TextSection]] = Map([],
   )
-  let content_fragments_by_url : Map[String, Map[Int, String]] = Map([])
+  let content_fragments_by_url : Map[String, Map[Int32, String]] = Map([])
   let content_links_by_url : Map[String, Array[@wikilink.ResolvedWikilink]] = Map([],
   )
   let source_urls : Map[String, String] = Map([])
-  let source_output_marks : Map[String, (String, Int)] = Map([])
+  let source_output_marks : Map[String, (String, Int32)] = Map([])
   // Reserve tag routes in their original write order; render once after ownership
   // is complete, including assets and configurable index destinations.
-  let tag_output_groups : Array[(String, String, Array[Int])] = []
-  let tags_index_slots : Array[Int] = []
-  let mut graph_slot : Int? = None
-  let mut content_index_slot : Int? = None
-  let mut cache_slot : Int? = None
+  let tag_output_groups : Array[(String, String, Array[Int32])] = []
+  let tags_index_slots : Array[Int32] = []
+  let mut graph_slot : Int32? = None
+  let mut content_index_slot : Int32? = None
+  let mut cache_slot : Int32? = None
   let tag_pages_by_slug : Map[String, Array[@tags.TaggedPage]] = Map([])
   let rendered_collections : Array[CollectionRenderResult] = []
   i = 0
@@ -5484,12 +5994,16 @@ fn prepare_output(
         continue
       }
     }
-    if check_template_refs && (coll.sources.is_empty() || coll.sources.any(src =>
-      match parsed_cache.parse_text(src.path, src.content) {
-        Ok(fm) => extract_template(fm) is None
-        Err(_) => true
-      }
-    )) {
+    if check_template_refs &&
+      (
+        coll.sources.is_empty() ||
+        coll.sources.any(src => {
+          match parsed_cache.parse_text(src.path, src.content) {
+            Ok(fm) => extract_template(fm) is None
+            Err(_) => true
+          }
+        })
+      ) {
       let tpl_path = match coll.definition.template {
         Some(path) => path
         None => templates_dir_for_build(config) + "/page.html"
@@ -5498,7 +6012,10 @@ fn prepare_output(
         page_template,
         tpl_path,
         coll.definition.name,
-        note_alias_schema(coll.definition.schema, config.site.wikilink_aliases == Some(true)),
+        note_alias_schema(
+          coll.definition.schema,
+          config.site.wikilink_aliases == Some(true),
+        ),
         diagnostics,
       )
     }
@@ -5542,7 +6059,12 @@ fn prepare_output(
     // Build sorted pages for prev/next navigation
     let sorted_coll_pages = build_sorted_collection_pages(
       coll.sources.filter(fn(src) {
-        source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~)
+        source_is_visible(
+          src,
+          config.include_drafts,
+          allow_missing_frontmatter~,
+          parsed~,
+        )
       }),
       coll.definition.name,
       coll.definition.sort_order,
@@ -5616,7 +6138,8 @@ fn prepare_output(
           // Rendering already runs before cache reuse. Include its result so
           // neighbor navigation changes cannot leave unchanged sources stale.
           let page_fingerprint = @cache.fingerprint_for_source(
-            src.fingerprint, doc.html,
+            src.fingerprint,
+            doc.html,
           )
           let cache_hit = @cache.should_skip(
             cache_store,
@@ -5625,11 +6148,15 @@ fn prepare_output(
             out_path,
             config.force_rebuild,
           )
-          let should_rebuild = doc.html.contains("<!--lattice-local-graph-->") || related_notes.contains(src.path) || backlink_index.contains(src.slug) || incremental.force_full_rebuild ||
+          let should_rebuild = doc.html.contains("<!--lattice-local-graph-->") ||
+            related_notes.contains(src.path) ||
+            backlink_index.contains(src.slug) ||
+            incremental.force_full_rebuild ||
             incremental.changed_sources.contains(src.path) ||
             backlink_affected.contains(src.slug) ||
             !cache_hit
-          let is_draft_post = match parsed_cache.parse_text(src.path, src.content) {
+          let is_draft_post = match
+            parsed_cache.parse_text(src.path, src.content) {
             Ok(fm) => is_draft(fm)
             Err(_) => false
           }
@@ -5639,10 +6166,16 @@ fn prepare_output(
           let write_result = if should_skip_draft {
             messages.push("[skip draft] " + page_context)
             output.exclude_page(
-              src.path, out_path, "draft excluded; use --drafts to include",
+              src.path,
+              out_path,
+              "draft excluded; use --drafts to include",
             )
             if is_root_page_for_site(config.site, src.slug) {
-              output.exclude_page(src.path, root_out_path, "draft root alias excluded")
+              output.exclude_page(
+                src.path,
+                root_out_path,
+                "draft root alias excluded",
+              )
             }
             Some(out_path)
           } else {
@@ -5659,7 +6192,9 @@ fn prepare_output(
               // yesterday's homepage still exists and belonged to another writer.
               if is_root_page_for_site(config.site, src.slug) {
                 output.write_text(
-                  root_out_path, doc.root_html.unwrap_or(doc.html), origin=Page(src.path),
+                  root_out_path,
+                  doc.root_html.unwrap_or(doc.html),
+                  origin=Page(src.path),
                 )
               }
               Some(out_path)
@@ -5667,7 +6202,10 @@ fn prepare_output(
               @fs.IOError(msg) => {
                 diagnostics.push(
                   build_io_error(
-                    Some(out_path), None, None, page_context + ": write failed: " + msg,
+                    Some(out_path),
+                    None,
+                    None,
+                    page_context + ": write failed: " + msg,
                   ),
                 )
                 None
@@ -5731,14 +6269,31 @@ fn prepare_output(
                   Some(_) => "post"
                   None => "page"
                 }
-                source_output_marks.set(doc.url, (output_path_key(out_path), source_mark))
+                source_output_marks.set(
+                  doc.url,
+                  (output_path_key(out_path), source_mark),
+                )
                 backlink_documents.set(doc.url, doc)
-                backlink_sources.set(src.path, (src.slug, doc.url, page_context))
+                backlink_sources.set(
+                  src.path,
+                  (src.slug, doc.url, page_context),
+                )
                 if collect_content_navigation {
                   content_sections_by_url.set(doc.url, doc.sections)
-                  content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                    searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
-                  } else { [] })
+                  content_aliases_by_url.set(
+                    doc.url,
+                    if config.site.wikilink_aliases == Some(true) &&
+                      !doc.sections.is_empty() {
+                      searchable_note_aliases(
+                        src.content,
+                        allow_missing_frontmatter~,
+                        path=Some(src.path),
+                        parsed~,
+                      )
+                    } else {
+                      []
+                    },
+                  )
                   content_fragments_by_url.set(doc.url, doc.section_fragments)
                   content_headings_by_url.set(doc.url, doc.headings)
                   content_links_by_url.set(doc.url, doc.resolved_links)
@@ -5789,26 +6344,39 @@ fn prepare_output(
   // shared template may guard fields from collections that also use it, so
   // only a field that no consumer declares (such as a typo) is reported.
   if check_template_refs {
-    let uses_default = (sources : Array[SourceFile]) => sources.any(src =>
-      match parsed_cache.parse_text(src.path, src.content) {
-        Ok(fm) => extract_template(fm) is None
-        Err(_) => true
-      }
-    )
-    let consumer = if uses_default(standalone_sources) { Some("_standalone") }
-      else if uses_default(root_sources) { Some("_root") }
-      else { None }
+    let uses_default = (sources : Array[SourceFile]) => {
+      sources.any(src => {
+        match parsed_cache.parse_text(src.path, src.content) {
+          Ok(fm) => extract_template(fm) is None
+          Err(_) => true
+        }
+      })
+    }
+    let consumer = if uses_default(standalone_sources) {
+      Some("_standalone")
+    } else if uses_default(root_sources) {
+      Some("_root")
+    } else {
+      None
+    }
     if consumer is Some(name) {
-      let schema = standalone_default_schema(tag_field=tags_field_name(config.site))
+      let schema = standalone_default_schema(
+        tag_field=tags_field_name(config.site),
+      )
       let fields = schema.fields.copy()
       for coll in collection_sources {
-        if coll.definition.template is None { fields.append(coll.definition.schema.fields) }
+        if coll.definition.template is None {
+          fields.append(coll.definition.schema.fields)
+        }
       }
       check_template_frontmatter_refs(
         templates.page,
         templates_dir_for_build(config) + "/page.html",
         name,
-        note_alias_schema({ ..schema, fields, }, config.site.wikilink_aliases == Some(true)),
+        note_alias_schema(
+          { ..schema, fields, },
+          config.site.wikilink_aliases == Some(true),
+        ),
         diagnostics,
       )
     }
@@ -5818,7 +6386,9 @@ fn prepare_output(
   // Always run validation even when prior errors exist, so users see ALL
   // violations in one pass rather than fixing them incrementally.
   if standalone_sources.length() > 0 {
-    let standalone_schema = standalone_default_schema(tag_field=tags_field_name(config.site))
+    let standalone_schema = standalone_default_schema(
+      tag_field=tags_field_name(config.site),
+    )
     let mut si = 0
     while si < standalone_sources.length() {
       let src = standalone_sources[si]
@@ -5874,7 +6444,12 @@ fn prepare_output(
       match doc_outcome.document {
         None => if !set_aside { error_count = error_count + 1 }
         Some(doc) => {
-          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
+          if !source_is_visible(
+              src,
+              config.include_drafts,
+              allow_missing_frontmatter~,
+              parsed~,
+            ) {
             skipped_drafts = skipped_drafts + 1
             messages.push("[skip draft] standalone/" + src.slug)
             output.exclude_page(
@@ -5935,14 +6510,28 @@ fn prepare_output(
                 doc.excerpt,
               ),
             )
-            source_output_marks.set(doc.url, (output_path_key(out_path), source_mark))
+            source_output_marks.set(
+              doc.url,
+              (output_path_key(out_path), source_mark),
+            )
             backlink_documents.set(doc.url, doc)
             backlink_sources.set(src.path, (src.slug, doc.url, ""))
             if collect_content_navigation {
               content_sections_by_url.set(doc.url, doc.sections)
-              content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
-              } else { [] })
+              content_aliases_by_url.set(
+                doc.url,
+                if config.site.wikilink_aliases == Some(true) &&
+                  !doc.sections.is_empty() {
+                  searchable_note_aliases(
+                    src.content,
+                    allow_missing_frontmatter~,
+                    path=Some(src.path),
+                    parsed~,
+                  )
+                } else {
+                  []
+                },
+              )
               content_fragments_by_url.set(doc.url, doc.section_fragments)
               content_headings_by_url.set(doc.url, doc.headings)
               content_links_by_url.set(doc.url, doc.resolved_links)
@@ -5979,7 +6568,9 @@ fn prepare_output(
   // Validate and render root-level pages (content/index.md, etc.).
   // Always run validation so all file-level errors are accumulated.
   if root_sources.length() > 0 {
-    let root_schema = standalone_default_schema(tag_field=tags_field_name(config.site))
+    let root_schema = standalone_default_schema(
+      tag_field=tags_field_name(config.site),
+    )
     let mut ri = 0
     while ri < root_sources.length() {
       let src = root_sources[ri]
@@ -6035,7 +6626,12 @@ fn prepare_output(
       match doc_outcome.document {
         None => if !set_aside { error_count = error_count + 1 }
         Some(doc) => {
-          if !source_is_visible(src, config.include_drafts, allow_missing_frontmatter~, parsed~) {
+          if !source_is_visible(
+              src,
+              config.include_drafts,
+              allow_missing_frontmatter~,
+              parsed~,
+            ) {
             skipped_drafts = skipped_drafts + 1
             messages.push("[skip draft] root/" + src.slug)
             output.exclude_page(
@@ -6118,14 +6714,28 @@ fn prepare_output(
                 doc.excerpt,
               ),
             )
-            source_output_marks.set(doc.url, (output_path_key(out_path), source_mark))
+            source_output_marks.set(
+              doc.url,
+              (output_path_key(out_path), source_mark),
+            )
             backlink_documents.set(doc.url, doc)
             backlink_sources.set(src.path, (src.slug, doc.url, ""))
             if collect_content_navigation {
               content_sections_by_url.set(doc.url, doc.sections)
-              content_aliases_by_url.set(doc.url, if config.site.wikilink_aliases == Some(true) && !doc.sections.is_empty() {
-                searchable_note_aliases(src.content, allow_missing_frontmatter~, path=Some(src.path), parsed~)
-              } else { [] })
+              content_aliases_by_url.set(
+                doc.url,
+                if config.site.wikilink_aliases == Some(true) &&
+                  !doc.sections.is_empty() {
+                  searchable_note_aliases(
+                    src.content,
+                    allow_missing_frontmatter~,
+                    path=Some(src.path),
+                    parsed~,
+                  )
+                } else {
+                  []
+                },
+              )
               content_fragments_by_url.set(doc.url, doc.section_fragments)
               content_headings_by_url.set(doc.url, doc.headings)
               content_links_by_url.set(doc.url, doc.resolved_links)
@@ -6407,7 +7017,7 @@ fn prepare_output(
             Some(items) => items
             None => []
           }
-          let slots : Array[Int] = []
+          let slots : Array[Int32] = []
           tag_output_groups.push((tag_slug, tag_name, slots))
           let tag_dir = tags_root + "/" + tag_slug
           let tag_dir_ok = try {
@@ -6750,7 +7360,10 @@ fn prepare_output(
     }
     if error_count == 0 {
       let graph_write_ok = try {
-        let graph_json = @graph.render_graph_json(graph_pages, paths=title_paths)
+        let graph_json = @graph.render_graph_json(
+          graph_pages,
+          paths=title_paths,
+        )
         let out_path = config.output_dir + "/graph.json"
         graph_slot = Some(output.files.length())
         output.write_text(out_path, graph_json)
@@ -6897,8 +7510,15 @@ fn prepare_output(
   // validation errors prevent a complete publication/asset plan.
   if @diagnostic.count_errors(diagnostics) > 0 {
     let embed_errors : Array[@lint.LintViolation] = []
-    check_image_embeds(audit_sources, config, page_index, output,
-      embed_errors, unsupported_only=true, parsed~)
+    check_image_embeds(
+      audit_sources,
+      config,
+      page_index,
+      output,
+      embed_errors,
+      unsupported_only=true,
+      parsed~,
+    )
     for violation in embed_errors {
       diagnostics.push(@diagnostic.of_lint_violation(violation))
     }
@@ -6908,26 +7528,37 @@ fn prepare_output(
   for source in selected_404 {
     if parsed_cache.parse_text(source.path, source.content) is Ok(fm) &&
       fm.fields.contains("redirect_from") {
-      diagnostics.push(build_error(
-        Some(source.path), fm.field_line("redirect_from"), None,
-        "redirect_from is not supported on 404.md; the error page has no route to redirect to",
-        kind=@lint.OutputConflict,
-      ))
+      diagnostics.push(
+        build_error(
+          Some(source.path),
+          fm.field_line("redirect_from"),
+          None,
+          "redirect_from is not supported on 404.md; the error page has no route to redirect to",
+          kind=@lint.OutputConflict,
+        ),
+      )
     }
   }
   error_count = @diagnostic.count_errors(diagnostics)
   if error_count == 0 {
     output.complete = true
-    let dropped_slots : Map[Int, Bool] = Map([])
-    let provisional = superseded_source_urls(output, source_output_marks, dropped_slots)
+    let dropped_slots : Map[Int32, Bool] = Map([])
+    let provisional = superseded_source_urls(
+      output, source_output_marks, dropped_slots,
+    )
     let navigation_tags : Array[@tags.TagSummary] = []
     for (tag_slug, tag_name, slots) in tag_output_groups {
       let pages = match tag_pages_by_slug.get(tag_slug) {
-        Some(items) => items.filter(fn(page) { !provisional.contains(page.url) })
+        Some(items) =>
+          items.filter(fn(page) { !provisional.contains(page.url) })
         None => []
       }
       if pages.length() > 0 {
-        navigation_tags.push({ tag: tag_name, slug: tag_slug, count: pages.length() })
+        navigation_tags.push({
+          tag: tag_name,
+          slug: tag_slug,
+          count: pages.length(),
+        })
       }
       // Keep the primary destination, including an empty one, so authored pages
       // at tag URLs do not acquire precedence when their last member disappears.
@@ -6938,7 +7569,9 @@ fn prepare_output(
         dropped_slots.set(slots[index], true)
       }
     }
-    let index_pages = paginate_with_optional_size(navigation_tags, page_size, fn(number) {
+    let index_pages = paginate_with_optional_size(navigation_tags, page_size, fn(
+      number,
+    ) {
       tags_index_page_url(number)
     })
     for index = index_pages.length()
@@ -6946,21 +7579,32 @@ fn prepare_output(
         index = index + 1 {
       dropped_slots.set(tags_index_slots[index], true)
     }
-    let retained_empty = retain_authored_overwrites(output, source_output_marks, dropped_slots)
+    let retained_empty = retain_authored_overwrites(
+      output, source_output_marks, dropped_slots,
+    )
     // A nested tag such as "page/2" can name a pagination path. Check
     // retained slots only, after removing surplus pages from the final plan.
     let tag_owners : Map[String, String] = Map([])
-    fn claim_tag_pages(slots : Array[Int], owner : String) -> Unit {
+    fn claim_tag_pages(slots : Array[Int32], owner : String) -> Unit {
       for i, slot in slots {
-        if dropped_slots.contains(slot) { continue }
+        if dropped_slots.contains(slot) {
+          continue
+        }
         let path = output.files[slot].0
         let name = owner + " page " + (i + 1).to_string()
         if tag_owners.get(path) is Some(first) {
-          diagnostics.push(build_error(
-            Some(path), None, None, name + " conflicts with " + first +
-            "; rename the tag to avoid a pagination route",
-            kind=@lint.OutputConflict,
-          ))
+          diagnostics.push(
+            build_error(
+              Some(path),
+              None,
+              None,
+              name +
+              " conflicts with " +
+              first +
+              "; rename the tag to avoid a pagination route",
+              kind=@lint.OutputConflict,
+            ),
+          )
         } else {
           tag_owners.set(path, name)
         }
@@ -6972,7 +7616,9 @@ fn prepare_output(
     }
     // Evaluate retained normalized writes before final navigation and cache
     // decisions; surplus aliases of authored pages keep their original owner.
-    let overwritten = superseded_source_urls(output, source_output_marks, dropped_slots)
+    let overwritten = superseded_source_urls(
+      output, source_output_marks, dropped_slots,
+    )
     for (url, _) in overwritten {
       content_sections_by_url.remove(url)
       content_aliases_by_url.remove(url)
@@ -6984,7 +7630,8 @@ fn prepare_output(
     // disappears; the currently published file is not the cached source HTML.
     let mut cache_invalidated = false
     for entry in content_entries {
-      if entry.kind != "collection_index" && overwritten.contains(entry.url) &&
+      if entry.kind != "collection_index" &&
+        overwritten.contains(entry.url) &&
         @cache.lookup(next_cache_store, entry.slug) is Some(_) {
         @cache.remember(next_cache_store, entry.slug, "")
         cache_invalidated = true
@@ -6997,11 +7644,16 @@ fn prepare_output(
     let tag_summaries : Array[@tags.TagSummary] = []
     for (tag_slug, tag_name, slots) in tag_output_groups {
       let pages = match tag_pages_by_slug.get(tag_slug) {
-        Some(items) => items.filter(fn(page) { !overwritten.contains(page.url) })
+        Some(items) =>
+          items.filter(fn(page) { !overwritten.contains(page.url) })
         None => []
       }
       if pages.length() > 0 {
-        tag_summaries.push({ tag: tag_name, slug: tag_slug, count: pages.length(), })
+        tag_summaries.push({
+          tag: tag_name,
+          slug: tag_slug,
+          count: pages.length(),
+        })
       }
       let paginated = paginate_with_optional_size(pages, page_size, fn(
         page_number,
@@ -7018,7 +7670,8 @@ fn prepare_output(
         } else {
           None
         }
-        let pagination : @pagination.PaginatedIndex[@tags.TaggedPage] = if destination is Some(url) {
+        let pagination : @pagination.PaginatedIndex[@tags.TaggedPage] = if destination
+          is Some(url) {
           @pagination.paginate([], 1, fn(_) { url })[0]
         } else {
           paginated[page_idx]
@@ -7080,7 +7733,8 @@ fn prepare_output(
       } else {
         None
       }
-      let pagination : @pagination.PaginatedIndex[@tags.TagSummary] = if destination is Some(url) {
+      let pagination : @pagination.PaginatedIndex[@tags.TagSummary] = if destination
+        is Some(url) {
         @pagination.paginate([], 1, fn(_) { url })[0]
       } else {
         paginated_tags[page_idx]
@@ -7109,28 +7763,59 @@ fn prepare_output(
               Some(path),
               None,
               None,
-              "tags index page " + pagination.page_number.to_string() + ": " + template_error_text(msg),
+              "tags index page " +
+              pagination.page_number.to_string() +
+              ": " +
+              template_error_text(msg),
               kind=template_error_kind(msg),
             ),
           )
       }
     }
-    let public_graph = graph_pages.filter(page => !overwritten.contains(page.url))
+    let public_graph = graph_pages.filter(page => {
+      !overwritten.contains(page.url)
+    })
     if graph_slot is Some(slot) {
       let (path, _) = output.files[slot]
-      output.files[slot] = (path, Text(@graph.render_graph_json(public_graph, paths=title_paths)))
+      output.files[slot] = (
+        path,
+        Text(@graph.render_graph_json(public_graph, paths=title_paths)),
+      )
     }
-    let local_graphs = if backlink_documents.values().any(doc => doc.html.contains("<!--lattice-local-graph-->")) { @graph.local_views(public_graph, paths=title_paths) } else { Map([]) }
+    let local_graphs = if backlink_documents
+      .values()
+      .any(doc => doc.html.contains("<!--lattice-local-graph-->")) {
+      @graph.local_views(public_graph, paths=title_paths)
+    } else {
+      Map([])
+    }
     // Retain prepared canonical HTML even when publication skips its disk write.
     let publication_html : Map[String, String] = Map([])
-    for (url, doc) in backlink_documents { if !overwritten.contains(url) { publication_html.set(url, doc.html) } }
-    let final_passages = backlink_documents.map(fn(_, doc) { doc.passage_ranges.copy() })
+    for (url, doc) in backlink_documents {
+      if !overwritten.contains(url) {
+        publication_html.set(url, doc.html)
+      }
+    }
+    let final_passages = backlink_documents.map(fn(_, doc) {
+      doc.passage_ranges.copy()
+    })
     let context_skips = finalize_contextual_backlinks(
-      output, backlink_documents, backlink_sources, backlink_index, related_notes, local_graphs,
-      published_page_index, overwritten, source_output_marks, dropped_slots,
+      output,
+      backlink_documents,
+      backlink_sources,
+      backlink_index,
+      related_notes,
+      local_graphs,
+      published_page_index,
+      overwritten,
+      source_output_marks,
+      dropped_slots,
       publication_html,
       final_passages,
-      cache_store, next_cache_store, messages, config.force_rebuild || incremental.force_full_rebuild,
+      cache_store,
+      next_cache_store,
+      messages,
+      config.force_rebuild || incremental.force_full_rebuild,
       title_paths~,
       base=site_mount(config.site),
     )
@@ -7138,8 +7823,18 @@ fn prepare_output(
       let (path, _) = output.files[slot]
       if private_mode {
         for i = 0; i < output.files.length(); i = i + 1 {
-          if i != slot && output.files[i].0 == path && !dropped_slots.contains(i) {
-            diagnostics.push(build_error(Some(path), None, None, "private content index collides with another output writer; choose a distinct content_index_file", kind=@lint.OutputConflict))
+          if i != slot &&
+            output.files[i].0 == path &&
+            !dropped_slots.contains(i) {
+            diagnostics.push(
+              build_error(
+                Some(path),
+                None,
+                None,
+                "private content index collides with another output writer; choose a distinct content_index_file",
+                kind=@lint.OutputConflict,
+              ),
+            )
           }
         }
       }
@@ -7154,10 +7849,33 @@ fn prepare_output(
             fragments=content_fragments_by_url,
             aliases=content_aliases_by_url,
             updated_dates~,
-            evidence_times=published_evidence_times(all_sources_for_backlinks, source_urls, backlink_documents, overwritten, allow_missing_frontmatter~, parsed~),
-            supersedes=published_supersession_context(all_sources_for_backlinks, source_urls, backlink_documents, published_page_index, overwritten, allow_missing_frontmatter~, parsed~),
-            publication_digests=publication_html.map(fn(_, html) { publication_digest(html) }),
-            retentions=publication_html.map(fn(url, html) { passage_bindings(backlink_documents.get(url).unwrap(), html, final_passages.get(url).unwrap_or([])) }),
+            evidence_times=published_evidence_times(
+              all_sources_for_backlinks,
+              source_urls,
+              backlink_documents,
+              overwritten,
+              allow_missing_frontmatter~,
+              parsed~,
+            ),
+            supersedes=published_supersession_context(
+              all_sources_for_backlinks,
+              source_urls,
+              backlink_documents,
+              published_page_index,
+              overwritten,
+              allow_missing_frontmatter~,
+              parsed~,
+            ),
+            publication_digests=publication_html.map(fn(_, html) {
+              publication_digest(html)
+            }),
+            retentions=publication_html.map(fn(url, html) {
+              passage_bindings(
+                backlink_documents.get(url).unwrap(),
+                html,
+                final_passages.get(url).unwrap_or([]),
+              )
+            }),
           ),
         ),
       )
@@ -7170,8 +7888,8 @@ fn prepare_output(
     }
     output.prune_files(dropped_slots)
     redirect_count = plan_redirects(
-      config, output, all_sources_for_backlinks, source_urls, source_output_marks, parsed_cache,
-      diagnostics,
+      config, output, all_sources_for_backlinks, source_urls, source_output_marks,
+      parsed_cache, diagnostics,
     )
     if !selected_404.is_empty() {
       source_urls.set(selected_404[0].path, "/404.html")
@@ -7180,12 +7898,32 @@ fn prepare_output(
     // incomplete, so they must not withhold link suggestions.
     let plan_errors = @diagnostic.count_errors(diagnostics)
     let image_errors : Array[@lint.LintViolation] = []
-    check_image_embeds(audit_sources, config, page_index, output, image_errors, parsed~)
-    for violation in image_errors { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
+    check_image_embeds(
+      audit_sources,
+      config,
+      page_index,
+      output,
+      image_errors,
+      parsed~,
+    )
+    for violation in image_errors {
+      diagnostics.push(@diagnostic.of_lint_violation(violation))
+    }
     if strict_local_links {
       let violations : Array[@lint.LintViolation] = []
-      check_output_local_links(audit_sources, source_urls, config, output, violations, markdown_sources~, parsed~, failures~)
-      for violation in violations { diagnostics.push(@diagnostic.of_lint_violation(violation)) }
+      check_output_local_links(
+        audit_sources,
+        source_urls,
+        config,
+        output,
+        violations,
+        markdown_sources~,
+        parsed~,
+        failures~,
+      )
+      for violation in violations {
+        diagnostics.push(@diagnostic.of_lint_violation(violation))
+      }
     }
     if strict_wikilinks {
       let violations : Array[@lint.LintViolation] = []
@@ -7215,7 +7953,7 @@ fn prepare_output(
       // strict diagnostics. Hidden drafts are not publication candidates.
       let retained = diagnostics.filter(fn(diagnostic) {
         !(diagnostic.severity == @diagnostic.Warning &&
-          diagnostic.kind == Some(@lint.BrokenWikilink))
+        diagnostic.kind == Some(@lint.BrokenWikilink))
       })
       diagnostics.clear()
       for diagnostic in retained {
@@ -7238,7 +7976,7 @@ fn prepare_output(
   } else if strict_wikilinks {
     let retained = diagnostics.filter(fn(diagnostic) {
       !(diagnostic.severity == @diagnostic.Warning &&
-        diagnostic.kind == Some(@lint.BrokenWikilink))
+      diagnostic.kind == Some(@lint.BrokenWikilink))
     })
     diagnostics.clear()
     for diagnostic in retained {
@@ -7291,8 +8029,13 @@ fn prepare_output(
   // prevents the final output plan (for example, a Ref to a private page).
   if public_mode {
     check_public_boundary(
-      audit_sources, page_index,
-      markdown_sources, config, output, diagnostics, parsed~,
+      audit_sources,
+      page_index,
+      markdown_sources,
+      config,
+      output,
+      diagnostics,
+      parsed~,
     )
     error_count = @diagnostic.count_errors(diagnostics)
   }
@@ -7326,11 +8069,16 @@ fn prepare_output(
 fn lint_violation_message(d : @diagnostic.Diagnostic) -> String {
   let msg = d.message
   match d.kind {
-    Some(@lint.SchemaError) => msg.strip_prefix("schema: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some(@lint.FrontmatterError) => msg.strip_prefix("frontmatter: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some(@lint.DataError) => msg.strip_prefix("data: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some(@lint.ShortcodeError) => msg.strip_prefix("shortcode: ").map(v => v.to_owned()).unwrap_or(msg)
-    Some(@lint.CollectionsError) => msg.strip_prefix("collections: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.SchemaError) =>
+      msg.strip_prefix("schema: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.FrontmatterError) =>
+      msg.strip_prefix("frontmatter: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.DataError) =>
+      msg.strip_prefix("data: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.ShortcodeError) =>
+      msg.strip_prefix("shortcode: ").map(v => v.to_owned()).unwrap_or(msg)
+    Some(@lint.CollectionsError) =>
+      msg.strip_prefix("collections: ").map(v => v.to_owned()).unwrap_or(msg)
     _ => msg
   }
 }
@@ -7341,9 +8089,9 @@ fn lint_violation_message(d : @diagnostic.Diagnostic) -> String {
 /// Runs the same single preparation pass as build, strictly read-only.
 pub fn check(
   config : BuildConfig,
-  local_links? : Bool = false,
-  audience? : Audience? = None,
-  previous_sitemap? : String? = None,
+  local_links~ : Bool = false,
+  audience~ : Audience? = None,
+  previous_sitemap~ : String? = None,
 ) -> @lint.LintResult {
   let fresh_output = audience is Some(_)
   let output = OutputPlan::new(config.output_dir, fresh_output~, audience~)
@@ -7356,7 +8104,13 @@ pub fn check(
           Ok(urls) => Some((path, urls))
           Err((line, message)) => {
             previous_errors.push(
-              build_error(Some(path), line, None, "previous sitemap: " + message, kind=@lint.IOError),
+              build_error(
+                Some(path),
+                line,
+                None,
+                "previous sitemap: " + message,
+                kind=@lint.IOError,
+              ),
             )
             None
           }
@@ -7364,7 +8118,12 @@ pub fn check(
       } catch {
         @fs.IOError(message) => {
           previous_errors.push(
-            build_io_error(Some(path), None, None, "cannot read previous sitemap: " + message),
+            build_io_error(
+              Some(path),
+              None,
+              None,
+              "cannot read previous sitemap: " + message,
+            ),
           )
           None
         }
@@ -7372,7 +8131,8 @@ pub fn check(
   }
   let parsed = Some(
     ParsedSources::new(
-      allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true),
+      allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+        Some(true),
       tags_field=tags_field_name(config.site),
     ),
   )
@@ -7393,7 +8153,16 @@ pub fn check(
     prepared.diagnostics.push(diagnostic)
   }
   let audited = output.complete ||
-    (audience is None && audit_despite_failures(config, prepared.diagnostics, local_links, parsed, previous~))
+    (
+      audience is None &&
+      audit_despite_failures(
+        config,
+        prepared.diagnostics,
+        local_links,
+        parsed,
+        previous~,
+      )
+    )
   if prepared.errors == 0 {
     output.preflight() catch {
       @fs.IOError(message) =>
@@ -7442,11 +8211,7 @@ pub fn check(
       )
     }
   }
-  {
-    violations,
-    messages,
-    warnings: lint_warnings(prepared.diagnostics),
-  }
+  { violations, messages, warnings: lint_warnings(prepared.diagnostics), }
 }
 
 ///|
@@ -7455,19 +8220,19 @@ pub(all) struct StatsResult {
   /// Per-collection page count and word count
   collection_stats : Array[CollectionStats]
   /// Standalone page count
-  standalone_count : Int
+  standalone_count : Int32
   /// Standalone word count
-  standalone_words : Int
+  standalone_words : Int32
   /// Root page count
-  root_count : Int
+  root_count : Int32
   /// Root page word count
-  root_words : Int
+  root_words : Int32
   /// Total word count across all prose pages
-  total_words : Int
+  total_words : Int32
   /// Estimated reading time in minutes (ceil(words / 225))
-  reading_time_minutes : Int
+  reading_time_minutes : Int32
   /// Number of unique tags
-  unique_tags : Int
+  unique_tags : Int32
   /// Any errors encountered during stats collection
   errors : Array[@diagnostic.Diagnostic]
   /// Progress and informational messages
@@ -7477,8 +8242,8 @@ pub(all) struct StatsResult {
 ///|
 pub(all) struct CollectionStats {
   name : String
-  page_count : Int
-  word_count : Int
+  page_count : Int32
+  word_count : Int32
   schema_summary : String
 }
 
@@ -7496,7 +8261,13 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     Ok(parsed) => parsed
     Err(msg) => {
       errors.push(
-        build_error(config.collections_path, None, None, "collections: " + msg, kind=@lint.CollectionsError),
+        build_error(
+          config.collections_path,
+          None,
+          None,
+          "collections: " + msg,
+          kind=@lint.CollectionsError,
+        ),
       )
       return {
         collection_stats: [],
@@ -7519,7 +8290,8 @@ pub fn stats(config : BuildConfig) -> StatsResult {
 
   // Pass 1: collect sources for each collection
   let reserved_404 = public_source_path_key(config.content_dir + "/404.md")
-  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter ==
+    Some(true)
   let parsed_cache = ParsedSources::new(
     allow_missing_frontmatter~,
     tags_field=tags_field_name(config.site),
@@ -7552,7 +8324,7 @@ pub fn stats(config : BuildConfig) -> StatsResult {
         []
       }
     }
-    collection_sources.push({ definition: collection_def, sources })
+    collection_sources.push({ definition: collection_def, sources, })
     i = i + 1
   }
 
@@ -7564,7 +8336,8 @@ pub fn stats(config : BuildConfig) -> StatsResult {
     let mut word_count = 0
     let mut j = 0
     while j < coll.sources.length() {
-      let body = match parsed_cache.parse_text(coll.sources[j].path, coll.sources[j].content) {
+      let body = match
+        parsed_cache.parse_text(coll.sources[j].path, coll.sources[j].content) {
         Ok(fm) => fm.body
         Err(_) => coll.sources[j].content
       }
@@ -7591,7 +8364,12 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let standalone_sources : Array[SourceFile] = if @fs.path_exists(
       standalone_dir,
     ) {
-    collect_sources_with_cache(standalone_dir, allow_missing_frontmatter~, reserved=Some(reserved_404), parsed~) catch {
+    collect_sources_with_cache(
+      standalone_dir,
+      allow_missing_frontmatter~,
+      reserved=Some(reserved_404),
+      parsed~,
+    ) catch {
       @fs.IOError(msg) => {
         errors.push(
           build_io_error(
@@ -7610,11 +8388,17 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut standalone_words = 0
   i = 0
   while i < standalone_sources.length() {
-    let body = match parsed_cache.parse_text(standalone_sources[i].path, standalone_sources[i].content) {
+    let body = match
+      parsed_cache.parse_text(
+        standalone_sources[i].path,
+        standalone_sources[i].content,
+      ) {
       Ok(fm) => fm.body
       Err(_) => standalone_sources[i].content
     }
-    standalone_words += @strutil.count_words_text(@markdown.strip_comments(body))
+    standalone_words += @strutil.count_words_text(
+      @markdown.strip_comments(body),
+    )
     i += 1
   }
 
@@ -7649,7 +8433,8 @@ pub fn stats(config : BuildConfig) -> StatsResult {
   let mut root_words = 0
   i = 0
   while i < root_sources.length() {
-    let body = match parsed_cache.parse_text(root_sources[i].path, root_sources[i].content) {
+    let body = match
+      parsed_cache.parse_text(root_sources[i].path, root_sources[i].content) {
       Ok(fm) => fm.body
       Err(_) => root_sources[i].content
     }
@@ -7679,7 +8464,13 @@ pub fn stats(config : BuildConfig) -> StatsResult {
 
   // Count unique tags across all collections
   let tags_field = tags_field_name(config.site)
-  let tag_catalog = collect_tag_catalog(collection_sources, tags_field, aliases_enabled=config.site.wikilink_aliases == Some(true), allow_missing_frontmatter~, parsed~)
+  let tag_catalog = collect_tag_catalog(
+    collection_sources,
+    tags_field,
+    aliases_enabled=config.site.wikilink_aliases == Some(true),
+    allow_missing_frontmatter~,
+    parsed~,
+  )
   let unique_tags = tag_catalog.ordered_slugs.length()
 
   {

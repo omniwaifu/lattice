@@ -767,7 +767,7 @@ fn instant_page(title : String, date : String?) -> @graph.GraphPage {
 fn assert_instant_order(
   pages : Array[@graph.GraphPage],
   expected : Array[String],
-  limit : Int?,
+  limit : Int32?,
 ) -> Unit raise {
   let json = @rss.render_json_feed_from_pages(
     "Site", "https://example.test", pages, limit, "https://example.test/feed.json",
@@ -881,10 +881,23 @@ test "Atom entry URLs remove repeated trailing base slashes" {
 ///|
 test "authored updated dates change modification metadata without changing publication" {
   let dates = Map([("/posts/first-post/", "2026-02-03")])
-  let atom = @rss.render_feed("Site", "https://example.test", test_pages(), None, updated_dates=dates)
+  let atom = @rss.render_feed(
+    "Site",
+    "https://example.test",
+    test_pages(),
+    None,
+    updated_dates=dates,
+  )
   assert_true(atom.contains("<updated>2026-02-03T00:00:00Z</updated>"))
   assert_true(atom.contains("<published>2024-01-15T00:00:00Z</published>"))
-  let json = @rss.render_json_feed_from_pages("Site", "https://example.test", test_pages(), None, "/feed.json", updated_dates=dates)
+  let json = @rss.render_json_feed_from_pages(
+    "Site",
+    "https://example.test",
+    test_pages(),
+    None,
+    "/feed.json",
+    updated_dates=dates,
+  )
   assert_true(json.contains("\"date_modified\": \"2026-02-03T00:00:00Z\""))
   assert_true(json.contains("\"date_published\": \"2024-01-15T00:00:00Z\""))
 }
@@ -901,12 +914,25 @@ test "authored feed updates never precede the publication instant" {
   for (published, updated, expected) in cases {
     let page = instant_page("Example", Some(published))
     let dates = Map([(page.url, updated)])
-    let atom = @rss.render_feed("Site", "https://example.test", [page], None, updated_dates=dates)
+    let atom = @rss.render_feed(
+      "Site",
+      "https://example.test",
+      [page],
+      None,
+      updated_dates=dates,
+    )
     let parts = atom.split("<entry>").collect()
     assert_true(parts[0].contains("<updated>" + expected + "</updated>"))
     assert_true(parts[1].contains("<updated>" + expected + "</updated>"))
     assert_true(parts[1].contains("<published>" + published + "</published>"))
-    let json = @rss.render_json_feed_from_pages("Site", "https://example.test", [page], None, "/feed.json", updated_dates=dates)
+    let json = @rss.render_json_feed_from_pages(
+      "Site",
+      "https://example.test",
+      [page],
+      None,
+      "/feed.json",
+      updated_dates=dates,
+    )
     assert_true(json.contains("\"date_modified\": \"" + expected + "\""))
     assert_true(json.contains("\"date_published\": \"" + published + "\""))
   }

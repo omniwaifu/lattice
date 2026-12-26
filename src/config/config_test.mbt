@@ -486,11 +486,12 @@ test "config InvalidValue for bad feed_limit value" {
 ///|
 test "config reports the key and line for unknown site, collection, and data settings" {
   let src = "title = Example\nbase_url = https://example.test\n"
-  for (line, context, key) in [
-    (3, "", "outptu_dir"),
-    (4, "[[collections]]\n", "shcema"),
-    (4, "[[data]]\n", "reqiured"),
-  ] {
+  for
+    (line, context, key) in [
+      (3, "", "outptu_dir"),
+      (4, "[[collections]]\n", "shcema"),
+      (4, "[[data]]\n", "reqiured"),
+    ] {
     match @config.parse(src + context + key + " = value\n") {
       Err(InvalidLine(actual, message)) => {
         assert_eq(actual, line)
@@ -604,11 +605,19 @@ test "require_image_alt defaults off and uses existing boolean grammar" {
     _ => abort("invalid fixture")
   }
   assert_eq(omitted.require_image_alt, None)
-  for (text, expected) in [
-    ("true", true), ("yes", true), ("1", true), ("on", true),
-    ("false", false), ("no", false), ("0", false), ("off", false),
-  ] {
-    match @config.parse("title=Site\nbase_url=/\nrequire_image_alt=" + text + "\n") {
+  for
+    (text, expected) in [
+      ("true", true),
+      ("yes", true),
+      ("1", true),
+      ("on", true),
+      ("false", false),
+      ("no", false),
+      ("0", false),
+      ("off", false),
+    ] {
+    match
+      @config.parse("title=Site\nbase_url=/\nrequire_image_alt=" + text + "\n") {
       Ok(site) => assert_eq(site.require_image_alt, Some(expected))
       _ => abort("valid policy boolean rejected")
     }
@@ -617,62 +626,124 @@ test "require_image_alt defaults off and uses existing boolean grammar" {
 
 ///|
 test "wikilink aliases are explicitly enabled with a validated boolean" {
-  assert_eq(@config.parse("title = Wiki\nbase_url = https://example.test\n").unwrap().wikilink_aliases, None)
-  assert_eq(@config.parse("title = Wiki\nbase_url = https://example.test\nwikilink_aliases = true\n").unwrap().wikilink_aliases, Some(true))
-  assert_true(@config.parse("title = Wiki\nbase_url = https://example.test\nwikilink_aliases = maybe\n") is Err(_))
+  assert_eq(
+    @config.parse("title = Wiki\nbase_url = https://example.test\n").unwrap().wikilink_aliases,
+    None,
+  )
+  assert_eq(
+    @config.parse(
+      "title = Wiki\nbase_url = https://example.test\nwikilink_aliases = true\n",
+    ).unwrap().wikilink_aliases,
+    Some(true),
+  )
+  assert_true(
+    @config.parse(
+      "title = Wiki\nbase_url = https://example.test\nwikilink_aliases = maybe\n",
+    )
+    is Err(_),
+  )
 }
 
 ///|
 test "static allowlist omission and empty selection are distinct" {
-  assert_eq(@config.parse("title=Site\nbase_url=/\n").unwrap().static_allowlist, None)
-  assert_eq(@config.parse("title=Site\nbase_url=/\nstatic_allowlist=[]\n").unwrap().static_allowlist, Some([]))
-  assert_eq(@config.parse("title=Site\nbase_url=/\nstatic_allowlist=[\"logo.png\", \"downloads/guide.pdf\"]\n").unwrap().static_allowlist, Some(["logo.png", "downloads/guide.pdf"]))
+  assert_eq(
+    @config.parse("title=Site\nbase_url=/\n").unwrap().static_allowlist,
+    None,
+  )
+  assert_eq(
+    @config.parse("title=Site\nbase_url=/\nstatic_allowlist=[]\n").unwrap().static_allowlist,
+    Some([]),
+  )
+  assert_eq(
+    @config.parse(
+      "title=Site\nbase_url=/\nstatic_allowlist=[\"logo.png\", \"downloads/guide.pdf\"]\n",
+    ).unwrap().static_allowlist,
+    Some(["logo.png", "downloads/guide.pdf"]),
+  )
 }
 
 ///|
 test "static allowlist requires a strict JSON string array" {
-  for value in ["", "null", "true", "42", "{}", "\"logo.png\"", "[1]", "[null]", "[\"a\",]", "['a']", "[\"a\"] trailing", "[\"a\", \"a\"]", "[\"a\", \"\\u0061\"]"] {
-    assert_true(@config.parse("title=Site\nbase_url=/\nstatic_allowlist=" + value + "\n") is Err(@config.InvalidValue("static_allowlist", _)))
+  for
+    value in [
+      "", "null", "true", "42", "{}", "\"logo.png\"", "[1]", "[null]", "[\"a\",]",
+      "['a']", "[\"a\"] trailing", "[\"a\", \"a\"]", "[\"a\", \"\\u0061\"]",
+    ] {
+    assert_true(
+      @config.parse("title=Site\nbase_url=/\nstatic_allowlist=" + value + "\n")
+      is Err(@config.InvalidValue("static_allowlist", _)),
+    )
   }
 }
 
 ///|
 test "static allowlist rejects noncanonical paths and glob syntax" {
-  for path in ["", "/absolute", "C:/file", "a\\b", ".", "..", "a/../b", "a/./b", "a//b", "a/", "*.png", "a?b", "[ab].png", "a\nb", "a\tb", "a\u0000b", "a\u007fb", "a\u0085b"] {
+  for
+    path in [
+      "", "/absolute", "C:/file", "a\\b", ".", "..", "a/../b", "a/./b", "a//b", "a/",
+      "*.png", "a?b", "[ab].png", "a\nb", "a\tb", "a\u0000b", "a\u007fb", "a\u0085b",
+    ] {
     assert_true(@config.validate_static_allowlist([path]) is Err(_))
   }
-  assert_true(@config.validate_static_allowlist(["café/file name.png", ".hidden"]) is Ok(_))
+  assert_true(
+    @config.validate_static_allowlist(["café/file name.png", ".hidden"])
+    is Ok(_),
+  )
 }
 
 ///|
 test "static allowlist rejects duplicate and misplaced declarations" {
-  for suffix in ["static_allowlist=[]\nstatic_allowlist=[]\n", "[[collections]]\nname=posts\ndir=posts\nstatic_allowlist=[]\n", "[[data]]\nname=nav\nstatic_allowlist=[]\n"] {
-    assert_true(@config.parse("title=Site\nbase_url=/\n" + suffix) is Err(@config.InvalidValue("static_allowlist", _)))
+  for
+    suffix in [
+      "static_allowlist=[]\nstatic_allowlist=[]\n", "[[collections]]\nname=posts\ndir=posts\nstatic_allowlist=[]\n",
+      "[[data]]\nname=nav\nstatic_allowlist=[]\n",
+    ] {
+    assert_true(
+      @config.parse("title=Site\nbase_url=/\n" + suffix)
+      is Err(@config.InvalidValue("static_allowlist", _)),
+    )
   }
 }
 
 ///|
 test "quoted static allowlist keys cannot bypass selection or duplicate checks" {
   let base = "title = Fixture\nbase_url = https://example.test\n"
-  for key in ["static_allowlist", "\"static_allowlist\"", "'static_allowlist'", "\"static_allow\\u006cist\""] {
+  for
+    key in [
+      "static_allowlist", "\"static_allowlist\"", "'static_allowlist'", "\"static_allow\\u006cist\"",
+    ] {
     match @config.parse(base + key + " = []\n") {
       Ok(site) => assert_eq(site.static_allowlist, Some([]))
       Err(_) => fail("quoted allowlist was rejected")
     }
-    for second in ["static_allowlist", "\"static_allowlist\"", "'static_allowlist'"] {
-      assert_true(@config.parse(base + key + " = []\n" + second + " = []\n") is Err(_))
+    for
+      second in [
+        "static_allowlist", "\"static_allowlist\"", "'static_allowlist'",
+      ] {
+      assert_true(
+        @config.parse(base + key + " = []\n" + second + " = []\n") is Err(_),
+      )
     }
     assert_true(@config.parse(base + key + " = false\n") is Err(_))
-    assert_true(@config.parse(base + "[[data]]\nname = metadata\n" + key + " = []\n") is Err(_))
+    assert_true(
+      @config.parse(base + "[[data]]\nname = metadata\n" + key + " = []\n")
+      is Err(_),
+    )
   }
 }
 
 ///|
 test "undecodable double quoted config keys fail visibly" {
   let base = "title = Fixture\nbase_url = https://example.test\n"
-  for key in ["\"static_allow\\U0000006cist\"", "\"static_allowlist", "\"unknown\\U0000006bey\""] {
+  for
+    key in [
+      "\"static_allow\\U0000006cist\"", "\"static_allowlist", "\"unknown\\U0000006bey\"",
+    ] {
     assert_true(@config.parse(base + key + " = []\n") is Err(_))
-    assert_true(@config.parse(base + "static_allowlist = []\n" + key + " = []\n") is Err(_))
+    assert_true(
+      @config.parse(base + "static_allowlist = []\n" + key + " = []\n")
+      is Err(_),
+    )
   }
 }
 
@@ -685,7 +756,12 @@ test "inline recursive collection is explicit and validates its boolean" {
   ).unwrap()
   assert_true(config.collections[0].recursive)
   assert_false(config.collections[1].recursive)
-  assert_true(@config.parse("title = Test\nbase_url = https://example.test\n[[collections]]\nname = bad\ndir = content\nrecursive = yes\n") is Err(_))
+  assert_true(
+    @config.parse(
+      "title = Test\nbase_url = https://example.test\n[[collections]]\nname = bad\ndir = content\nrecursive = yes\n",
+    )
+    is Err(_),
+  )
 }
 
 ///|
@@ -695,17 +771,21 @@ test "title_fallback accepts untitled or filename and rejects other values" {
     _ => abort("invalid fixture")
   }
   assert_eq(omitted.title_fallback, None)
-  for (text, expected) in [
-    ("untitled", @config.UntitledTitle), ("filename", @config.FilenameTitle),
-    (" Filename ", @config.FilenameTitle),
-  ] {
-    match @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
+  for
+    (text, expected) in [
+      ("untitled", @config.UntitledTitle),
+      ("filename", @config.FilenameTitle),
+      (" Filename ", @config.FilenameTitle),
+    ] {
+    match
+      @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
       Ok(site) => assert_eq(site.title_fallback, Some(expected))
       _ => abort("valid title fallback rejected: " + text)
     }
   }
   for text in ["heading", "true", ""] {
-    match @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
+    match
+      @config.parse("title=Site\nbase_url=/\ntitle_fallback=" + text + "\n") {
       Err(@config.InvalidValue(key, _)) => assert_eq(key, "title_fallback")
       _ => abort("invalid title fallback accepted: " + text)
     }
@@ -720,7 +800,11 @@ test "static_dir must stay inside the content directory" {
       Err(_) => abort("valid static_dir rejected: " + value)
     }
   }
-  for value in ["/srv/vault/_assets", "\\\\server\\assets", "C:\\vault\\assets", "c:/vault", "../shared", "media/../../x", "media\\..\\x"] {
+  for
+    value in [
+      "/srv/vault/_assets", "\\\\server\\assets", "C:\\vault\\assets", "c:/vault",
+      "../shared", "media/../../x", "media\\..\\x",
+    ] {
     match @config.parse("title=Site\nbase_url=/\nstatic_dir=" + value + "\n") {
       Err(@config.InvalidValue(key, message)) => {
         assert_eq(key, "static_dir")

@@ -35,7 +35,7 @@ pub(all) struct FeedChannel {
 /// Parse a fixed-width unsigned integer from `s[start..start+count)`.
 ///
 /// Returns `None` if the range is out of bounds or contains non-digit characters.
-fn parse_fixed_uint(s : String, start : Int, count : Int) -> Int? {
+fn parse_fixed_uint(s : String, start : Int32, count : Int32) -> Int32? {
   @strutil.parse_fixed_uint(s, start, count)
 }
 
@@ -121,7 +121,7 @@ fn feed_instant(s : String) -> Int64 {
 }
 
 ///|
-fn compare_iso_desc(a : String?, b : String?) -> Int {
+fn compare_iso_desc(a : String?, b : String?) -> Int32 {
   match (a, b) {
     (Some(av), Some(bv)) => {
       let ai = feed_instant(av)
@@ -141,7 +141,7 @@ fn compare_iso_desc(a : String?, b : String?) -> Int {
 }
 
 ///|
-fn compare_pages(a : @graph.GraphPage, b : @graph.GraphPage) -> Int {
+fn compare_pages(a : @graph.GraphPage, b : @graph.GraphPage) -> Int32 {
   let ad = normalize_feed_datetime(a.date)
   let bd = normalize_feed_datetime(b.date)
   let by_date = compare_iso_desc(ad, bd)
@@ -172,7 +172,11 @@ fn sort_pages_for_feed(
 }
 
 ///|
-fn to_feed_item(base_url : String, page : @graph.GraphPage, updated_dates : Map[String, String]) -> FeedItem {
+fn to_feed_item(
+  base_url : String,
+  page : @graph.GraphPage,
+  updated_dates : Map[String, String],
+) -> FeedItem {
   let link = @strutil.absolute_url(base_url, page.url)
   let normalized_date = normalize_feed_datetime(page.date)
   {
@@ -202,7 +206,7 @@ fn build_feed_channel(
   title : String,
   base_url : String,
   pages : Array[@graph.GraphPage],
-  limit : Int?,
+  limit : Int32?,
   updated_dates : Map[String, String],
 ) -> FeedChannel {
   let sorted_pages = sort_pages_for_feed(pages)
@@ -340,8 +344,8 @@ pub fn render_feed(
   title : String,
   base_url : String,
   pages : Array[@graph.GraphPage],
-  limit : Int?,
-  updated_dates? : Map[String, String] = Map([]),
+  limit : Int32?,
+  updated_dates~ : Map[String, String] = Map([]),
 ) -> String {
   let channel = build_feed_channel(title, base_url, pages, limit, updated_dates)
   render_atom(channel)
@@ -424,9 +428,9 @@ pub fn render_json_feed_from_pages(
   title : String,
   base_url : String,
   pages : Array[@graph.GraphPage],
-  limit : Int?,
+  limit : Int32?,
   feed_url : String,
-  updated_dates? : Map[String, String] = Map([]),
+  updated_dates~ : Map[String, String] = Map([]),
 ) -> String {
   let channel = build_feed_channel(title, base_url, pages, limit, updated_dates)
   render_json_feed(channel, feed_url)

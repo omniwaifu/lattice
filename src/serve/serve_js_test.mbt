@@ -1,7 +1,7 @@
 ///|
 // Retry a small number of ephemeral-range candidates rather than reserve a
 // fixed port shared by concurrent test jobs. start() owns the successful bind.
-extern "js" fn candidate_port_js() -> Int =
+extern "js" fn candidate_port_js() -> Int32 =
   #| function() { return 49152 + Math.floor(Math.random() * 16384); }
 
 ///|

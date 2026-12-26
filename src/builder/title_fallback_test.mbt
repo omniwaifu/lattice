@@ -49,14 +49,20 @@ fn title_fallback_fixture(name : String) -> @builder.BuildConfig raise {
 }
 
 ///|
-fn title_fallback_page(config : @builder.BuildConfig, path : String) -> String raise {
+fn title_fallback_page(
+  config : @builder.BuildConfig,
+  path : String,
+) -> String raise {
   @fs.read_file_to_string(
     config.output_dir + "/posts/" + @slug.path_to_slug(path) + "/index.html",
   )
 }
 
 ///|
-fn title_fallback_output_mentions(dir : String, needle : String) -> Array[String] raise {
+fn title_fallback_output_mentions(
+  dir : String,
+  needle : String,
+) -> Array[String] raise {
   let found : Array[String] = []
   for entry in @fs.read_dir(dir) {
     let path = dir + "/" + entry
@@ -78,7 +84,9 @@ test "filename titles replace Untitled for collection pages without a title" {
   let on = title_fallback_site(base, Some("filename"))
 
   // Display-only: validation and planned output do not depend on the policy.
-  let off_check = @builder.check(off).violations.map(v => v.path + ": " + v.message)
+  let off_check = @builder.check(off).violations.map(v => {
+    v.path + ": " + v.message
+  })
   assert_eq(off_check, [])
   assert_eq(@builder.check(on).violations.length(), 0)
   assert_eq(
@@ -103,7 +111,10 @@ test "filename titles replace Untitled for collection pages without a title" {
       ("alpha.md", "<h1>Alpha</h1>"),
     ] {
     let html = title_fallback_page(on, expected.0)
-    assert_true(html.contains(expected.1), msg=expected.0 + " lacks " + expected.1)
+    assert_true(
+      html.contains(expected.1),
+      msg=expected.0 + " lacks " + expected.1,
+    )
   }
   assert_true(
     title_fallback_page(on, "R & D notes.md").contains(
@@ -119,17 +130,25 @@ test "filename titles replace Untitled for collection pages without a title" {
 
 ///|
 test "without title_fallback, missing titles keep the Untitled placeholder" {
-  let off = title_fallback_site(title_fallback_fixture("title_untitled"), Some("untitled"))
+  let off = title_fallback_site(
+    title_fallback_fixture("title_untitled"),
+    Some("untitled"),
+  )
   defer publication_cleanup(off)
   assert_eq(@builder.build(off, @cache.empty(off.output_dir)).errors, 0)
-  assert_true(title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"))
+  assert_true(
+    title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"),
+  )
   // The blank authored title is displayed as written, as before.
   assert_true(title_fallback_page(off, "2021-05-04.md").contains("<h1>  </h1>"))
 }
 
 ///|
 test "filename titles do not satisfy a required title schema" {
-  let on = title_fallback_site(title_fallback_fixture("title_required"), Some("filename"))
+  let on = title_fallback_site(
+    title_fallback_fixture("title_required"),
+    Some("filename"),
+  )
   defer publication_cleanup(on)
   @fs.write_string_to_file(
     on.collections_path.unwrap(),
@@ -137,7 +156,9 @@ test "filename titles do not satisfy a required title schema" {
     on.content_dir +
     "/posts\n",
   )
-  let missing = @builder.check(on).violations.filter(v => v.message.contains("title"))
+  let missing = @builder.check(on).violations.filter(v => {
+    v.message.contains("title")
+  })
   // R & D notes, Cloud/index, Tools/README and index have no title at all.
   assert_eq(missing.length(), 4)
 }
@@ -149,13 +170,25 @@ test "changing title_fallback rebuilds unchanged pages incrementally" {
   let off = title_fallback_site(base, None)
   let on = title_fallback_site(base, Some("filename"))
   assert_eq(@builder.build(off, @cache.empty(off.output_dir)).errors, 0)
-  assert_true(title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"))
+  assert_true(
+    title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"),
+  )
   // Only the in-memory policy changes; no source or config file is touched.
   // Page fingerprints include rendered HTML, so retitled pages are rewritten.
-  let enabled = @builder.build(publication_incremental(on), publication_load_cache(on))
+  let enabled = @builder.build(
+    publication_incremental(on),
+    publication_load_cache(on),
+  )
   assert_eq(enabled.errors, 0)
-  assert_true(title_fallback_page(on, "Cloud/index.md").contains("<h1>Cloud</h1>"))
-  let disabled = @builder.build(publication_incremental(off), publication_load_cache(off))
+  assert_true(
+    title_fallback_page(on, "Cloud/index.md").contains("<h1>Cloud</h1>"),
+  )
+  let disabled = @builder.build(
+    publication_incremental(off),
+    publication_load_cache(off),
+  )
   assert_eq(disabled.errors, 0)
-  assert_true(title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"))
+  assert_true(
+    title_fallback_page(off, "Cloud/index.md").contains("<h1>Untitled</h1>"),
+  )
 }

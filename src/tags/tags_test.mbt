@@ -127,9 +127,9 @@ test "render_page_tags with no tags returns empty string" {
 ///|
 test "render_page_tags generates HTML links" {
   let tags : Array[@tags.TagRef] = [
-    { value: "intro", slug: "intro" },
-    { value: "lattice", slug: "lattice" },
-    { value: "demo", slug: "demo" },
+    { value: "intro", slug: "intro", },
+    { value: "lattice", slug: "lattice", },
+    { value: "demo", slug: "demo", },
   ]
   let html = @tags.render_page_tags(tags)
   inspect(html.contains("<section>"), content="true")
@@ -152,8 +152,8 @@ test "render_tag_page generates correct HTML" {
     tag: "lattice",
     slug: "lattice",
     pages: [
-      { title: "Post 1", url: "/posts/post-1/", slug: "post-1" },
-      { title: "Post 2", url: "/posts/post-2/", slug: "post-2" },
+      { title: "Post 1", url: "/posts/post-1/", slug: "post-1", },
+      { title: "Post 2", url: "/posts/post-2/", slug: "post-2", },
     ],
   }
   let html = @tags.render_tag_page(page)
@@ -177,7 +177,7 @@ test "render_tag_page generates correct HTML" {
 
 ///|
 test "render_tag_page with no pages shows count" {
-  let page : @tags.TagPage = { tag: "empty-tag", slug: "empty-tag", pages: [] }
+  let page : @tags.TagPage = { tag: "empty-tag", slug: "empty-tag", pages: [], }
   let html = @tags.render_tag_page(page)
   inspect(html.contains("<h1>Tag: empty-tag</h1>"), content="true")
   inspect(html.contains("<p>0 page(s)</p>"), content="true")
@@ -187,9 +187,9 @@ test "render_tag_page with no pages shows count" {
 test "render_tag_index generates correct HTML" {
   let index : @tags.TagIndex = {
     tags: [
-      { tag: "lattice", slug: "lattice", count: 5 },
-      { tag: "moonbit", slug: "moonbit", count: 3 },
-      { tag: "demo", slug: "demo", count: 2 },
+      { tag: "lattice", slug: "lattice", count: 5, },
+      { tag: "moonbit", slug: "moonbit", count: 3, },
+      { tag: "demo", slug: "demo", count: 2, },
     ],
   }
   let html = @tags.render_tag_index(index)
@@ -214,7 +214,7 @@ test "render_tag_index generates correct HTML" {
 
 ///|
 test "render_tag_index with no tags shows message" {
-  let index : @tags.TagIndex = { tags: [] }
+  let index : @tags.TagIndex = { tags: [], }
   let html = @tags.render_tag_index(index)
   inspect(html.contains("<main>"), content="true")
   inspect(html.contains("<h1>Tags</h1>"), content="true")
@@ -241,8 +241,8 @@ test "tag extraction with slug normalization" {
 ///|
 test "render_page_tags HTML escaping" {
   let tags : Array[@tags.TagRef] = [
-    { value: "test & demo", slug: "test-demo" },
-    { value: "<script>", slug: "script" },
+    { value: "test & demo", slug: "test-demo", },
+    { value: "<script>", slug: "script", },
   ]
   let html = @tags.render_page_tags(tags)
   inspect(!html.contains("test & demo"), content="true")
@@ -258,7 +258,7 @@ test "render_tag_page HTML escaping" {
   let page : @tags.TagPage = {
     tag: "test & <tag>",
     slug: "test-tag",
-    pages: [{ title: "Post & Test", url: "/posts/test/", slug: "test" }],
+    pages: [{ title: "Post & Test", url: "/posts/test/", slug: "test", }],
   }
   let html = @tags.render_tag_page(page)
   inspect(!html.contains("test & <tag>"), content="true")
@@ -268,7 +268,7 @@ test "render_tag_page HTML escaping" {
 ///|
 test "render_tag_index HTML escaping" {
   let index : @tags.TagIndex = {
-    tags: [{ tag: "test & demo", slug: "test-demo", count: 1 }],
+    tags: [{ tag: "test & demo", slug: "test-demo", count: 1, }],
   }
   let html = @tags.render_tag_index(index)
   inspect(!html.contains("test & demo"), content="true")
@@ -277,8 +277,14 @@ test "render_tag_index HTML escaping" {
 
 ///|
 test "tag extraction rejects normalized dot path components" {
-  for tag in [".", "..", "./Guide", "Guide/../Other", "Guide\\..\\Other", "..md", "...MD", "Guides/..MD", "Guides/...MD"] {
-    let fm = @frontmatter.parse("---\ntags: [" + Json(tag).stringify() + "]\n---\n").unwrap()
+  for
+    tag in [
+      ".", "..", "./Guide", "Guide/../Other", "Guide\\..\\Other", "..md", "...MD",
+      "Guides/..MD", "Guides/...MD",
+    ] {
+    let fm = @frontmatter.parse(
+      "---\ntags: [" + Json(tag).stringify() + "]\n---\n",
+    ).unwrap()
     match @tags.extract(fm, "tags") {
       Err(message) => assert_true(message.contains("dot path component"))
       Ok(_) => fail("accepted traversal tag: " + tag)
@@ -288,11 +294,17 @@ test "tag extraction rejects normalized dot path components" {
 
 ///|
 test "ordinary punctuation and nested tags keep spelling and slugs" {
-  let fm = @frontmatter.parse("---\ntags: [C#, C++, Guides/Getting Started, a..b, safe/.hidden, safe/...]\n---\n").unwrap()
+  let fm = @frontmatter.parse(
+    "---\ntags: [C#, C++, Guides/Getting Started, a..b, safe/.hidden, safe/...]\n---\n",
+  ).unwrap()
   let tags = @tags.extract(fm, "tags").unwrap()
-  assert_eq(tags.map(fn(tag) { tag.value }), ["C#", "C++", "Guides/Getting Started", "a..b", "safe/.hidden", "safe/..."])
+  assert_eq(tags.map(fn(tag) { tag.value }), [
+    "C#", "C++", "Guides/Getting Started", "a..b", "safe/.hidden", "safe/...",
+  ])
   // `#` would start a URL fragment, so the route segment uses a hyphen.
-  assert_eq(tags.map(fn(tag) { tag.slug }), ["c-", "c++", "guides/getting-started", "a..b", "safe/.hidden", "safe/..."])
+  assert_eq(tags.map(fn(tag) { tag.slug }), [
+    "c-", "c++", "guides/getting-started", "a..b", "safe/.hidden", "safe/...",
+  ])
 }
 
 ///|
@@ -301,8 +313,12 @@ test "tag routes keep URL delimiters out of each segment" {
     "---\ntags: [\"what?\", \"100%\", \"Q&A\", \"Tab\tStop\", 'Back\\Slash', \"Deep/Er #1\"]\n---\n",
   ).unwrap()
   let tags = @tags.extract(fm, "tags").unwrap()
-  assert_eq(tags.map(fn(tag) { tag.value }), ["what?", "100%", "Q&A", "Tab\tStop", "Back\\Slash", "Deep/Er #1"])
-  assert_eq(tags.map(fn(tag) { tag.slug }), ["what-", "100-", "q&a", "tab-stop", "back/slash", "deep/er--1"])
+  assert_eq(tags.map(fn(tag) { tag.value }), [
+    "what?", "100%", "Q&A", "Tab\tStop", "Back\\Slash", "Deep/Er #1",
+  ])
+  assert_eq(tags.map(fn(tag) { tag.slug }), [
+    "what-", "100-", "q&a", "tab-stop", "back/slash", "deep/er--1",
+  ])
   for tag in tags {
     assert_false(@tags.tag_url(tag.slug).contains("#"))
     assert_false(@tags.tag_url(tag.slug).contains("?"))
@@ -323,10 +339,19 @@ test "a leading hash names the same tag as its bare spelling" {
 ///|
 test "tag extraction rejects empty route segments" {
   for tag in ["/lead", "trail/", "a//b", "/", "a\\\\b", "#/"] {
-    let fm = @frontmatter.parse("---\ntags: [" + Json(tag).stringify() + "]\n---\n").unwrap()
+    let fm = @frontmatter.parse(
+      "---\ntags: [" + Json(tag).stringify() + "]\n---\n",
+    ).unwrap()
     match @tags.extract(fm, "tags") {
-      Err(message) => assert_true(message.contains("empty path component"), msg=message)
-      Ok(tags) => fail("accepted empty route segment: " + tag + " -> " + tags.map(t => t.slug).join(","))
+      Err(message) =>
+        assert_true(message.contains("empty path component"), msg=message)
+      Ok(tags) =>
+        fail(
+          "accepted empty route segment: " +
+          tag +
+          " -> " +
+          tags.map(t => t.slug).join(","),
+        )
     }
   }
 }

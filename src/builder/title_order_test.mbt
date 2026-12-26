@@ -14,7 +14,9 @@ fn title_order_pages(titles : Array[String]) -> Array[@graph.GraphPage] {
 
 ///|
 test "title sort orders alphabetically, not by length" {
-  let titles = ["Zed", "apple", "R Books", "Banana", "Apple", "R", "2021-05-04", "Ångström"]
+  let titles = [
+    "Zed", "apple", "R Books", "Banana", "Apple", "R", "2021-05-04", "Ångström",
+  ]
   let pages = title_order_pages(titles)
   @builder.sort_collection_pages(pages, @collections.TitleAsc)
   // Case is ignored first; equal spellings fall back to code units ("A" < "a").

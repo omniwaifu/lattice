@@ -27,7 +27,7 @@ pub(all) struct CollectionDef {
   content_dir : String
   recursive : Bool
   template : String?
-  page_size : Int?
+  page_size : Int32?
   sort_order : SortOrder
   description : String?
   /// Paths relative to `content_dir` whose Markdown is not collected.
@@ -49,7 +49,7 @@ pub struct CollectionsConfig {
 
 ///|
 pub enum CollectionsError {
-  InvalidLine(Int, String)
+  InvalidLine(Int32, String)
   MissingRequiredField(String, String)
   DuplicateCollection(String)
   DuplicateDataSchema(String)
@@ -103,7 +103,7 @@ fn is_valid_field_name(name : String) -> Bool {
 ///|
 fn parse_section_header(
   raw : String,
-  line_no : Int,
+  line_no : Int32,
 ) -> Result[SectionKind, CollectionsError] {
   if raw.length() < 3 ||
     @strutil.char_at(raw, 0) != '[' ||
@@ -128,7 +128,7 @@ fn parse_section_header(
 }
 
 ///|
-fn skip_ws_type(s : String, pos : Int) -> Int {
+fn skip_ws_type(s : String, pos : Int32) -> Int32 {
   let mut i = pos
   while i < s.length() &&
         (@strutil.char_at(s, i) == ' ' || @strutil.char_at(s, i) == '\t') {
@@ -138,7 +138,7 @@ fn skip_ws_type(s : String, pos : Int) -> Int {
 }
 
 ///|
-fn parse_type_name(s : String, pos : Int) -> (String, Int) {
+fn parse_type_name(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   while i < s.length() {
     let c = @strutil.char_at(s, i)
@@ -154,8 +154,8 @@ fn parse_type_name(s : String, pos : Int) -> (String, Int) {
 ///|
 fn parse_string_array_at(
   s : String,
-  pos : Int,
-) -> Result[(Array[String], Int), String] {
+  pos : Int32,
+) -> Result[(Array[String], Int32), String] {
   let start = skip_ws_type(s, pos)
   if start >= s.length() || @strutil.char_at(s, start) != '[' {
     return Err("expected '[' for enum values")
@@ -208,7 +208,7 @@ fn parse_string_array_at(
 ///|
 /// Parse a float literal (with optional minus sign and decimal point) starting at position.
 /// Returns the literal string and the position after the last digit.
-fn parse_float_literal_at(s : String, pos : Int) -> (String, Int) {
+fn parse_float_literal_at(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   if i < s.length() && @strutil.char_at(s, i) == '-' {
     i = i + 1
@@ -243,7 +243,7 @@ fn parse_positive_or_negative_float(s : String) -> Double? {
 ///|
 /// Parse an integer literal (with optional minus sign) starting at position.
 /// Returns the literal string and the position after the last digit.
-fn parse_int_literal_at(s : String, pos : Int) -> (String, Int) {
+fn parse_int_literal_at(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   if i < s.length() && @strutil.char_at(s, i) == '-' {
     i = i + 1
@@ -262,7 +262,7 @@ fn parse_int_literal_at(s : String, pos : Int) -> (String, Int) {
 /// Parse a date literal (YYYY-MM-DD) starting at position.
 /// Returns the literal string and the position after the last digit.
 /// This is a simple scan: digits and hyphens in the expected positions.
-fn parse_date_literal_at(s : String, pos : Int) -> (String, Int) {
+fn parse_date_literal_at(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   while i < s.length() {
     let c = @strutil.char_at(s, i)
@@ -279,7 +279,7 @@ fn parse_date_literal_at(s : String, pos : Int) -> (String, Int) {
 /// Parse a datetime literal (YYYY-MM-DDTHH:MM:SS with optional timezone)
 /// starting at position. Returns the literal string and the position after
 /// the last character. Scans digits, hyphens, colons, T, Z, +, and period.
-fn parse_datetime_literal_at(s : String, pos : Int) -> (String, Int) {
+fn parse_datetime_literal_at(s : String, pos : Int32) -> (String, Int32) {
   let mut i = pos
   while i < s.length() {
     let c = @strutil.char_at(s, i)
@@ -300,15 +300,15 @@ fn parse_datetime_literal_at(s : String, pos : Int) -> (String, Int) {
 
 ///|
 /// Parse a String length bound. Values beyond `Int` are rejected, not wrapped.
-fn parse_positive_or_negative_int(s : String) -> Int? {
+fn parse_positive_or_negative_int(s : String) -> Int32? {
   @strutil.parse_int(s)
 }
 
 ///|
 fn parse_field_type_at(
   s : String,
-  pos : Int,
-) -> Result[(@schema.FieldType, Int), String] {
+  pos : Int32,
+) -> Result[(@schema.FieldType, Int32), String] {
   let start = skip_ws_type(s, pos)
   if start >= s.length() {
     return Err("expected field type")
@@ -320,8 +320,8 @@ fn parse_field_type_at(
     let p = skip_ws_type(s, next)
     if p < s.length() && @strutil.char_at(s, p) == '(' {
       // Parse String(minlen=N,maxlen=M) or String(minlen=N) or String(maxlen=M)
-      let mut minlen_val : Int? = None
-      let mut maxlen_val : Int? = None
+      let mut minlen_val : Int32? = None
+      let mut maxlen_val : Int32? = None
       let mut j = p + 1
       let mut done = false
       while j < s.length() && !done {
@@ -727,7 +727,7 @@ fn parse_schema_fields(
           @schema.TOptional(_) => false
           _ => true
         }
-        fields.push({ name: field_name, field_type, required })
+        fields.push({ name: field_name, field_type, required, })
       }
       seg_start = i + 1
     }
@@ -744,7 +744,7 @@ fn parse_schema_fields(
 
 ///|
 fn parse_value_literal(
-  line_no : Int,
+  line_no : Int32,
   raw : String,
 ) -> Result[String, CollectionsError] {
   let value = @strutil.trim(raw)
@@ -780,7 +780,7 @@ fn parse_required_keys_data(s : String) -> Array[String] {
 }
 
 ///|
-fn parse_positive_int_collections(value : String) -> Int? {
+fn parse_positive_int_collections(value : String) -> Int32? {
   @strutil.parse_positive_int(value)
 }
 
@@ -792,11 +792,11 @@ fn finalize_collection(
   schema_text : String?,
   dir_text : String?,
   template_text : String?,
-  page_size : Int?,
+  page_size : Int32?,
   sort_order : SortOrder,
   description : String?,
   recursive : Bool,
-  exclude? : Array[String] = [],
+  exclude~ : Array[String] = [],
 ) -> Result[Unit, CollectionsError] {
   if seen.get(name) != None {
     return Err(DuplicateCollection(name))
@@ -813,7 +813,7 @@ fn finalize_collection(
     Ok(f) => f
     Err(e) => return Err(e)
   }
-  let schema : @schema.Schema = { name, fields }
+  let schema : @schema.Schema = { name, fields, }
   defs.push({
     name,
     schema,
@@ -845,7 +845,7 @@ fn finalize_data_schema(
     None => return Err(MissingRequiredField("data." + name, "required"))
   }
   let required_keys = parse_required_keys_data(required_text)
-  let schema = { name, required_keys }
+  let schema = { name, required_keys, }
   schemas.set(name, schema)
   schema_list.push(schema)
   seen.set(name, true)
@@ -866,7 +866,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
   let mut current_schema : String? = None
   let mut current_dir : String? = None
   let mut current_template : String? = None
-  let mut current_page_size : Int? = None
+  let mut current_page_size : Int32? = None
   let mut current_sort_order : SortOrder = DateDesc
   let mut current_description : String? = None
   let mut current_recursive = false
@@ -887,8 +887,16 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
         Some(CollectionSection(name)) =>
           match
             finalize_collection(
-              defs, seen_collections, name, current_schema, current_dir, current_template,
-              current_page_size, current_sort_order, current_description, current_recursive,
+              defs,
+              seen_collections,
+              name,
+              current_schema,
+              current_dir,
+              current_template,
+              current_page_size,
+              current_sort_order,
+              current_description,
+              current_recursive,
               exclude=current_exclude,
             ) {
             Err(e) => return Err(e)
@@ -954,7 +962,10 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
           match value {
             "true" => current_recursive = true
             "false" => current_recursive = false
-            _ => return Err(InvalidLine(line_no, "recursive must be true or false"))
+            _ =>
+              return Err(
+                InvalidLine(line_no, "recursive must be true or false"),
+              )
           }
         } else if key == "dir" {
           current_dir = Some(value)
@@ -1016,8 +1027,16 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
     Some(CollectionSection(name)) =>
       match
         finalize_collection(
-          defs, seen_collections, name, current_schema, current_dir, current_template,
-          current_page_size, current_sort_order, current_description, current_recursive,
+          defs,
+          seen_collections,
+          name,
+          current_schema,
+          current_dir,
+          current_template,
+          current_page_size,
+          current_sort_order,
+          current_description,
+          current_recursive,
           exclude=current_exclude,
         ) {
         Err(e) => return Err(e)
@@ -1038,7 +1057,7 @@ pub fn parse(input : String) -> Result[CollectionsConfig, CollectionsError] {
     return Err(EmptyConfig)
   }
 
-  Ok({ definitions: defs, data_schemas, data_schema_list })
+  Ok({ definitions: defs, data_schemas, data_schema_list, })
 }
 
 ///|
@@ -1056,7 +1075,9 @@ pub fn parse_exclude(value : String) -> Result[Array[String], String] {
     let path = written.trim_end(chars="/").to_owned()
     if written.has_prefix("/") ||
       path.contains("\\") ||
-      path.split("/").any(part => part.is_empty() || part == "." || part == "..") {
+      path
+      .split("/")
+      .any(part => part.is_empty() || part == "." || part == "..") {
       return Err(
         "exclude entries must be relative paths inside the collection, such as Templates: " +
         written,
@@ -1107,7 +1128,7 @@ pub fn default_posts_collection(content_dir : String) -> CollectionDef {
           field_type: @schema.TString(None, None),
           required: true,
         },
-        { name: "date", field_type: @schema.TDate(None, None), required: true },
+        { name: "date", field_type: @schema.TDate(None, None), required: true, },
         {
           name: "description",
           field_type: @schema.TOptional(@schema.TString(None, None)),
@@ -1148,5 +1169,5 @@ pub fn parse_schema_string(
     Ok(f) => f
     Err(e) => return Err(e)
   }
-  Ok({ name: collection_name, fields })
+  Ok({ name: collection_name, fields, })
 }

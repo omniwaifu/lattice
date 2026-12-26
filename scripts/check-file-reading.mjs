@@ -3,8 +3,9 @@
 // characters missing, and other files may come and go in a vault directory.
 import { cliPrefix, executable } from './cli-under-test.mjs';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { Worker } from 'node:worker_threads';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -53,6 +54,17 @@ try {
   assert.ok(published.includes('café 😀') && published.includes('<footer>Ada</footer><p>Shared part</p>'), published);
   assert.deepEqual([...readFileSync(join(root, 'dist/static/photo.bin'))], [0xff, 0xfe, 0xe9]);
 
+  // A later decoding failure must leave the previous publication intact.
+  const statePaths = ['.lattice-manifest.json', '.lattice-cache'].map(name => join(root, 'dist', name));
+  const stateBytes = statePaths.map(path => readFileSync(path));
+  write('content/posts/sample.md', latin1(note('caf\xe9')));
+  const damaged = site('build');
+  assert.equal(damaged.status, 1, output(damaged));
+  assert.match(output(damaged), /sample\.md: not valid UTF-8/);
+  assert.equal(readFileSync(page, 'utf8'), published);
+  statePaths.forEach((path, i) => assert.deepEqual(readFileSync(path), stateBytes[i]));
+  write('content/posts/sample.md', inputs['content/posts/sample.md']);
+
   // Lattice's own state files are rebuilt, not trusted or treated as input.
   for (const state of ['.lattice-manifest.json', '.lattice-cache']) {
     assert.ok(existsSync(join(root, 'dist', state)), state);
@@ -93,31 +105,32 @@ try {
   }
   passes('check');
 
-  // Another process keeps adding and removing files that are not site inputs in
-  // a directory both commands list and build also scans for changes.
+  // Keep changing directory membership while the CLI lists and watches data/.
+  // A shared counter reports progress even while spawnSync blocks the event loop.
   for (let i = 0; i < 3000; i++) write(`data/still-${i}.tmp`, '');
-  // It counts rounds in a file: its loop never yields, so a full pipe would stay full.
-  write('rounds', '');
-  const rounds = () => statSync(join(root, 'rounds')).size;
-  const churn = spawn(process.execPath, ['-e', `
-    const { appendFileSync, rmSync, writeFileSync } = require('node:fs');
+  const rounds = new Int32Array(new SharedArrayBuffer(4));
+  const churn = new Worker(`
+    const { rmSync, writeFileSync } = require('node:fs');
+    const { workerData: { dir, rounds } } = require('node:worker_threads');
+    const files = Array.from({ length: 300 }, (_, i) => dir + '/moving-' + i + '.tmp');
     for (;;) {
-      for (let i = 0; i < 300; i++) writeFileSync('data/moving-' + i + '.tmp', '');
-      for (let i = 0; i < 300; i++) rmSync('data/moving-' + i + '.tmp');
-      appendFileSync('rounds', '.');
-    }`], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+      for (const path of files) writeFileSync(path, '');
+      for (const path of files) rmSync(path);
+      Atomics.add(rounds, 0, 1);
+      Atomics.notify(rounds, 0);
+    }`, { eval: true, workerData: { dir: join(root, 'data'), rounds } });
   try {
+    const waitForChange = before => assert.notEqual(
+      Atomics.wait(rounds, 0, before, 10_000), 'timed-out', 'directory changes stalled',
+    );
+    waitForChange(0);
     for (let run = 0; run < 20; run++) {
-      const before = rounds();
+      const before = Atomics.load(rounds, 0);
       passes(run % 2 ? 'check' : 'build', ...(run % 2 ? [] : ['--force']));
-      while (rounds() === before) {
-        assert.equal(churn.exitCode ?? churn.signalCode, null, 'the churn process must keep running');
-        await new Promise(resolve => setTimeout(resolve, 1));
-      }
+      waitForChange(before);
     }
-    assert.ok(rounds() >= 20, `${rounds()} rounds of changes`);
   } finally {
-    churn.kill();
+    await churn.terminate();
   }
   assert.ok(readFileSync(page, 'utf8').includes('<footer>Ada</footer>'));
   console.log('File reading: invalid UTF-8, unreadable directories and concurrent directory changes passed');

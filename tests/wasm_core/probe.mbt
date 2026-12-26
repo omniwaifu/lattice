@@ -1,6 +1,6 @@
 ///|
 #export_name("render_note")
-pub fn render_note() -> Int {
+pub fn render_note() -> Int32 {
   let source = "---\ntitle: Garden\n---\n## Planting\nRead [[soil|the soil guide]].\n"
   let fm = match @frontmatter.parse(source) {
     Ok(fm) => fm
@@ -27,9 +27,11 @@ pub fn render_note() -> Int {
     return -6
   }
   let priority = @markdown.render_with_diagnostics(
-    "Term\n: definition\n## Recovery\n: literal note", Map([]),
+    "Term\n: definition\n## Recovery\n: literal note",
+    Map([]),
   )
-  if priority.toc.length() != 1 || !priority.html.contains("<h2 id=\"recovery\">Recovery</h2>") {
+  if priority.toc.length() != 1 ||
+    !priority.html.contains("<h2 id=\"recovery\">Recovery</h2>") {
     return -7
   }
   if @markdown.render("[Read \\] notes](/guide).", Map([])) !=
@@ -48,7 +50,10 @@ pub fn render_note() -> Int {
     "<pre><code class=\"language-text\">hello</code></pre>\n" {
     return -11
   }
-  if @markdown.render("~~~x\"\u000conmouseover=\"this.dataset.latticeProbe='executed'\nhello\n~~~", Map([])) !=
+  if @markdown.render(
+      "~~~x\"\u000conmouseover=\"this.dataset.latticeProbe='executed'\nhello\n~~~",
+      Map([]),
+    ) !=
     "<pre><code class=\"language-x&quot;\u000conmouseover=&quot;this.dataset.latticeProbe=&#39;executed&#39;\">hello</code></pre>\n" {
     return -12
   }
@@ -74,29 +79,54 @@ pub fn render_note() -> Int {
   if !callout.contains("<details class=\"callout callout-note\">") ||
     !callout.contains("<summary class=\"callout-title\">Evidence</summary>") ||
     !callout.contains("href=\"/notes/soil/\"") ||
-    !callout.contains("id=\"method-2\"") { return -17 }
+    !callout.contains("id=\"method-2\"") {
+    return -17
+  }
   let html = @markdown.render(fm.body, links)
   let navigation = @search.render_content_index_with_navigation(
-    [@search.new_content_entry("Garden", "garden", "/garden/", [], "", "", "", "page", None, "body")],
+    [
+      @search.new_content_entry(
+        "Garden",
+        "garden",
+        "/garden/",
+        [],
+        "",
+        "",
+        "",
+        "page",
+        None,
+        "body",
+      ),
+    ],
     Map([]),
     Map([("/garden/", resolved)]),
   )
   let (_, _, hidden) = @markdown.render_with_text_sections(
-    "<!--\n\n## Private heading\n\nprivate marker\n\n-->\n\n## Public\n\nvisible", Map([]),
+    "<!--\n\n## Private heading\n\nprivate marker\n\n-->\n\n## Public\n\nvisible",
+    Map([]),
   )
   let (_, _, references) = @markdown.render_with_text_sections(
-    "## Recovery\nSee procedure[^1].\n\n[^1]: Restore encrypted snapshots.", Map([]),
+    "## Recovery\nSee procedure[^1].\n\n[^1]: Restore encrypted snapshots.",
+    Map([]),
   )
-  if !hidden.is_empty() || references.length() != 2 { return -3 }
+  if !hidden.is_empty() || references.length() != 2 {
+    return -3
+  }
   if references[1].heading != "Footnotes" ||
-    !references[1].body.contains("Restore encrypted snapshots.") { return -4 }
+    !references[1].body.contains("Restore encrypted snapshots.") {
+    return -4
+  }
   if html ==
     "<h2 id=\"planting\">Planting</h2>\n<p>Read <a href=\"/notes/soil/\">the soil guide</a>.</p>\n" &&
-    @strutil.strip_html_tags("<div title=\"a > b\">10&#176;C. <!-- 🌱 > annotation -->&#x1F331;. A&#32;&#9;B.</div>") ==
+    @strutil.strip_html_tags(
+      "<div title=\"a > b\">10&#176;C. <!-- 🌱 > annotation -->&#x1F331;. A&#32;&#9;B.</div>",
+    ) ==
     "10°C. 🌱. A B." &&
     @strutil.strip_html_tags("<textarea><!-- visible</textarea><p>After</p>") ==
     "<!-- visible After" &&
-    navigation.contains("\"links\": [{\"target\": \"soil\", \"url\": \"/notes/soil/\", \"text\": \"the soil guide\"}]") {
+    navigation.contains(
+      "\"links\": [{\"target\": \"soil\", \"url\": \"/notes/soil/\", \"text\": \"the soil guide\"}]",
+    ) {
     1
   } else {
     0
@@ -105,7 +135,7 @@ pub fn render_note() -> Int {
 
 ///|
 #export_name("validate_note")
-pub fn validate_note() -> Int {
+pub fn validate_note() -> Int32 {
   let schema : @schema.Schema = {
     name: "notes",
     fields: [
@@ -121,40 +151,59 @@ pub fn validate_note() -> Int {
       },
     ],
   }
-  let valid = match @frontmatter.parse("---\ntitle: 'Garden''s ''🌱'''\naliases: [3D printing, 2026 roadmap,]\n---\nA note.\n") {
+  let valid = match
+    @frontmatter.parse(
+      "---\ntitle: 'Garden''s ''🌱'''\naliases: [3D printing, 2026 roadmap,]\n---\nA note.\n",
+    ) {
     Ok(fm) => fm
     Err(_) => return -1
   }
   guard valid.fields.get("title") is Some(@frontmatter.FStr(title)) else {
     return -3
   }
-  if title != "Garden's '🌱'" { return -4 }
+  if title != "Garden's '🌱'" {
+    return -4
+  }
   guard valid.fields.get("aliases") is Some(@frontmatter.FArray(aliases)) else {
     return -5
   }
-  if aliases.length() != 2 { return -6 }
-  guard (aliases[0], aliases[1]) is
-    (@frontmatter.FStr("3D printing"), @frontmatter.FStr("2026 roadmap")) else {
+  if aliases.length() != 2 {
+    return -6
+  }
+  guard (aliases[0], aliases[1])
+    is (@frontmatter.FStr("3D printing"), @frontmatter.FStr("2026 roadmap")) else {
     return -7
   }
-  let quoted = match @frontmatter.parse("---\naliases: ['Research, notes', 'Garden''s 🌱']\n---\n") {
+  let quoted = match
+    @frontmatter.parse(
+      "---\naliases: ['Research, notes', 'Garden''s 🌱']\n---\n",
+    ) {
     Ok(fm) => fm
     Err(_) => return -8
   }
   guard quoted.fields.get("aliases") is Some(@frontmatter.FArray(items)) else {
     return -9
   }
-  if items.length() != 2 { return -10 }
-  guard (items[0], items[1]) is
-    (@frontmatter.FStr("Research, notes"), @frontmatter.FStr("Garden's 🌱")) else {
+  if items.length() != 2 {
+    return -10
+  }
+  guard (items[0], items[1])
+    is (@frontmatter.FStr("Research, notes"), @frontmatter.FStr("Garden's 🌱")
+    ) else {
     return -11
   }
-  let commented = match @frontmatter.parse("---\nfeatured: false # explanation\ntitle: 'Keep # literal' # title\n---\n") {
+  let commented = match
+    @frontmatter.parse(
+      "---\nfeatured: false # explanation\ntitle: 'Keep # literal' # title\n---\n",
+    ) {
     Ok(fm) => fm
     Err(_) => return -12
   }
-  guard (commented.fields.get("featured"), commented.fields.get("title")) is
-    (Some(@frontmatter.FBool(false)), Some(@frontmatter.FStr("Keep # literal"))) else {
+  guard (commented.fields.get("featured"), commented.fields.get("title"))
+    is (
+      Some(@frontmatter.FBool(false)),
+      Some(@frontmatter.FStr("Keep # literal")),
+    ) else {
     return -13
   }
   let bom = match @frontmatter.parse("\ufeff---\ntitle: Garden\n---\nBody.\n") {
@@ -164,12 +213,13 @@ pub fn validate_note() -> Int {
   guard bom.fields.get("title") is Some(@frontmatter.FStr("Garden")) else {
     return -15
   }
-  let positive = match @frontmatter.parse("---\ncount: +42\nweight: +1.5\n---\n") {
+  let positive = match
+    @frontmatter.parse("---\ncount: +42\nweight: +1.5\n---\n") {
     Ok(fm) => fm
     Err(_) => return -18
   }
-  guard (positive.fields.get("count"), positive.fields.get("weight")) is
-    (Some(@frontmatter.FInt(42)), Some(@frontmatter.FFloat(1.5))) else {
+  guard (positive.fields.get("count"), positive.fields.get("weight"))
+    is (Some(@frontmatter.FInt(42)), Some(@frontmatter.FFloat(1.5))) else {
     return -19
   }
   match @frontmatter.parse("+++\nvalues = [1,,2]\n+++\n") {
@@ -179,11 +229,15 @@ pub fn validate_note() -> Int {
   if @frontmatter.parse("---\nvalues: [1,,2]\n---\n") is Ok(_) {
     return -21
   }
-  let literal = match @frontmatter.parse("+++\ntitle = 'Research, notes'\ntags = ['C:\\notes', '2026-01-02']\n+++\n") {
+  let literal = match
+    @frontmatter.parse(
+      "+++\ntitle = 'Research, notes'\ntags = ['C:\\notes', '2026-01-02']\n+++\n",
+    ) {
     Ok(fm) => fm
     Err(_) => return -23
   }
-  guard literal.fields.get("title") is Some(@frontmatter.FStr("Research, notes")) else {
+  guard literal.fields.get("title")
+    is Some(@frontmatter.FStr("Research, notes")) else {
     return -24
   }
   guard literal.fields.get("tags") is Some(@frontmatter.FArray(literal_tags)) else {
@@ -194,12 +248,13 @@ pub fn validate_note() -> Int {
     literal_tags[1] is @frontmatter.FStr("2026-01-02") else {
     return -26
   }
-  let capitals = match @frontmatter.parse("---\nfeatured: True\nextra: FALSE\n---\n") {
+  let capitals = match
+    @frontmatter.parse("---\nfeatured: True\nextra: FALSE\n---\n") {
     Ok(fm) => fm
     Err(_) => return -16
   }
-  guard (capitals.fields.get("featured"), capitals.fields.get("extra")) is
-    (Some(@frontmatter.FBool(true)), Some(@frontmatter.FBool(false))) else {
+  guard (capitals.fields.get("featured"), capitals.fields.get("extra"))
+    is (Some(@frontmatter.FBool(true)), Some(@frontmatter.FBool(false))) else {
     return -17
   }
   let invalid = match @frontmatter.parse("---\n---\nA note.\n") {
@@ -219,7 +274,7 @@ pub fn validate_note() -> Int {
 
 ///|
 #export_name("validate_links")
-pub fn validate_links() -> Int {
+pub fn validate_links() -> Int32 {
   let body = "Read [[soil|the soil guide]] and [[missing]]. `[[sample]]`"
   let links = @wikilink.extract(body, "garden.md")
   let index : Map[String, String] = Map([])
@@ -241,7 +296,7 @@ pub fn validate_links() -> Int {
 
 ///|
 #export_name("template_note")
-pub fn template_note() -> Int {
+pub fn template_note() -> Int32 {
   let tpl = match
     @template.parse_template(
       "<article><h1>{{page.title}}</h1>{{?page.description}}<p>{{page.description}}</p>{{/?page.description}}{{body}}</article>",
@@ -262,9 +317,10 @@ pub fn template_note() -> Int {
     Ok(html) => html
     Err(_) => return -3
   }
-  let date_tpl = match @template.parse_template(
-    "{{page.stamp | date_part day | default \"Undated\"}}",
-  ) {
+  let date_tpl = match
+    @template.parse_template(
+      "{{page.stamp | date_part day | default \"Undated\"}}",
+    ) {
     Ok(tpl) => tpl
     Err(_) => return -4
   }
@@ -278,27 +334,32 @@ pub fn template_note() -> Int {
     Ok(html) => html
     Err(_) => return -6
   }
-  let quoted_tpl = match @template.parse_template(
-    "{{page.optional | default \"Read \\\"A|B\\\"\" | upper}}",
-  ) {
+  let quoted_tpl = match
+    @template.parse_template(
+      "{{page.optional | default \"Read \\\"A|B\\\"\" | upper}}",
+    ) {
     Ok(tpl) => tpl
     Err(_) => return -7
   }
-  let quoted_fallback = match @template.render_template(quoted_tpl, slots, fields) {
+  let quoted_fallback = match
+    @template.render_template(quoted_tpl, slots, fields) {
     Ok(html) => html
     Err(_) => return -8
   }
-  let unicode_tpl = match @template.parse_template("{{page.title | truncate 1}}") {
+  let unicode_tpl = match
+    @template.parse_template("{{page.title | truncate 1}}") {
     Ok(tpl) => tpl
     Err(_) => return -9
   }
   fields.set("title", "🌱x")
-  let unicode_truncated = match @template.render_template(unicode_tpl, slots, fields) {
+  let unicode_truncated = match
+    @template.render_template(unicode_tpl, slots, fields) {
     Ok(html) => html
     Err(_) => return -10
   }
   fields.set("title", "🌱")
-  let unicode_intact = match @template.render_template(unicode_tpl, slots, fields) {
+  let unicode_intact = match
+    @template.render_template(unicode_tpl, slots, fields) {
     Ok(html) => html
     Err(_) => return -11
   }
@@ -311,9 +372,11 @@ pub fn template_note() -> Int {
     None => rendered.html
   }
   if without_h1 == "<h1 id=\"later\">Later</h1>\n" &&
-    unicode_truncated == "🌱..." && unicode_intact == "🌱" &&
+    unicode_truncated == "🌱..." &&
+    unicode_intact == "🌱" &&
     quoted_fallback == "READ &quot;A|B&quot;" &&
-    local_date == "29" && invalid_date == "Undated" &&
+    local_date == "29" &&
+    invalid_date == "Undated" &&
     absent == "<article><h1>Garden &amp; Tools</h1><p>A note.</p></article>" &&
     present ==
     "<article><h1>Garden &amp; Tools</h1><p>Grow &lt;well&gt;</p><p>A note.</p></article>" {
@@ -325,7 +388,7 @@ pub fn template_note() -> Int {
 
 ///|
 #export_name("parse_toml_note")
-pub fn parse_toml_note() -> Int {
+pub fn parse_toml_note() -> Int32 {
   let fm = match
     @frontmatter.parse(
       "+++\ntitle = \"Café notes\"\ntags = [\"soil\", \"café\"]\n+++\nA note.\n",
@@ -338,8 +401,8 @@ pub fn parse_toml_note() -> Int {
       Some(@frontmatter.FStr("Café notes")),
       Some(
         @frontmatter.FArray(
-          [@frontmatter.FStr("soil"), @frontmatter.FStr("café")]
-        )
+          [@frontmatter.FStr("soil"), @frontmatter.FStr("café")],
+        ),
       ),
     ) => if fm.body == "A note.\n" { 1 } else { 0 }
     _ => 0

@@ -15,7 +15,7 @@ pub fn search_content(
   index_json : String,
   query : String,
   tags_json : String,
-  limit : Int,
+  limit : Int32,
 ) -> String {
   @search.search_content(index_json, query, tags_json, limit)
 }

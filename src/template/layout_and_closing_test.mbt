@@ -12,12 +12,10 @@ test "stray closing tags return ParseError without panicking" {
 test "multi-level layout chain renders all ancestors, offsets, ranges, and frontmatter refs" {
   let files : Map[String, String] = Map([
     (
-      "base.html",
-      "{{layout: shell.html}}<main data-mid=\"{{page.mid}}\">{{body}}</main>",
+      "base.html", "{{layout: shell.html}}<main data-mid=\"{{page.mid}}\">{{body}}</main>",
     ),
     (
-      "shell.html",
-      "<!doctype html><html data-outer=\"{{page.outer}}\"><body>{{body}}</body></html>",
+      "shell.html", "<!doctype html><html data-outer=\"{{page.outer}}\"><body>{{body}}</body></html>",
     ),
   ])
   let resolver = fn(name : String) -> Result[String, String] {
@@ -44,14 +42,15 @@ test "multi-level layout chain renders all ancestors, offsets, ranges, and front
     ("mid", "m"),
     ("outer", "o"),
   ])
-  let slot_offsets : Map[@template.TemplateSlot, Array[(Int, Int)]] = Map([
+  let slot_offsets : Map[@template.TemplateSlot, Array[(Int32, Int32)]] = Map([
     (@template.Content, [(1, 3)]),
   ])
-  let slot_ranges : Map[@template.TemplateSlot, Array[(Int, Int, Int)]] = Map([
-    (@template.Content, [(7, 3, 8)]),
-  ])
-  let rendered_offsets : Array[(Int, Int)] = []
-  let rendered_ranges : Array[(Int, Int, Int)] = []
+  let slot_ranges : Map[@template.TemplateSlot, Array[(Int32, Int32, Int32)]] = Map([
+      (@template.Content, [(7, 3, 8)]),
+    ],
+  )
+  let rendered_offsets : Array[(Int32, Int32)] = []
+  let rendered_ranges : Array[(Int32, Int32, Int32)] = []
 
   let html = @template.render_template_with_data(
     tpl,

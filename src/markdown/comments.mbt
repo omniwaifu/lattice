@@ -44,7 +44,7 @@ pub fn has_unterminated_comment(body : String) -> Bool {
 ///|
 fn strip_comments_once(body : String) -> (String, Bool) {
   let ls = lines_of(body)
-  let literal_rows : @hashset.HashSet[Int] = @hashset.HashSet([])
+  let literal_rows : @hashset.HashSet[Int32] = @hashset.HashSet([])
   ignore(
     parse_blocks_with_code_lines(
       ls,
@@ -64,17 +64,17 @@ fn strip_comments_once(body : String) -> (String, Bool) {
     ),
   )
   // Row start offsets, so a code span can be closed only within its paragraph.
-  let row_starts : Array[Int] = []
+  let row_starts : Array[Int32] = []
   let mut offset = 0
   for line in ls {
     row_starts.push(offset)
     offset = offset + line.length() + 1
   }
-  fn row_is_text(row : Int) -> Bool {
+  fn row_is_text(row : Int32) -> Bool {
     row < ls.length() && !literal_rows.contains(row) && !is_blank(ls[row])
   }
 
-  fn paragraph_limit(row : Int) -> Int {
+  fn paragraph_limit(row : Int32) -> Int32 {
     let mut r = row
     while row_is_text(r + 1) {
       r = r + 1
@@ -84,8 +84,8 @@ fn strip_comments_once(body : String) -> (String, Bool) {
 
   // Output is a list of [start, end) ranges of `body`, so surrogate pairs are
   // never split; trimming trailing spaces shortens the last range.
-  let ranges : Array[(Int, Int)] = []
-  fn emit(a : Int, b : Int) -> Unit {
+  let ranges : Array[(Int32, Int32)] = []
+  fn emit(a : Int32, b : Int32) -> Unit {
     if a >= b {
       return
     }

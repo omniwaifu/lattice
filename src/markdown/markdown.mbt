@@ -59,14 +59,14 @@ pub(all) struct ListItem {
 ///|
 /// A block element in the markdown AST.
 pub enum Block {
-  Heading(Int, Array[Inline])
+  Heading(Int32, Array[Inline])
   Paragraph(Array[Inline])
   FencedCode(String?, String) // optional language tag, code text
   BlockQuote(Array[Block])
   Callout(String, Array[Inline], Bool?, Array[Block]) // type, title, folded open state, body
   UnorderedList(Array[ListItem]) // each item can have nested blocks
   OrderedList(Array[ListItem]) // starts at 1
-  OrderedListFrom(Int, Array[ListItem])
+  OrderedListFrom(Int32, Array[ListItem])
   HRule
   // GFM table: column alignments, header cells, data rows.
   // Each cell is an Array[Inline] so inline formatting works inside cells.
@@ -82,7 +82,7 @@ pub enum Block {
 
 ///|
 pub struct TocEntry {
-  level : Int
+  level : Int32
   anchor : String
   text : String
 }
@@ -189,7 +189,8 @@ pub fn plain_text_inline(inline : Inline) -> String {
     InlineCode(code) => code
     Link(inlines, _) => plain_text_inlines(inlines)
     Image(alt, _) => alt
-    ImageEmbed(raw) => image_embed_options(raw).0.unwrap_or(image_embed_target(raw))
+    ImageEmbed(raw) =>
+      image_embed_options(raw).0.unwrap_or(image_embed_target(raw))
     WikiRef(target, display) =>
       match display {
         Some(text) => text
@@ -223,7 +224,7 @@ pub fn heading_anchor(text : String) -> String {
 }
 
 ///|
-fn next_heading_anchor(text : String, counts : Map[String, Int]) -> String {
+fn next_heading_anchor(text : String, counts : Map[String, Int32]) -> String {
   let base = heading_anchor(text)
   let mut next = match counts.get(base) {
     Some(n) => n + 1
@@ -247,8 +248,10 @@ fn next_heading_anchor(text : String, counts : Map[String, Int]) -> String {
 
 ///|
 /// Match only the bounded scheme prefix; preserve the original URL for output.
-fn has_autolink_scheme(s : String, start : Int, limit : Int) -> Bool {
-  if start >= limit { return false }
+fn has_autolink_scheme(s : String, start : Int32, limit : Int32) -> Bool {
+  if start >= limit {
+    return false
+  }
   let end = if limit - start > 8 { start + 8 } else { limit }
   let prefix = @strutil.to_ascii_lower(@strutil.substr(s, start, end))
   prefix.has_prefix("https://") ||
@@ -257,18 +260,27 @@ fn has_autolink_scheme(s : String, start : Int, limit : Int) -> Bool {
 }
 
 ///|
-fn backtick_run_end(s : String, pos : Int, limit : Int) -> Int {
+fn backtick_run_end(s : String, pos : Int32, limit : Int32) -> Int32 {
   pos + s[pos:limit].iter().take_while(c => c == '`').count()
 }
 
 ///|
-fn find_code_span_close(s : String, from : Int, limit : Int, width : Int) -> Int {
+fn find_code_span_close(
+  s : String,
+  from : Int32,
+  limit : Int32,
+  width : Int32,
+) -> Int32 {
   let mut pos = from
   while pos < limit {
     let candidate = @strutil.find_char(s, pos, '`', limit)
-    if candidate < 0 { return -1 }
+    if candidate < 0 {
+      return -1
+    }
     let end = backtick_run_end(s, candidate, limit)
-    if end - candidate == width { return candidate }
+    if end - candidate == width {
+      return candidate
+    }
     pos = end
   }
   -1
@@ -277,7 +289,7 @@ fn find_code_span_close(s : String, from : Int, limit : Int, width : Int) -> Int
 ///|
 /// The closing `==` of a highlight: exactly two `=`, after a non-space, within
 /// the same inline range. Code spans inside are left to the inner parse.
-fn highlight_close(s : String, from : Int, to : Int) -> Int? {
+fn highlight_close(s : String, from : Int32, to : Int32) -> Int32? {
   let mut pos = from
   while pos + 1 < to {
     let found = @strutil.find_str(s, pos, "==", to)
@@ -285,7 +297,8 @@ fn highlight_close(s : String, from : Int, to : Int) -> Int? {
       return None
     }
     let run_end = found + s[found:to].iter().take_while(c => c == '=').count()
-    if run_end - found == 2 && found > from &&
+    if run_end - found == 2 &&
+      found > from &&
       !@strutil.char_at(s, found - 1).is_whitespace() {
       return Some(found)
     }
@@ -297,9 +310,13 @@ fn highlight_close(s : String, from : Int, to : Int) -> Int? {
 ///|
 /// Pair destination delimiters once per inline slice, including unmatched opens.
 /// A failed candidate then needs only a lookup, not another suffix scan.
-fn link_destination_closes(s : String, from : Int, to : Int) -> Map[Int, Int] {
-  let closes : Map[Int, Int] = Map([])
-  let opens : Array[Int] = []
+fn link_destination_closes(
+  s : String,
+  from : Int32,
+  to : Int32,
+) -> Map[Int32, Int32] {
+  let closes : Map[Int32, Int32] = Map([])
+  let opens : Array[Int32] = []
   let mut i = from
   while i < to {
     let c = @strutil.char_at(s, i)
@@ -326,19 +343,24 @@ fn link_destination_closes(s : String, from : Int, to : Int) -> Map[Int, Int] {
 ///|
 /// Cache each opener's first unescaped label closer within this inline slice.
 /// Escaped punctuation consumes pairs, so an even backslash run leaves ] active.
-fn link_label_closes(s : String, from : Int, to : Int) -> Map[Int, Int] {
-  let closes : Map[Int, Int] = Map([])
-  let pending : Array[Int] = []
+fn link_label_closes(s : String, from : Int32, to : Int32) -> Map[Int32, Int32] {
+  let closes : Map[Int32, Int32] = Map([])
+  let pending : Array[Int32] = []
   let mut i = from
   while i < to {
     let c = @strutil.char_at(s, i)
-    if c == '\\' && i + 1 < to &&
+    if c == '\\' &&
+      i + 1 < to &&
       @strutil.char_at(s, i + 1).is_ascii_punctuation() {
       i = i + 2
     } else {
-      if c == '[' { pending.push(i) }
+      if c == '[' {
+        pending.push(i)
+      }
       if c == ']' {
-        for open in pending { closes.set(open, i) }
+        for open in pending {
+          closes.set(open, i)
+        }
         pending.clear()
       }
       i = i + 1
@@ -349,7 +371,7 @@ fn link_label_closes(s : String, from : Int, to : Int) -> Map[Int, Int] {
 
 ///|
 /// Decode escaped punctuation only after matching a complete destination or label.
-fn decode_link_punctuation(s : String, start : Int, end : Int) -> String {
+fn decode_link_punctuation(s : String, start : Int32, end : Int32) -> String {
   let buf = StringBuilder()
   let mut i = start
   let mut text_start = start
@@ -361,8 +383,9 @@ fn decode_link_punctuation(s : String, start : Int, end : Int) -> String {
       buf.write_char(@strutil.char_at(s, i + 1))
       i = i + 2
       text_start = i
-    } else if s[i] == '&' && @strutil.html_character_reference(s, i) is Some((c, width)) &&
-              i + width <= end {
+    } else if s[i] == '&' &&
+      @strutil.html_character_reference(s, i) is Some((c, width)) &&
+      i + width <= end {
       buf.write_string(s[text_start:i].to_owned())
       buf.write_char(c)
       i = i + width
@@ -379,8 +402,12 @@ fn decode_link_punctuation(s : String, start : Int, end : Int) -> String {
 /// Compute quote-aware tag ends once per inline slice. Reverse scanning keeps
 /// the next end for unquoted, single-quoted and double-quoted suffixes, so even
 /// malformed candidates need only a lookup rather than another suffix scan.
-fn inline_html_tag_ends(s : String, from : Int, to : Int) -> Map[Int, Int] {
-  let ends : Map[Int, Int] = Map([])
+fn inline_html_tag_ends(
+  s : String,
+  from : Int32,
+  to : Int32,
+) -> Map[Int32, Int32] {
+  let ends : Map[Int32, Int32] = Map([])
   let mut unquoted = -1
   let mut single_quoted = -1
   let mut double_quoted = -1
@@ -413,7 +440,7 @@ fn inline_html_tag_ends(s : String, from : Int, to : Int) -> Map[Int, Int] {
 
 ///|
 /// Count consecutive occurrences of `c` starting at `pos`.
-fn count_char(s : String, pos : Int, c : Char) -> Int {
+fn count_char(s : String, pos : Int32, c : Char) -> Int32 {
   let n = s.length()
   let mut count = 0
   while pos + count < n && @strutil.char_at(s, pos + count) == c {
@@ -425,17 +452,25 @@ fn count_char(s : String, pos : Int, c : Char) -> Int {
 ///|
 /// Match a run of the opener's width: a double-star nested inside single
 /// stars, for example, belongs to the nested strong span.
-fn star_closer(s : String, start : Int, end : Int, width : Int) -> Int {
+fn star_closer(s : String, start : Int32, end : Int32, width : Int32) -> Int32 {
   let mut i = start
   while i < end {
     let c = @strutil.char_at(s, i)
-    if c == '\\' && i + 1 < end && @strutil.char_at(s, i + 1).is_ascii_punctuation() {
+    if c == '\\' &&
+      i + 1 < end &&
+      @strutil.char_at(s, i + 1).is_ascii_punctuation() {
       i = i + 2
     } else if c == '*' {
       let run = count_char(s, i, '*').min(end - i)
-      if run == width && i > start && !@strutil.char_at(s, i - 1).is_whitespace() { return i }
+      if run == width &&
+        i > start &&
+        !@strutil.char_at(s, i - 1).is_whitespace() {
+        return i
+      }
       i = i + run
-    } else { i = i + 1 }
+    } else {
+      i = i + 1
+    }
   }
   -1
 }
@@ -448,7 +483,7 @@ fn star_closer(s : String, start : Int, end : Int, width : Int) -> Int {
 
 ///|
 /// Find the first occurrence of `c` in string `s` starting at position 0.
-fn find_char_in_str(s : String, c : Char) -> Int {
+fn find_char_in_str(s : String, c : Char) -> Int32 {
   @strutil.find_char(s, 0, c, s.length())
 }
 
@@ -474,39 +509,56 @@ fn shortcode_inner_text_from_line(line : String) -> String {
 ///|
 fn mark_code_callout_restores(
   planned : Array[String],
-  origins : Array[Int],
+  origins : Array[Int32],
   expanded : Array[Bool],
   source : Array[String],
-  restore : Map[Int, Bool],
+  restore : Map[Int32, Bool],
 ) -> Unit {
-  ignore(parse_blocks_with_code_lines(planned, Some(fn(start, end, prefix) {
-    let mut row = start + 1
-    while row <= end && row < planned.length() {
-      if expanded[row] {
-        let next = source[origins[row] + 1]
-        if next.length() >= prefix && next[0:prefix].iter().all(c => c == ' ') &&
-          !is_block_starter(next[prefix:next.length()].to_owned()) {
-          restore.set(origins[row], true)
+  ignore(
+    parse_blocks_with_code_lines(
+      planned,
+      Some(fn(start, end, prefix) {
+        let mut row = start + 1
+        while row <= end && row < planned.length() {
+          if expanded[row] {
+            let next = source[origins[row] + 1]
+            if next.length() >= prefix &&
+              next[0:prefix].iter().all(c => c == ' ') &&
+              !is_block_starter(next[prefix:next.length()].to_owned()) {
+              restore.set(origins[row], true)
+            }
+          }
+          row = row + 1
         }
-      }
-      row = row + 1
-    }
-  })))
+      }),
+    ),
+  )
 }
 
 ///|
 fn preprocess_callout_next_line(body : String) -> String {
-  if !body.contains("{{<") { return body }
+  if !body.contains("{{<") {
+    return body
+  }
   let ls = lines_of(body)
   // Block code remains verbatim even if its contents look like a two-line
   // shortcode. Determine this before expansion removes or merges source rows.
-  let literal_rows : @hashset.HashSet[Int] = @hashset.HashSet([])
-  ignore(parse_blocks_with_code_lines(ls, None, structure_only=true, on_literal=Some(fn(start, end) {
-    for row in start..<end { literal_rows.insert(row) }
-  })))
+  let literal_rows : @hashset.HashSet[Int32] = @hashset.HashSet([])
+  ignore(
+    parse_blocks_with_code_lines(
+      ls,
+      None,
+      structure_only=true,
+      on_literal=Some(fn(start, end) {
+        for row in start..<end {
+          literal_rows.insert(row)
+        }
+      }),
+    ),
+  )
   let planned : Array[String] = []
   let indented : Array[String] = []
-  let origins : Array[Int] = []
+  let origins : Array[Int32] = []
   let expanded : Array[Bool] = []
   let mut has_expansions = false
   let mut has_indented_expansions = false
@@ -517,12 +569,19 @@ fn preprocess_callout_next_line(body : String) -> String {
       let raw = shortcode_inner_text_from_line(line)
       match @shortcode.parse(raw) {
         Ok(call) =>
-          if call.name == "callout" && i + 1 < ls.length() && !is_blank(ls[i + 1]) {
-            let merged = @strutil.trim(line) + " " + @strutil.trim(ls[i + 1]) + " {{< /callout >}}"
+          if call.name == "callout" &&
+            i + 1 < ls.length() &&
+            !is_blank(ls[i + 1]) {
+            let merged = @strutil.trim(line) +
+              " " +
+              @strutil.trim(ls[i + 1]) +
+              " {{< /callout >}}"
             let indent = line.iter().take_while(c => c.is_whitespace()).count()
             planned.push(merged)
             indented.push(@strutil.substr(line, 0, indent) + merged)
-            if indent > 0 { has_indented_expansions = true }
+            if indent > 0 {
+              has_indented_expansions = true
+            }
             origins.push(i)
             expanded.push(true)
             has_expansions = true
@@ -543,11 +602,11 @@ fn preprocess_callout_next_line(body : String) -> String {
   }
   // Preserve nesting while identifying literal spans. Active expansions still
   // retain their legacy output; a second bounded pass accounts for that context.
-  let mut restore : Map[Int, Bool] = Map([])
+  let mut restore : Map[Int32, Bool] = Map([])
   mark_code_callout_restores(indented, origins, expanded, ls, restore)
   if has_indented_expansions {
     let adjusted : Array[String] = []
-    let adjusted_origins : Array[Int] = []
+    let adjusted_origins : Array[Int32] = []
     let adjusted_expanded : Array[Bool] = []
     i = 0
     while i < planned.length() {
@@ -568,8 +627,10 @@ fn preprocess_callout_next_line(body : String) -> String {
     }
     // Reassess restored openings too: a retained legacy expansion can dedent
     // the paragraph and invalidate a code span from the indentation-only plan.
-    let reassessed : Map[Int, Bool] = Map([])
-    mark_code_callout_restores(adjusted, adjusted_origins, adjusted_expanded, ls, reassessed)
+    let reassessed : Map[Int32, Bool] = Map([])
+    mark_code_callout_restores(
+      adjusted, adjusted_origins, adjusted_expanded, ls, reassessed,
+    )
     restore = reassessed
   }
   let out : Array[String] = []
@@ -591,24 +652,24 @@ fn preprocess_callout_next_line(body : String) -> String {
 ///|
 /// Parse inline elements from s[from..to]. Handles bold, italic, inline code,
 /// links, wikilinks, escape sequences, and hard line breaks.
-pub fn parse_inlines(s : String, from : Int, to : Int) -> Array[Inline] {
+pub fn parse_inlines(s : String, from : Int32, to : Int32) -> Array[Inline] {
   parse_inlines_with_code_ranges(s, from, to, None)
 }
 
 ///|
 fn parse_inlines_with_code_ranges(
   s : String,
-  from : Int,
-  to : Int,
-  on_code : ((Int, Int) -> Unit)?,
-  references? : Map[String, String] = Map([]),
+  from : Int32,
+  to : Int32,
+  on_code : ((Int32, Int32) -> Unit)?,
+  references~ : Map[String, String] = Map([]),
 ) -> Array[Inline] {
   let result : Array[Inline] = []
-  let exhausted_underscore_closers : Map[Int, Bool] = Map([])
-  let exhausted_star_closers : Map[Int, Bool] = Map([])
+  let exhausted_underscore_closers : Map[Int32, Bool] = Map([])
+  let exhausted_star_closers : Map[Int32, Bool] = Map([])
   let mut callout_closers_exhausted = false
-  let mut html_tag_ends : Map[Int, Int]? = None
-  fn html_tag_end_at(start : Int) -> Int {
+  let mut html_tag_ends : Map[Int32, Int32]? = None
+  fn html_tag_end_at(start : Int32) -> Int32 {
     let ends = match html_tag_ends {
       Some(ends) => ends
       None => {
@@ -619,8 +680,8 @@ fn parse_inlines_with_code_ranges(
     }
     ends.get(start).unwrap_or(-1)
   }
-  let mut label_closes : Map[Int, Int]? = None
-  fn label_close_at(open : Int) -> Int {
+  let mut label_closes : Map[Int32, Int32]? = None
+  fn label_close_at(open : Int32) -> Int32 {
     let closes = match label_closes {
       Some(closes) => closes
       None => {
@@ -631,8 +692,8 @@ fn parse_inlines_with_code_ranges(
     }
     closes.get(open).unwrap_or(-1)
   }
-  let mut destination_closes : Map[Int, Int]? = None
-  fn destination_at(open : Int) -> (String, Int)? {
+  let mut destination_closes : Map[Int32, Int32]? = None
+  fn destination_at(open : Int32) -> (String, Int32)? {
     let closes = match destination_closes {
       Some(closes) => closes
       None => {
@@ -647,17 +708,26 @@ fn parse_inlines_with_code_ranges(
     }
   }
   // Resolve full, collapsed, and shortcut references against active definitions.
-  fn reference_at(open : Int, close : Int) -> (String, Int)? {
-    if references.is_empty() || close < 0 { return None }
+  fn reference_at(open : Int32, close : Int32) -> (String, Int32)? {
+    if references.is_empty() || close < 0 {
+      return None
+    }
     let mut label_open = open
     let mut label_close = close
     let mut end = close
     if close + 1 < to && s[close + 1] == '[' {
       end = label_close_at(close + 1)
-      if end < 0 { return None }
-      if end > close + 2 { label_open = close + 1; label_close = end }
+      if end < 0 {
+        return None
+      }
+      if end > close + 2 {
+        label_open = close + 1
+        label_close = end
+      }
     }
-    if label_close - label_open > 1000 { return None }
+    if label_close - label_open > 1000 {
+      return None
+    }
     let label = reference_label(s[label_open + 1:label_close].to_owned())
     references.get(label).map(url => (url, end))
   }
@@ -665,10 +735,13 @@ fn parse_inlines_with_code_ranges(
   let mut text_start = from
   while i < to {
     let c = @strutil.char_at(s, i)
-    if c == '\\' && i + 1 < to &&
-      (@strutil.char_at(s, i + 1).is_ascii_punctuation() ||
+    if c == '\\' &&
+      i + 1 < to &&
+      (
+        @strutil.char_at(s, i + 1).is_ascii_punctuation() ||
         @strutil.char_at(s, i + 1) == '\n' ||
-        @strutil.char_at(s, i + 1) == '\r') {
+        @strutil.char_at(s, i + 1) == '\r'
+      ) {
       // Only ASCII punctuation can be escaped; other backslashes stay literal.
       if text_start < i {
         result.push(Text(@strutil.substr(s, text_start, i)))
@@ -685,9 +758,12 @@ fn parse_inlines_with_code_ranges(
         i = i + 1
       }
       text_start = i
-    } else if c == '&' && @strutil.html_character_reference(s, i) is Some((decoded, width)) &&
-              i + width <= to {
-      if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+    } else if c == '&' &&
+      @strutil.html_character_reference(s, i) is Some((decoded, width)) &&
+      i + width <= to {
+      if text_start < i {
+        result.push(Text(s[text_start:i].to_owned()))
+      }
       result.push(Text(decoded.to_string()))
       i = i + width
       text_start = i
@@ -764,32 +840,59 @@ fn parse_inlines_with_code_ranges(
     } else if c == '*' {
       let width = count_char(s, i, '*').min(to - i)
       let inner = i + width
-      let close = if width <= 3 && inner < to &&
-        !@strutil.char_at(s, inner).is_whitespace() && !exhausted_star_closers.contains(width) {
+      let close = if width <= 3 &&
+        inner < to &&
+        !@strutil.char_at(s, inner).is_whitespace() &&
+        !exhausted_star_closers.contains(width) {
         let found = star_closer(s, inner, to, width)
-        if found < 0 { exhausted_star_closers.set(width, true) }
+        if found < 0 {
+          exhausted_star_closers.set(width, true)
+        }
         found
-      } else { -1 }
+      } else {
+        -1
+      }
       if close > inner {
-        if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
-        let children = parse_inlines_with_code_ranges(s, inner, close, on_code, references~)
-        result.push(match width {
-          1 => Italic(children)
-          2 => Bold(children)
-          _ => BoldItalic(children)
-        })
+        if text_start < i {
+          result.push(Text(s[text_start:i].to_owned()))
+        }
+        let children = parse_inlines_with_code_ranges(
+          s,
+          inner,
+          close,
+          on_code,
+          references~,
+        )
+        result.push(
+          match width {
+            1 => Italic(children)
+            2 => Bold(children)
+            _ => BoldItalic(children)
+          },
+        )
         i = close + width
         text_start = i
-      } else { i = inner }
-    } else if c == '=' && i + 2 < to && @strutil.char_at(s, i + 1) == '=' &&
-      @strutil.char_at(s, i + 2) != '=' && !@strutil.char_at(s, i + 2).is_whitespace() &&
+      } else {
+        i = inner
+      }
+    } else if c == '=' &&
+      i + 2 < to &&
+      @strutil.char_at(s, i + 1) == '=' &&
+      @strutil.char_at(s, i + 2) != '=' &&
+      !@strutil.char_at(s, i + 2).is_whitespace() &&
       (i == 0 || @strutil.char_at(s, i - 1) != '=') &&
       highlight_close(s, i + 2, to) is Some(close) {
       // highlight: ==text==, flanked by non-space so `a == b` stays text
       if text_start < i {
         result.push(Text(@strutil.substr(s, text_start, i)))
       }
-      let inner = parse_inlines_with_code_ranges(s, i + 2, close, on_code, references~)
+      let inner = parse_inlines_with_code_ranges(
+        s,
+        i + 2,
+        close,
+        on_code,
+        references~,
+      )
       result.push(Highlight(inner))
       i = close + 2
       text_start = i
@@ -801,7 +904,13 @@ fn parse_inlines_with_code_ranges(
         if text_start < i {
           result.push(Text(@strutil.substr(s, text_start, i)))
         }
-        let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code, references~)
+        let inner = parse_inlines_with_code_ranges(
+          s,
+          inner_start,
+          close,
+          on_code,
+          references~,
+        )
         result.push(Strikethrough(inner))
         i = close + 2
         text_start = i
@@ -832,7 +941,9 @@ fn parse_inlines_with_code_ranges(
         } else {
           "_"
         }
-        let mut close = if exhausted_underscore_closers.get(under_count).unwrap_or(false) {
+        let mut close = if exhausted_underscore_closers
+          .get(under_count)
+          .unwrap_or(false) {
           -1
         } else {
           @strutil.find_str(s, inner_start, close_needle, to)
@@ -845,7 +956,9 @@ fn parse_inlines_with_code_ranges(
               let next = @strutil.char_at(s, close_end)
               @strutil.is_alpha(next) || @strutil.is_digit(next)
             })
-          if !next_is_alnum { break }
+          if !next_is_alnum {
+            break
+          }
           close = @strutil.find_str(s, close + 1, close_needle, to)
         }
         if close < 0 {
@@ -856,7 +969,13 @@ fn parse_inlines_with_code_ranges(
           if text_start < i {
             result.push(Text(@strutil.substr(s, text_start, i)))
           }
-          let inner = parse_inlines_with_code_ranges(s, inner_start, close, on_code, references~)
+          let inner = parse_inlines_with_code_ranges(
+            s,
+            inner_start,
+            close,
+            on_code,
+            references~,
+          )
           if under_count >= 3 {
             result.push(BoldItalic(inner))
           } else if under_count == 2 {
@@ -881,10 +1000,13 @@ fn parse_inlines_with_code_ranges(
           // autolink: <https://...>, <http://...>, <mailto:...>
           // Stop at invalid URI characters rather than scanning past nested <.
           let close_bracket = s[rest_start:to]
-            .find_by(c => c == '>' || c == '<' || c == ' ' || c.is_ascii_control())
+            .find_by(c => {
+              c == '>' || c == '<' || c == ' ' || c.is_ascii_control()
+            })
             .map(offset => rest_start + offset)
             .unwrap_or(-1)
-          if close_bracket > rest_start && @strutil.char_at(s, close_bracket) == '>' {
+          if close_bracket > rest_start &&
+            @strutil.char_at(s, close_bracket) == '>' {
             let url = @strutil.substr(s, rest_start, close_bracket)
             if text_start < i {
               result.push(Text(@strutil.substr(s, text_start, i)))
@@ -954,9 +1076,13 @@ fn parse_inlines_with_code_ranges(
             if call.name == "callout" {
               let closing_tag = "{{< /callout >}}"
               let body_start = close + 3
-              let end_callout = if callout_closers_exhausted { -1 } else {
+              let end_callout = if callout_closers_exhausted {
+                -1
+              } else {
                 let end = @strutil.find_str(s, body_start, closing_tag, to)
-                if end < 0 { callout_closers_exhausted = true }
+                if end < 0 {
+                  callout_closers_exhausted = true
+                }
                 end
               }
               if end_callout >= 0 {
@@ -980,7 +1106,7 @@ fn parse_inlines_with_code_ranges(
                 if body_text.length() > 0 {
                   copied.set("body", @shortcode.StringParam(body_text))
                 }
-                result.push(Shortcode({ name: call.name, params: copied }))
+                result.push(Shortcode({ name: call.name, params: copied, }))
                 i = end_callout + closing_tag.length()
               } else {
                 result.push(Shortcode(call))
@@ -1000,11 +1126,15 @@ fn parse_inlines_with_code_ranges(
         i = i + 3
       }
       text_start = i
-    } else if c == '!' && i + 2 < to &&
-      @strutil.char_at(s, i + 1) == '[' && @strutil.char_at(s, i + 2) == '[' {
+    } else if c == '!' &&
+      i + 2 < to &&
+      @strutil.char_at(s, i + 1) == '[' &&
+      @strutil.char_at(s, i + 2) == '[' {
       let close = @strutil.find_str(s, i + 3, "]]", to)
       if close >= 0 {
-        if text_start < i { result.push(Text(@strutil.substr(s, text_start, i))) }
+        if text_start < i {
+          result.push(Text(@strutil.substr(s, text_start, i)))
+        }
         result.push(ImageEmbed(@strutil.trim(@strutil.substr(s, i + 3, close))))
         i = close + 2
         text_start = i
@@ -1015,13 +1145,19 @@ fn parse_inlines_with_code_ranges(
       let close = label_close_at(i + 1)
       let destination = if close >= 0 && close + 1 < to && s[close + 1] == '(' {
         destination_at(close + 1)
-      } else { reference_at(i + 1, close) }
+      } else {
+        reference_at(i + 1, close)
+      }
       if destination is Some((url, end)) {
-        if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
+        if text_start < i {
+          result.push(Text(s[text_start:i].to_owned()))
+        }
         result.push(Image(decode_link_punctuation(s, i + 2, close), url))
         i = end + 1
         text_start = i
-      } else { i = i + 1 }
+      } else {
+        i = i + 1
+      }
     } else if c == '[' && i + 1 < to && @strutil.char_at(s, i + 1) == '[' {
       // wikilink: [[target]] or [[target|display]]
       if text_start < i {
@@ -1051,16 +1187,21 @@ fn parse_inlines_with_code_ranges(
       // A clickable thumbnail has one image as the complete link label.
       // Recognize it only in active inline text, using the existing literal
       // alt and balanced destination matchers. Other labels keep their grammar.
-      if i + 2 < to && @strutil.char_at(s, i + 1) == '!' &&
+      if i + 2 < to &&
+        @strutil.char_at(s, i + 1) == '!' &&
         @strutil.char_at(s, i + 2) == '[' {
         let alt_close = label_close_at(i + 2)
-        if alt_close >= 0 && alt_close + 1 < to &&
+        if alt_close >= 0 &&
+          alt_close + 1 < to &&
           @strutil.char_at(s, alt_close + 1) == '(' &&
           destination_at(alt_close + 1) is Some((image_url, image_end)) &&
-          image_end + 2 < to && @strutil.char_at(s, image_end + 1) == ']' &&
+          image_end + 2 < to &&
+          @strutil.char_at(s, image_end + 1) == ']' &&
           @strutil.char_at(s, image_end + 2) == '(' &&
           destination_at(image_end + 2) is Some((link_url, link_end)) {
-          if text_start < i { result.push(Text(@strutil.substr(s, text_start, i))) }
+          if text_start < i {
+            result.push(Text(@strutil.substr(s, text_start, i)))
+          }
           let alt = decode_link_punctuation(s, i + 3, alt_close)
           result.push(Link([Image(alt, image_url)], link_url))
           i = link_end + 1
@@ -1112,13 +1253,30 @@ fn parse_inlines_with_code_ranges(
         let close = label_close_at(i)
         let destination = if close >= 0 && close + 1 < to && s[close + 1] == '(' {
           destination_at(close + 1)
-        } else { reference_at(i, close) }
+        } else {
+          reference_at(i, close)
+        }
         if destination is Some((url, end)) {
-          if text_start < i { result.push(Text(s[text_start:i].to_owned())) }
-          result.push(Link(parse_inlines_with_code_ranges(s, i + 1, close, on_code, references~), url))
+          if text_start < i {
+            result.push(Text(s[text_start:i].to_owned()))
+          }
+          result.push(
+            Link(
+              parse_inlines_with_code_ranges(
+                s,
+                i + 1,
+                close,
+                on_code,
+                references~,
+              ),
+              url,
+            ),
+          )
           i = end + 1
           text_start = i
-        } else { i = i + 1 }
+        } else {
+          i = i + 1
+        }
       }
     } else if c == '\n' || c == '\r' {
       // Treat CRLF as one ending. Two or more trailing spaces are the hard
@@ -1159,7 +1317,7 @@ fn parse_inlines_with_code_ranges(
 // ── block parsing helpers ─────────────────────────────────────────────────────
 
 ///|
-pub fn count_leading_hashes(line : String) -> Int {
+pub fn count_leading_hashes(line : String) -> Int32 {
   let n = line.length()
   let mut count = 0
   while count < n && @strutil.char_at(line, count) == '#' {
@@ -1182,7 +1340,7 @@ pub fn is_heading_line(line : String) -> Bool {
 }
 
 ///|
-fn heading_level_and_text(line : String) -> (Int, String) {
+fn heading_level_and_text(line : String) -> (Int32, String) {
   let level = count_leading_hashes(line)
   let raw = line[level:].trim_end(chars=" \t\r").to_owned()
   let mut end = raw.length()
@@ -1202,21 +1360,33 @@ fn heading_level_and_text(line : String) -> (Int, String) {
 }
 
 ///|
-fn setext_level(line : String) -> Int? {
-  if line.has_prefix("    ") { return None }
+fn setext_level(line : String) -> Int32? {
+  if line.has_prefix("    ") {
+    return None
+  }
   let marker = line.trim(chars=" \t\r")
-  if marker.is_empty() { return None }
-  if marker.iter().all(c => c == '=') { return Some(1) }
-  if marker.iter().all(c => c == '-') { return Some(2) }
+  if marker.is_empty() {
+    return None
+  }
+  if marker.iter().all(c => c == '=') {
+    return Some(1)
+  }
+  if marker.iter().all(c => c == '-') {
+    return Some(2)
+  }
   None
 }
 
 ///|
 pub fn is_hrule(line : String) -> Bool {
   let t = @strutil.trim(line)
-  if t.is_empty() { return false }
+  if t.is_empty() {
+    return false
+  }
   let marker = @strutil.char_at(t, 0)
-  if marker != '-' && marker != '*' && marker != '_' { return false }
+  if marker != '-' && marker != '*' && marker != '_' {
+    return false
+  }
   let mut count = 0
   for c in t.iter() {
     if c == marker {
@@ -1230,14 +1400,18 @@ pub fn is_hrule(line : String) -> Bool {
 
 ///|
 pub fn is_fence_start(line : String) -> Bool {
-  if line.has_prefix("~~~") { return true }
-  if !line.has_prefix("```") { return false }
+  if line.has_prefix("~~~") {
+    return true
+  }
+  if !line.has_prefix("```") {
+    return false
+  }
   let width = line.iter().take_while(c => c == '`').count()
   line[width:].find("`") is None
 }
 
 ///|
-fn fence_lang_tag(line : String, width : Int) -> String? {
+fn fence_lang_tag(line : String, width : Int32) -> String? {
   let n = line.length()
   if n < 3 {
     return None
@@ -1253,7 +1427,11 @@ fn fence_lang_tag(line : String, width : Int) -> String? {
 
 ///|
 pub fn fence_char_of(line : String) -> Char {
-  if line.is_empty() { '`' } else { @strutil.char_at(line, 0) }
+  if line.is_empty() {
+    '`'
+  } else {
+    @strutil.char_at(line, 0)
+  }
 }
 
 ///|
@@ -1266,10 +1444,12 @@ pub fn is_fence_end(line : String, fence_char : Char) -> Bool {
 pub fn is_fence_end_with_width(
   line : String,
   fence_char : Char,
-  minimum_width : Int,
+  minimum_width : Int32,
 ) -> Bool {
   let width = line.iter().take_while(c => c == fence_char).count()
-  width >= 3 && width >= minimum_width && line[width:].trim(chars=" \t\r").is_empty()
+  width >= 3 &&
+  width >= minimum_width &&
+  line[width:].trim(chars=" \t\r").is_empty()
 }
 
 ///|
@@ -1292,7 +1472,8 @@ pub fn is_ordered_item(line : String) -> Bool {
   while i < n && @strutil.is_digit(@strutil.char_at(line, i)) {
     i = i + 1
   }
-  i > 0 && i <= 9 &&
+  i > 0 &&
+  i <= 9 &&
   i + 1 < n &&
   @strutil.char_at(line, i) == '.' &&
   @strutil.char_at(line, i + 1) == ' '
@@ -1300,7 +1481,7 @@ pub fn is_ordered_item(line : String) -> Bool {
 
 ///|
 /// Count leading spaces (2 or 4 spaces indicate nested list)
-fn count_leading_spaces(line : String) -> Int {
+fn count_leading_spaces(line : String) -> Int32 {
   let n = line.length()
   let mut count = 0
   while count < n && @strutil.char_at(line, count) == ' ' {
@@ -1310,6 +1491,7 @@ fn count_leading_spaces(line : String) -> Int {
 }
 
 ///|
+
 ///|
 pub fn is_blockquote_line(line : String) -> Bool {
   line.length() > 0 && @strutil.char_at(line, 0) == '>'
@@ -1334,7 +1516,10 @@ fn reference_label(text : String) -> String {
     if c.is_ascii_whitespace() {
       space = true
     } else {
-      if space { key.write_char(' '); space = false }
+      if space {
+        key.write_char(' ')
+        space = false
+      }
       key.write_char(c)
     }
   }
@@ -1346,21 +1531,36 @@ fn reference_label(text : String) -> String {
 /// math cannot contribute destinations to the document's reference table.
 fn reference_definition(line : String) -> (String, String)? {
   let indent = count_leading_spaces(line)
-  if indent > 3 || indent + 1 >= line.length() || line[indent] != '[' ||
-      line[indent + 1] == '^' { return None }
-  guard line[indent + 1:].find("]:") is Some(offset) && offset > 0 && offset <= 999 else { return None }
+  if indent > 3 ||
+    indent + 1 >= line.length() ||
+    line[indent] != '[' ||
+    line[indent + 1] == '^' {
+    return None
+  }
+  guard line[indent + 1:].find("]:") is Some(offset) &&
+    offset > 0 &&
+    offset <= 999 else {
+    return None
+  }
   let end = indent + 1 + offset
   let label = reference_label(line[indent + 1:end].to_owned())
   let dest = line[end + 2:].trim()
-  if label == "" || label.contains("[") || label.contains("]") || dest.is_empty() {
+  if label == "" ||
+    label.contains("[") ||
+    label.contains("]") ||
+    dest.is_empty() {
     return None
   }
   if dest.has_prefix("<") && dest.has_suffix(">") && dest.length() >= 2 {
     let url = dest[1:dest.length() - 1].to_owned()
-    if url.contains("<") || url.contains(">") { return None }
+    if url.contains("<") || url.contains(">") {
+      return None
+    }
     return Some((label, decode_link_punctuation(url, 0, url.length())))
   }
-  if dest.iter().any(c => c.is_whitespace()) { return None }
+  if dest.iter().any(c => c.is_whitespace()) {
+    return None
+  }
   let url = dest.to_owned()
   Some((label, decode_link_punctuation(url, 0, url.length())))
 }
@@ -1554,7 +1754,7 @@ fn is_definition_line(line : String) -> Bool {
 ///|
 /// Check if this position starts a definition list term
 /// (a non-blank line followed by a definition line)
-fn is_definition_term_start(ls : Array[String], i : Int) -> Bool {
+fn is_definition_term_start(ls : Array[String], i : Int32) -> Bool {
   i < ls.length() &&
   !is_blank(ls[i]) &&
   i + 1 < ls.length() &&
@@ -1607,7 +1807,7 @@ fn is_math_block_start(line : String) -> Bool {
 /// Check a marked run without recursively parsing its block tree. An unmarked
 /// line may continue prose, but cannot supply content to a quoted code fence,
 /// raw HTML block, display formula, table, or indented code block.
-fn quote_ends_in_prose(lines : Array[String], start : Int) -> Bool {
+fn quote_ends_in_prose(lines : Array[String], start : Int32) -> Bool {
   let mut prose = false
   let mut i = start
   while i < lines.length() {
@@ -1616,22 +1816,38 @@ fn quote_ends_in_prose(lines : Array[String], start : Int) -> Bool {
     if is_fence_start(line) {
       let marker = fence_char_of(line)
       let width = line.iter().take_while(c => c == marker).count()
-      while i < lines.length() && !is_fence_end_with_width(lines[i], marker, width) { i = i + 1 }
-      if i < lines.length() { i = i + 1 }
+      while i < lines.length() &&
+            !is_fence_end_with_width(lines[i], marker, width) {
+        i = i + 1
+      }
+      if i < lines.length() {
+        i = i + 1
+      }
       prose = false
     } else if is_html_block_start(line) {
-      while i < lines.length() && !is_blank(lines[i]) { i = i + 1 }
+      while i < lines.length() && !is_blank(lines[i]) {
+        i = i + 1
+      }
       prose = false
     } else if is_math_block_start(line) {
-      while i < lines.length() && lines[i].trim() != "$$" { i = i + 1 }
-      if i < lines.length() { i = i + 1 }
+      while i < lines.length() && lines[i].trim() != "$$" {
+        i = i + 1
+      }
+      if i < lines.length() {
+        i = i + 1
+      }
       prose = false
-    } else if is_table_row_line(line) && i < lines.length() && is_separator_row(lines[i]) {
+    } else if is_table_row_line(line) &&
+      i < lines.length() &&
+      is_separator_row(lines[i]) {
       i = i + 1
-      while i < lines.length() && is_table_row_line(lines[i]) { i = i + 1 }
+      while i < lines.length() && is_table_row_line(lines[i]) {
+        i = i + 1
+      }
       prose = false
     } else {
-      prose = can_continue_quote(line) && !is_definition_line(line) &&
+      prose = can_continue_quote(line) &&
+        !is_definition_line(line) &&
         (prose || !line.has_prefix("    "))
     }
   }
@@ -1640,8 +1856,11 @@ fn quote_ends_in_prose(lines : Array[String], start : Int) -> Bool {
 
 ///|
 fn can_continue_quote(line : String) -> Bool {
-  !is_blank(line) && !is_block_starter(line) && !is_footnote_def_line(line) &&
-  reference_definition(line) is None && setext_level(line) is None
+  !is_blank(line) &&
+  !is_block_starter(line) &&
+  !is_footnote_def_line(line) &&
+  reference_definition(line) is None &&
+  setext_level(line) is None
 }
 
 ///|
@@ -1675,34 +1894,50 @@ fn parse_document_blocks(
   let references : Map[String, String] = Map([])
   // Only documents containing a possible forward definition need the scan.
   if ls.iter().any(line => line.contains("]:")) {
-    ignore(parse_blocks_with_code_lines(ls, None, references~, structure_only=true))
+    ignore(
+      parse_blocks_with_code_lines(ls, None, references~, structure_only=true),
+    )
   }
   let (blocks, footnotes) = parse_blocks_with_code_lines(ls, None, references~)
   let labels : @hashset.HashSet[String] = @hashset.HashSet([])
-  (blocks, footnotes.filter(fn(note) { labels.insert_and_check(note.label) }), references)
+  (
+    blocks,
+    footnotes.filter(fn(note) { labels.insert_and_check(note.label) }),
+    references,
+  )
 }
 
 ///|
 fn parse_blocks_with_code_lines(
   ls : Array[String],
-  on_code : ((Int, Int, Int) -> Unit)?,
-  references? : Map[String, String] = Map([]),
-  on_literal? : ((Int, Int) -> Unit)? = None,
-  on_opaque? : ((Int, Int) -> Unit)? = None,
-  structure_only? : Bool = false,
-  list_context? : Bool = false,
+  on_code : ((Int32, Int32, Int32) -> Unit)?,
+  references~ : Map[String, String] = Map([]),
+  on_literal~ : ((Int32, Int32) -> Unit)? = None,
+  on_opaque~ : ((Int32, Int32) -> Unit)? = None,
+  structure_only~ : Bool = false,
+  list_context~ : Bool = false,
 ) -> (Array[Block], Array[FootnoteDef]) {
   fn inline_text(text : String) -> Array[Inline] {
-    if structure_only { return [] }
+    if structure_only {
+      return []
+    }
     parse_inlines_with_code_ranges(text, 0, text.length(), None, references~)
   }
-  fn fence_indent(line : String) -> Int {
+  fn fence_indent(line : String) -> Int32 {
     let indent = if list_context { count_leading_spaces(line) } else { 0 }
-    if indent <= 3 { indent } else { 0 }
+    if indent <= 3 {
+      indent
+    } else {
+      0
+    }
   }
   fn fence_candidate(line : String) -> String {
     let indent = fence_indent(line)
-    if indent == 0 { line } else { line[indent:].to_owned() }
+    if indent == 0 {
+      line
+    } else {
+      line[indent:].to_owned()
+    }
   }
   let result : Array[Block] = []
   let footnotes : Array[FootnoteDef] = []
@@ -1719,20 +1954,32 @@ fn parse_blocks_with_code_lines(
       let code : Array[String] = []
       let start = i
       while i < n && (ls[i].has_prefix("    ") || is_blank(ls[i])) {
-        code.push(if ls[i].has_prefix("    ") { ls[i][4:].to_owned() } else { "" })
+        code.push(
+          if ls[i].has_prefix("    ") {
+            ls[i][4:].to_owned()
+          } else {
+            ""
+          },
+        )
         i = i + 1
       }
-      if on_literal is Some(mark) { mark(start, i) }
-      while code.last() is Some(last) && is_blank(last) { ignore(code.pop()) }
+      if on_literal is Some(mark) {
+        mark(start, i)
+      }
+      while code.last() is Some(last) && is_blank(last) {
+        ignore(code.pop())
+      }
       result.push(FencedCode(None, @strutil.join_lines(code)))
     } else if is_footnote_def_line(line) {
       // Collect footnote definition - exclude from flow
       let label = footnote_label_from_def(line)
       let text = footnote_text_from_def(line)
-      footnotes.push({ label, text })
+      footnotes.push({ label, text, })
       i = i + 1
     } else if reference_definition(line) is Some((label, url)) {
-      if !references.contains(label) { references.set(label, url) }
+      if !references.contains(label) {
+        references.set(label, url)
+      }
       i = i + 1
     } else if is_heading_line(line) {
       let (level, text) = heading_level_and_text(line)
@@ -1749,7 +1996,8 @@ fn parse_blocks_with_code_lines(
       let code_lines : Array[String] = []
       let start = i
       i = i + 1
-      while i < n && !is_fence_end_with_width(fence_candidate(ls[i]), fence_char, width) {
+      while i < n &&
+            !is_fence_end_with_width(fence_candidate(ls[i]), fence_char, width) {
         let padding = count_leading_spaces(ls[i]).min(indent)
         code_lines.push(ls[i][padding:].to_owned())
         i = i + 1
@@ -1757,7 +2005,9 @@ fn parse_blocks_with_code_lines(
       if i < n {
         i = i + 1 // skip closing fence
       }
-      if on_literal is Some(mark) { mark(start, i) }
+      if on_literal is Some(mark) {
+        mark(start, i)
+      }
       result.push(FencedCode(lang, @strutil.join_lines(code_lines)))
     } else if is_blockquote_line(line) {
       let bq_lines : Array[String] = []
@@ -1768,32 +2018,62 @@ fn parse_blocks_with_code_lines(
           bq_lines.push(strip_blockquote_marker(ls[i]))
           i = i + 1
         }
-        if i >= n || !can_continue_quote(ls[i]) { break }
-        if !quote_ends_in_prose(bq_lines, marked_start) { break }
-        while i < n && can_continue_quote(ls[i]) { bq_lines.push(ls[i]); i = i + 1 }
+        if i >= n || !can_continue_quote(ls[i]) {
+          break
+        }
+        if !quote_ends_in_prose(bq_lines, marked_start) {
+          break
+        }
+        while i < n && can_continue_quote(ls[i]) {
+          bq_lines.push(ls[i])
+          i = i + 1
+        }
       }
-      let callout = parse_callout_header(bq_lines[0], references, structure_only)
+      let callout = parse_callout_header(
+        bq_lines[0],
+        references,
+        structure_only,
+      )
       // Keep a blank header line so code diagnostics retain source offsets.
-      if callout is Some(_) { bq_lines[0] = "" }
+      if callout is Some(_) {
+        bq_lines[0] = ""
+      }
       // blockquotes recurse: the stripped lines form their own block structure
-      let (bq_blocks, nested_footnotes) = parse_blocks_with_code_lines(bq_lines,
-        on_code.map(fn(report) { fn(start, end, prefix) { report(start + bq_start, end + bq_start, prefix + 2) } }), references~, structure_only~, list_context~,
-        on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + bq_start, end + bq_start) } }),
-        on_opaque=on_opaque.map(fn(mark) { fn(start, end) { mark(start + bq_start, end + bq_start) } }),
+      let (bq_blocks, nested_footnotes) = parse_blocks_with_code_lines(
+        bq_lines,
+        on_code.map(fn(report) {
+          fn(start, end, prefix) {
+            report(start + bq_start, end + bq_start, prefix + 2)
+          }
+        }),
+        references~,
+        structure_only~,
+        list_context~,
+        on_literal=on_literal.map(fn(mark) {
+          fn(start, end) { mark(start + bq_start, end + bq_start) }
+        }),
+        on_opaque=on_opaque.map(fn(mark) {
+          fn(start, end) { mark(start + bq_start, end + bq_start) }
+        }),
       )
       for note in nested_footnotes {
         footnotes.push(note)
       }
       match callout {
-        Some((kind, title, expanded)) => result.push(Callout(kind, title, expanded, bq_blocks))
+        Some((kind, title, expanded)) =>
+          result.push(Callout(kind, title, expanded, bq_blocks))
         None => result.push(BlockQuote(bq_blocks))
       }
     } else if is_unordered_item(line) || is_ordered_item(line) {
       let ordered = is_ordered_item(line)
       let is_item = if ordered { is_ordered_item } else { is_unordered_item }
       let start = if ordered {
-        @strutil.parse_positive_int(line[:line.find(".").unwrap()].to_owned()).unwrap_or(0)
-      } else { 1 }
+        @strutil.parse_positive_int(line[:line.find(".").unwrap()].to_owned()).unwrap_or(
+          0,
+        )
+      } else {
+        1
+      }
       let items : Array[ListItem] = []
       let mut loose = false
       while i < n && is_item(ls[i]) && !is_hrule(ls[i]) {
@@ -1806,43 +2086,79 @@ fn parse_blocks_with_code_lines(
         // while accepting continuation blocks aligned with the marker width.
         let mut indent = width
         let mut next = i
-        while next < n && is_blank(ls[next]) { next = next + 1 }
-        if next < n && count_leading_spaces(ls[next]) == 2 { indent = 2 }
+        while next < n && is_blank(ls[next]) {
+          next = next + 1
+        }
+        if next < n && count_leading_spaces(ls[next]) == 2 {
+          indent = 2
+        }
         while next < n && count_leading_spaces(ls[next]) >= indent {
-          if i < next { loose = true }
-          while i < next { nested_lines.push(""); i = i + 1 }
+          if i < next {
+            loose = true
+          }
+          while i < next {
+            nested_lines.push("")
+            i = i + 1
+          }
           nested_lines.push(ls[i][indent:].to_owned())
           i = i + 1
           next = i
-          while next < n && is_blank(ls[next]) { next = next + 1 }
+          while next < n && is_blank(ls[next]) {
+            next = next + 1
+          }
         }
         // Blank lines may separate successive items in the same list.
         if i < next && next < n && is_item(ls[next]) && !is_hrule(ls[next]) {
           loose = true
           i = next
         }
-        let first_block = is_fence_start(text) || reference_definition(text) is Some(_)
-        let child_lines = if first_block { [text] + nested_lines } else { nested_lines }
-        let first_row = if first_block { nested_start - 1 } else { nested_start }
-        let (children, nested_footnotes) = parse_blocks_with_code_lines(child_lines,
-          on_code.map(fn(report) { fn(start, end, prefix) { report(start + first_row, end + first_row, prefix + indent) } }), references~, structure_only~, list_context=true,
-          on_literal=on_literal.map(fn(mark) { fn(start, end) { mark(start + first_row, end + first_row) } }),
-          on_opaque=on_opaque.map(fn(mark) { fn(start, end) { mark(start + first_row, end + first_row) } }),
+        let first_block = is_fence_start(text) ||
+          reference_definition(text) is Some(_)
+        let child_lines = if first_block {
+          [text] + nested_lines
+        } else {
+          nested_lines
+        }
+        let first_row = if first_block {
+          nested_start - 1
+        } else {
+          nested_start
+        }
+        let (children, nested_footnotes) = parse_blocks_with_code_lines(
+          child_lines,
+          on_code.map(fn(report) {
+            fn(start, end, prefix) {
+              report(start + first_row, end + first_row, prefix + indent)
+            }
+          }),
+          references~,
+          structure_only~,
+          list_context=true,
+          on_literal=on_literal.map(fn(mark) {
+            fn(start, end) { mark(start + first_row, end + first_row) }
+          }),
+          on_opaque=on_opaque.map(fn(mark) {
+            fn(start, end) { mark(start + first_row, end + first_row) }
+          }),
         )
-        for note in nested_footnotes { footnotes.push(note) }
-        let inlines = if first_block { [] } else {
+        for note in nested_footnotes {
+          footnotes.push(note)
+        }
+        let inlines = if first_block {
+          []
+        } else {
           match split_block_id(text) {
             (text, Some(id)) => inline_text(text) + [BlockId(id)]
             (text, None) => inline_text(text)
           }
         }
-        items.push({ inlines, children })
+        items.push({ inlines, children, })
       }
       if loose {
         for index, item in items {
           if !item.inlines.is_empty() {
             item.children.insert(0, Paragraph(item.inlines))
-            items[index] = { inlines: [], children: item.children }
+            items[index] = { inlines: [], children: item.children, }
           }
         }
       }
@@ -1860,15 +2176,17 @@ fn parse_blocks_with_code_lines(
       let items : Array[(Array[Inline], Array[Array[Inline]])] = []
       // Continuations must honor the same earlier block branches as the outer
       // parser. Keep the shared paragraph-boundary predicate unchanged.
-      while i < n && is_definition_term_start(ls, i) &&
-        !is_footnote_def_line(ls[i]) && reference_definition(ls[i]) is None &&
-        !ls[i].has_prefix("    ") &&
-        !is_heading_line(ls[i]) &&
-        !is_hrule(ls[i]) &&
-        !is_fence_start(fence_candidate(ls[i])) &&
-        !is_blockquote_line(ls[i]) &&
-        !is_unordered_item(ls[i]) &&
-        !is_ordered_item(ls[i]) {
+      while i < n &&
+            is_definition_term_start(ls, i) &&
+            !is_footnote_def_line(ls[i]) &&
+            reference_definition(ls[i]) is None &&
+            !ls[i].has_prefix("    ") &&
+            !is_heading_line(ls[i]) &&
+            !is_hrule(ls[i]) &&
+            !is_fence_start(fence_candidate(ls[i])) &&
+            !is_blockquote_line(ls[i]) &&
+            !is_unordered_item(ls[i]) &&
+            !is_ordered_item(ls[i]) {
         let term_str = @strutil.trim_end(ls[i])
         let term_inlines = inline_text(term_str)
         i = i + 1
@@ -1951,7 +2269,9 @@ fn parse_blocks_with_code_lines(
         i = i + 1
       }
       if found_close {
-        if on_opaque is Some(mark) { mark(math_start, i) }
+        if on_opaque is Some(mark) {
+          mark(math_start, i)
+        }
         result.push(MathBlock(@strutil.join_lines(math_lines)))
       } else {
         // Resume after the literal opener; failed lookahead must not eat prose.
@@ -1969,7 +2289,9 @@ fn parse_blocks_with_code_lines(
         html_lines.push(ls[i])
         i = i + 1
       }
-      if on_opaque is Some(mark) { mark(html_start, i) }
+      if on_opaque is Some(mark) {
+        mark(html_start, i)
+      }
       result.push(HtmlBlock(@strutil.join_lines(html_lines)))
     } else {
       // paragraph: accumulate non-blank, non-block-starter lines
@@ -1984,8 +2306,12 @@ fn parse_blocks_with_code_lines(
           i = i + 1
           break
         }
-        if is_block_starter(ls[i]) || is_fence_start(fence_candidate(ls[i])) || is_definition_term_start(ls, i) ||
-           reference_definition(ls[i]) is Some(_) { break }
+        if is_block_starter(ls[i]) ||
+          is_fence_start(fence_candidate(ls[i])) ||
+          is_definition_term_start(ls, i) ||
+          reference_definition(ls[i]) is Some(_) {
+          break
+        }
         para_lines.push(ls[i])
         i = i + 1
       }
@@ -2000,17 +2326,31 @@ fn parse_blocks_with_code_lines(
         let mut scanned = 0
         let mut row = para_start
         fn(start, end) {
-          row = row + @strutil.substr(para_text, scanned, start).split("\n").count() - 1
+          row = row +
+            @strutil.substr(para_text, scanned, start).split("\n").count() -
+            1
           let first = row
-          row = row + @strutil.substr(para_text, start, end).split("\n").count() - 1
+          row = row +
+            @strutil.substr(para_text, start, end).split("\n").count() -
+            1
           scanned = end
           report(first, row, 0)
         }
       })
-      let inlines = if structure_only { [] } else {
-        parse_inlines_with_code_ranges(para_text, 0, para_text.length(), code_ranges, references~)
+      let inlines = if structure_only {
+        []
+      } else {
+        parse_inlines_with_code_ranges(
+          para_text,
+          0,
+          para_text.length(),
+          code_ranges,
+          references~,
+        )
       }
-      if block_id is Some(id) { inlines.push(BlockId(id)) }
+      if block_id is Some(id) {
+        inlines.push(BlockId(id))
+      }
       match heading {
         Some(level) => result.push(Heading(level, inlines))
         None => result.push(Paragraph(inlines))
@@ -2040,7 +2380,7 @@ fn merge_shortcode_errors(
 /// `next_heading_anchor` reproduces the rendered anchors.
 fn each_heading(
   blocks : Array[Block],
-  visit : (Int, Array[Inline]) -> Unit,
+  visit : (Int32, Array[Inline]) -> Unit,
 ) -> Unit {
   for block in blocks {
     match block {
@@ -2058,8 +2398,8 @@ fn each_heading(
 ///|
 fn collect_toc_entries_into(
   blocks : Array[Block],
-  max_depth : Int,
-  counts : Map[String, Int],
+  max_depth : Int32,
+  counts : Map[String, Int32],
   entries : Array[TocEntry],
 ) -> Unit {
   // Count headings excluded by depth too, so later duplicate headings keep
@@ -2068,7 +2408,7 @@ fn collect_toc_entries_into(
     let text = plain_text_inlines(inlines)
     let anchor = next_heading_anchor(text, counts)
     if level >= 2 && level <= max_depth {
-      entries.push({ level, anchor, text })
+      entries.push({ level, anchor, text, })
     }
   })
 }
@@ -2110,7 +2450,9 @@ fn github_text_pieces(
     if c.to_int() >= 128 {
       flush()
       pieces.push(Unknown)
-    } else if references && c == '&' && character_reference_end(chars, i) is Some(end) {
+    } else if references &&
+      c == '&' &&
+      character_reference_end(chars, i) is Some(end) {
       flush()
       pieces.push(Unknown)
       i = end
@@ -2132,7 +2474,7 @@ fn github_text_pieces(
 ///|
 /// The index of the `;` closing a character reference that starts at `start`:
 /// `&name;`, `&#123;` or `&#x1F;`.
-fn character_reference_end(chars : Array[Char], start : Int) -> Int? {
+fn character_reference_end(chars : Array[Char], start : Int32) -> Int32? {
   let mut i = start + 1
   let numeric = i < chars.length() && chars[i] == '#'
   if numeric {
@@ -2165,8 +2507,12 @@ fn github_heading_pieces(
     match inline {
       Text(text) => github_text_pieces(text, pieces, references=true)
       InlineCode(code) => github_text_pieces(code, pieces, references=false)
-      Bold(inner) | Italic(inner) | BoldItalic(inner) | Strikethrough(inner) | Highlight(inner) | Link(inner, _) =>
-        github_heading_pieces(inner, pieces)
+      Bold(inner)
+      | Italic(inner)
+      | BoldItalic(inner)
+      | Strikethrough(inner)
+      | Highlight(inner)
+      | Link(inner, _) => github_heading_pieces(inner, pieces)
       _ => pieces.push(Unknown)
     }
   }
@@ -2182,7 +2528,8 @@ fn github_fragment_could_be(
   let literals : Array[String] = [""]
   for piece in pieces {
     match piece {
-      Known(text) => literals[literals.length() - 1] = literals[literals.length() - 1] + text
+      Known(text) =>
+        literals[literals.length() - 1] = literals[literals.length() - 1] + text
       Unknown => literals.push("")
     }
   }
@@ -2221,10 +2568,10 @@ fn heading_aliases(
   source : String,
   reserved : Map[String, Bool],
 ) -> Map[String, String] {
-  let counts : Map[String, Int] = Map([])
+  let counts : Map[String, Int32] = Map([])
   let taken : Map[String, Bool] = Map([("top", true)])
   // Exactly known fragments are counted; the rest are matched as patterns.
-  let exact : Map[String, Int] = Map([])
+  let exact : Map[String, Int32] = Map([])
   let uncertain : Array[Array[FragmentPiece]] = []
   let candidates : Array[(String, String)] = []
   each_heading(blocks, fn(_, inlines) {
@@ -2237,9 +2584,11 @@ fn heading_aliases(
     } else {
       let fragment = pieces
         .iter()
-        .map(piece => match piece {
-          Known(text) => text
-          Unknown => ""
+        .map(piece => {
+          match piece {
+            Known(text) => text
+            Unknown => ""
+          }
         })
         .collect()
         .join("")
@@ -2275,7 +2624,7 @@ fn heading_aliases(
 /// Heading anchor counters for one rendering, with the aliases chosen for the
 /// whole document before rendering starts.
 priv struct HeadingIds {
-  counts : Map[String, Int]
+  counts : Map[String, Int32]
   aliases : Map[String, String]
   // False inside an embedded note: its headings, blocks and footnotes must not
   // add ids to the embedding page, where they would duplicate or fake targets.
@@ -2285,9 +2634,9 @@ priv struct HeadingIds {
 ///|
 fn collect_toc_entries(
   blocks : Array[Block],
-  max_depth : Int,
+  max_depth : Int32,
 ) -> Array[TocEntry] {
-  let counts : Map[String, Int] = Map([])
+  let counts : Map[String, Int32] = Map([])
   let entries : Array[TocEntry] = []
   collect_toc_entries_into(blocks, max_depth, counts, entries)
   entries
@@ -2297,7 +2646,7 @@ fn collect_toc_entries(
 fn render_inlines_with_issues(
   inlines : Array[Inline],
   wl : Map[String, String],
-  fn_map : Map[String, Int],
+  fn_map : Map[String, Int32],
 ) -> RenderResult {
   let buf = StringBuilder()
   let issues : Array[ShortcodeIssue] = []
@@ -2308,7 +2657,7 @@ fn render_inlines_with_issues(
     merge_shortcode_errors(issues, rendered.shortcode_errors)
     i = i + 1
   }
-  { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [] }
+  { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [], }
 }
 
 ///|
@@ -2324,15 +2673,20 @@ fn render_blocks_with_issues(
   blocks : Array[Block],
   wl : Map[String, String],
   heading_counts : HeadingIds,
-  fn_map : Map[String, Int],
-  on_leading_h1 : ((Int) -> Unit)?,
+  fn_map : Map[String, Int32],
+  on_leading_h1 : ((Int32) -> Unit)?,
   on_block : ((Block, String) -> Unit)?,
 ) -> RenderResult {
   let buf = StringBuilder()
   let issues : Array[ShortcodeIssue] = []
   let mut i = 0
   while i < blocks.length() {
-    let rendered = render_block_with_issues(blocks[i], wl, heading_counts, fn_map)
+    let rendered = render_block_with_issues(
+      blocks[i],
+      wl,
+      heading_counts,
+      fn_map,
+    )
     // `^id` alone after a block names that block; it renders nothing itself.
     let next_id = if standalone_block_id(blocks[i]) is None {
       blocks.get(i + 1).bind(standalone_block_id)
@@ -2343,19 +2697,23 @@ fn render_blocks_with_issues(
       Some(id) => attach_block_id(blocks[i], rendered.html, id)
       None => rendered.html
     }
-    if on_block is Some(record) { record(blocks[i], html) }
+    if on_block is Some(record) {
+      record(blocks[i], html)
+    }
     buf.write_string(html)
     merge_shortcode_errors(issues, rendered.shortcode_errors)
     if i == 0 && blocks[i] is Heading(1, _) && on_leading_h1 is Some(record) {
       record(html.length())
     }
     if next_id is Some(_) {
-      if on_block is Some(record) { record(blocks[i + 1], "") }
+      if on_block is Some(record) {
+        record(blocks[i + 1], "")
+      }
       i = i + 1
     }
     i = i + 1
   }
-  { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [] }
+  { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [], }
 }
 
 ///|
@@ -2387,7 +2745,7 @@ fn render_footnotes_section(
   footnotes : Array[FootnoteDef],
   references : Map[String, String],
   wl : Map[String, String],
-  fn_map : Map[String, Int],
+  fn_map : Map[String, Int32],
 ) -> RenderResult {
   let buf = StringBuilder()
   let issues : Array[ShortcodeIssue] = []
@@ -2404,7 +2762,13 @@ fn render_footnotes_section(
       buf.write_string("\">")
     }
     // Render inline markdown in footnote text (e.g. **bold**, `code`)
-    let inlines = parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~)
+    let inlines = parse_inlines_with_code_ranges(
+      footnote.text,
+      0,
+      footnote.text.length(),
+      None,
+      references~,
+    )
     let rendered_text = render_inlines_with_issues(inlines, wl, fn_map)
     merge_shortcode_errors(issues, rendered_text.shortcode_errors)
     buf.write_string(rendered_text.html)
@@ -2427,7 +2791,7 @@ fn render_footnotes_section(
 /// target is absent from `wl` renders as a broken-link anchor. Ordinary
 /// builds report a warning. Strict wikilink validation rejects the target.
 pub fn render_inline(inline : Inline, wl : Map[String, String]) -> String {
-  let fn_map : Map[String, Int] = Map([])
+  let fn_map : Map[String, Int32] = Map([])
   render_inline_with_issues(inline, wl, fn_map).html
 }
 
@@ -2437,7 +2801,9 @@ pub fn render_inline(inline : Inline, wl : Map[String, String]) -> String {
 fn escape_destination_attr(url : String) -> String {
   // Browsers strip ASCII controls at the edges and ignore tabs/newlines when
   // reading schemes. Never emit an active destination for these schemes.
-  if url.iter().any(c => c.is_ascii_control()) { return "" }
+  if url.iter().any(c => c.is_ascii_control()) {
+    return ""
+  }
   if url.find(":") is Some(end) {
     match url[:end].trim_start().to_lower() {
       "javascript" | "vbscript" | "data" => return ""
@@ -2451,7 +2817,7 @@ fn escape_destination_attr(url : String) -> String {
 fn render_inline_with_issues(
   inline : Inline,
   wl : Map[String, String],
-  fn_map : Map[String, Int],
+  fn_map : Map[String, Int32],
 ) -> RenderResult {
   match inline {
     Text(t) =>
@@ -2548,7 +2914,11 @@ fn render_inline_with_issues(
           let (alt, size) = image_embed_options(raw)
           let dimensions = match size {
             Some((width, Some(height))) =>
-              " width=\"" + width.to_string() + "\" height=\"" + height.to_string() + "\""
+              " width=\"" +
+              width.to_string() +
+              "\" height=\"" +
+              height.to_string() +
+              "\""
             Some((width, None)) => " width=\"" + width.to_string() + "\""
             None => ""
           }
@@ -2559,9 +2929,10 @@ fn render_inline_with_issues(
             "\"" +
             dimensions +
             " />"
-          { html, shortcode_errors: [], toc: [], footnotes: [] }
+          { html, shortcode_errors: [], toc: [], footnotes: [], }
         }
-        None => render_inline_with_issues(Text(image_embed_key(raw)), wl, fn_map)
+        None =>
+          render_inline_with_issues(Text(image_embed_key(raw)), wl, fn_map)
       }
     }
     WikiRef(target, display) => {
@@ -2623,22 +2994,22 @@ fn render_inline_with_issues(
             footnotes: [],
           }
       }
-    BlockId(_) => { html: "", shortcode_errors: [], toc: [], footnotes: [] }
+    BlockId(_) => { html: "", shortcode_errors: [], toc: [], footnotes: [], }
     Shortcode(call) =>
       match @shortcode.render(call) {
-        Ok(html) => { html, shortcode_errors: [], toc: [], footnotes: [] }
+        Ok(html) => { html, shortcode_errors: [], toc: [], footnotes: [], }
         Err(err) =>
           {
             html: "",
-            shortcode_errors: [{ call: Some(call), error: err }],
+            shortcode_errors: [{ call: Some(call), error: err, }],
             toc: [],
             footnotes: [],
           }
       }
     HardBreak =>
-      { html: "<br />\n", shortcode_errors: [], toc: [], footnotes: [] }
+      { html: "<br />\n", shortcode_errors: [], toc: [], footnotes: [], }
     InlineHtml(raw) =>
-      { html: raw, shortcode_errors: [], toc: [], footnotes: [] }
+      { html: raw, shortcode_errors: [], toc: [], footnotes: [], }
     Math(src) =>
       {
         html: "<span class=\"math-inline\">\\(" +
@@ -2654,8 +3025,8 @@ fn render_inline_with_issues(
 ///|
 /// Render a single block element to an HTML string.
 pub fn render_block(block : Block, wl : Map[String, String]) -> String {
-  let counts : HeadingIds = { counts: Map([]), aliases: Map([]), ids: true }
-  let fn_map : Map[String, Int] = Map([])
+  let counts : HeadingIds = { counts: Map([]), aliases: Map([]), ids: true, }
+  let fn_map : Map[String, Int32] = Map([])
   render_block_with_issues(block, wl, counts, fn_map).html
 }
 
@@ -2664,7 +3035,7 @@ fn render_block_with_issues(
   block : Block,
   wl : Map[String, String],
   heading_counts : HeadingIds,
-  fn_map : Map[String, Int],
+  fn_map : Map[String, Int32],
 ) -> RenderResult {
   match block {
     Heading(level, inlines) => {
@@ -2677,7 +3048,8 @@ fn render_block_with_issues(
       // An empty element carries the alias, so `#vuejs` reaches this heading
       // while its own ID, TOC entry and permalink stay canonical.
       let alias_html = match heading_counts.aliases.get(anchor) {
-        Some(id) if heading_counts.ids => "<span id=\"" + @strutil.escape_html_body(id) + "\"></span>"
+        Some(id) if heading_counts.ids =>
+          "<span id=\"" + @strutil.escape_html_body(id) + "\"></span>"
         _ => ""
       }
       let id_attr = if heading_counts.ids {
@@ -2705,15 +3077,21 @@ fn render_block_with_issues(
       if inlines is [ImageEmbed(raw), BlockId(id)] &&
         is_note_embed(raw) &&
         wl.get(note_embed_key(raw)) is Some(html) {
-        let attr = claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
-        let html = if html.has_prefix("<div") { "<div" + attr + html[4:].to_owned() } else { html }
-        return { html, shortcode_errors: [], toc: [], footnotes: [] }
+        let attr = claim_block_id(id, heading_counts)
+          .map(block_id_attr)
+          .unwrap_or("")
+        let html = if html.has_prefix("<div") {
+          "<div" + attr + html[4:].to_owned()
+        } else {
+          html
+        }
+        return { html, shortcode_errors: [], toc: [], footnotes: [], }
       }
       if inlines.length() == 1 {
         match inlines[0] {
           ImageEmbed(raw) if is_note_embed(raw) =>
             if wl.get(note_embed_key(raw)) is Some(html) {
-              return { html, shortcode_errors: [], toc: [], footnotes: [] }
+              return { html, shortcode_errors: [], toc: [], footnotes: [], }
             }
           Shortcode(call) =>
             if shortcode_is_block(call) {
@@ -2734,7 +3112,8 @@ fn render_block_with_issues(
       }
       let rendered = render_inlines_with_issues(inlines, wl, fn_map)
       let id = match inlines.last() {
-        Some(BlockId(id)) => claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
+        Some(BlockId(id)) =>
+          claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
         _ => ""
       }
       {
@@ -2753,16 +3132,39 @@ fn render_block_with_issues(
       }
     Callout(kind, title, expanded, inner_blocks) => {
       let heading = render_inlines_with_issues(title, wl, fn_map)
-      let body = render_blocks_with_issues(inner_blocks, wl, heading_counts, fn_map, None, None)
+      let body = render_blocks_with_issues(
+        inner_blocks,
+        wl,
+        heading_counts,
+        fn_map,
+        None,
+        None,
+      )
       let issues = heading.shortcode_errors
       merge_shortcode_errors(issues, body.shortcode_errors)
-      let classes = " class=\"callout callout-" + @strutil.escape_html_attr(kind) + "\""
+      let classes = " class=\"callout callout-" +
+        @strutil.escape_html_attr(kind) +
+        "\""
       let (opening, closing, title_tag) = match expanded {
-        Some(open) => ("<details" + classes + (if open { " open" } else { "" }) + ">\n", "</details>\n", "summary")
+        Some(open) =>
+          (
+            "<details" + classes + (if open { " open" } else { "" }) + ">\n",
+            "</details>\n",
+            "summary",
+          )
         None => ("<div" + classes + ">\n", "</div>\n", "p")
       }
       {
-        html: opening + "<" + title_tag + " class=\"callout-title\">" + heading.html + "</" + title_tag + ">\n" + body.html + closing,
+        html: opening +
+        "<" +
+        title_tag +
+        " class=\"callout-title\">" +
+        heading.html +
+        "</" +
+        title_tag +
+        ">\n" +
+        body.html +
+        closing,
         shortcode_errors: issues,
         toc: [],
         footnotes: [],
@@ -2770,7 +3172,12 @@ fn render_block_with_issues(
     }
     BlockQuote(inner_blocks) => {
       let rendered = render_blocks_with_issues(
-        inner_blocks, wl, heading_counts, fn_map, None, None,
+        inner_blocks,
+        wl,
+        heading_counts,
+        fn_map,
+        None,
+        None,
       )
       {
         html: "<blockquote>\n" + rendered.html + "</blockquote>\n",
@@ -2785,13 +3192,15 @@ fn render_block_with_issues(
       let unordered = block is UnorderedList(_)
       let tag = if unordered { "ul" } else { "ol" }
       let start_attr = match block {
-        OrderedListFrom(start, _) if start != 1 => " start=\"" + start.to_string() + "\""
+        OrderedListFrom(start, _) if start != 1 =>
+          " start=\"" + start.to_string() + "\""
         _ => ""
       }
       buf.write_string("<" + tag + start_attr + ">\n")
       for item in items {
         let id = match item.inlines.last() {
-          Some(BlockId(id)) => claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
+          Some(BlockId(id)) =>
+            claim_block_id(id, heading_counts).map(block_id_attr).unwrap_or("")
           _ => ""
         }
         buf.write_string("<li" + id + ">")
@@ -2802,15 +3211,21 @@ fn render_block_with_issues(
           buf.write_string("<p>")
           text = inlines
         }
-        if unordered && text.get(0) is Some(Text(first)) &&
-          (first.has_prefix("[ ] ") || first.has_prefix("[x] ") || first.has_prefix("[X] ")) {
+        if unordered &&
+          text.get(0) is Some(Text(first)) &&
+          (
+            first.has_prefix("[ ] ") ||
+            first.has_prefix("[x] ") ||
+            first.has_prefix("[X] ")
+          ) {
           let checked = if first[1] == ' ' { "" } else { " checked" }
           buf.write_string("<input type=\"checkbox\"" + checked + " disabled> ")
           text = [Text(first[4:].to_owned())] + text[1:].to_owned()
         }
         let embed = match text {
-          [ImageEmbed(raw)] | [ImageEmbed(raw), BlockId(_)] if is_note_embed(raw) =>
-            wl.get(note_embed_key(raw))
+          [ImageEmbed(raw)] | [ImageEmbed(raw), BlockId(_)] if is_note_embed(
+              raw,
+            ) => wl.get(note_embed_key(raw))
           _ => None
         }
         if embed is Some(html) {
@@ -2820,17 +3235,35 @@ fn render_block_with_issues(
           buf.write_string(rendered.html)
           merge_shortcode_errors(issues, rendered.shortcode_errors)
         }
-        if first_paragraph { buf.write_string("</p>\n") }
-        let children = if first_paragraph { item.children[1:].to_owned() } else { item.children }
-        let nested = render_blocks_with_issues(children, wl, heading_counts, fn_map, None, None)
+        if first_paragraph {
+          buf.write_string("</p>\n")
+        }
+        let children = if first_paragraph {
+          item.children[1:].to_owned()
+        } else {
+          item.children
+        }
+        let nested = render_blocks_with_issues(
+          children,
+          wl,
+          heading_counts,
+          fn_map,
+          None,
+          None,
+        )
         buf.write_string(nested.html)
         merge_shortcode_errors(issues, nested.shortcode_errors)
         buf.write_string("</li>\n")
       }
       buf.write_string("</" + tag + ">\n")
-      { html: buf.to_string(), shortcode_errors: issues, toc: [], footnotes: [] }
+      {
+        html: buf.to_string(),
+        shortcode_errors: issues,
+        toc: [],
+        footnotes: [],
+      }
     }
-    HRule => { html: "<hr />\n", shortcode_errors: [], toc: [], footnotes: [] }
+    HRule => { html: "<hr />\n", shortcode_errors: [], toc: [], footnotes: [], }
     Table(aligns, headers, rows) => {
       let buf = StringBuilder()
       let issues : Array[ShortcodeIssue] = []
@@ -2922,7 +3355,7 @@ fn render_block_with_issues(
     HtmlBlock(raw) =>
       // Emit raw HTML verbatim — no escaping.  The author controls content in
       // an SSG, so passthrough is the expected and correct behavior.
-      { html: raw + "\n", shortcode_errors: [], toc: [], footnotes: [] }
+      { html: raw + "\n", shortcode_errors: [], toc: [], footnotes: [], }
     MathBlock(src) =>
       {
         html: "<div class=\"math-block\">\\[" +
@@ -2961,7 +3394,7 @@ pub fn render_table_of_contents(entries : Array[TocEntry]) -> String {
 ///|
 pub fn extract_table_of_contents(
   body : String,
-  max_depth : Int,
+  max_depth : Int32,
 ) -> Array[TocEntry] {
   let preprocessed = preprocess_callout_next_line(strip_comments(body))
   let ls = lines_of(preprocessed)
@@ -2970,10 +3403,7 @@ pub fn extract_table_of_contents(
 }
 
 ///|
-fn visit_inlines(
-  inlines : Array[Inline],
-  visit : (Inline) -> Unit,
-) -> Unit {
+fn visit_inlines(inlines : Array[Inline], visit : (Inline) -> Unit) -> Unit {
   for inline in inlines {
     visit(inline)
     match inline {
@@ -2983,21 +3413,26 @@ fn visit_inlines(
       | Strikethrough(inner)
       | Highlight(inner)
       | Link(inner, _) => visit_inlines(inner, visit)
-      Text(_) | InlineCode(_) | Image(_, _) | ImageEmbed(_) | WikiRef(_, _) | FootnoteRef(_) | BlockId(_) |
-      Shortcode(_) | Math(_) | InlineHtml(_) | HardBreak => ()
+      Text(_)
+      | InlineCode(_)
+      | Image(_, _)
+      | ImageEmbed(_)
+      | WikiRef(_, _)
+      | FootnoteRef(_)
+      | BlockId(_)
+      | Shortcode(_)
+      | Math(_)
+      | InlineHtml(_)
+      | HardBreak => ()
     }
   }
 }
 
 ///|
-fn visit_blocks(
-  blocks : Array[Block],
-  visit : (Inline) -> Unit,
-) -> Unit {
+fn visit_blocks(blocks : Array[Block], visit : (Inline) -> Unit) -> Unit {
   for block in blocks {
     match block {
-      Heading(_, inlines) | Paragraph(inlines) =>
-        visit_inlines(inlines, visit)
+      Heading(_, inlines) | Paragraph(inlines) => visit_inlines(inlines, visit)
       BlockQuote(children) => visit_blocks(children, visit)
       Callout(_, title, _, children) => {
         visit_inlines(title, visit)
@@ -3040,7 +3475,14 @@ fn visit_body_inlines(body : String, visit : (Inline) -> Unit) -> Unit {
   visit_blocks(blocks, visit)
   for footnote in footnotes {
     visit_inlines(
-      parse_inlines_with_code_ranges(footnote.text, 0, footnote.text.length(), None, references~), visit,
+      parse_inlines_with_code_ranges(
+        footnote.text,
+        0,
+        footnote.text.length(),
+        None,
+        references~,
+      ),
+      visit,
     )
   }
 }
@@ -3051,7 +3493,7 @@ fn visit_body_inlines(body : String, visit : (Inline) -> Unit) -> Unit {
 /// shortcodes, are opt-in; code, raw HTML and shortcode bodies stay opaque.
 pub fn extract_link_destinations(
   body : String,
-  include_images? : Bool = false,
+  include_images~ : Bool = false,
 ) -> Array[String] {
   link_destinations(body, include_images~).map(d => d.target)
 }
@@ -3074,11 +3516,19 @@ pub fn link_destinations(
   let targets : Array[LinkDestination] = []
   visit_body_inlines(body, fn(inline) {
     match inline {
-      Link(_, target) => targets.push({ target, is_image: false, is_video: false })
-      Image(_, target) => if include_images { targets.push({ target, is_image: true, is_video: false }) }
+      Link(_, target) =>
+        targets.push({ target, is_image: false, is_video: false, })
+      Image(_, target) =>
+        if include_images {
+          targets.push({ target, is_image: true, is_video: false, })
+        }
       Shortcode(call) =>
         if include_images && shortcode_media_src(call) is Some(target) {
-          targets.push({ target, is_image: true, is_video: call.name == "video" })
+          targets.push({
+            target,
+            is_image: true,
+            is_video: call.name == "video",
+          })
         }
       _ => ()
     }
@@ -3114,19 +3564,25 @@ pub fn extract_links(body : String) -> Array[(String, String)] {
 
 ///|
 /// Reserved map key for explicit asset destinations; cannot alias a page target.
-pub fn image_embed_key(target : String) -> String { "![[" + target + "]]" }
+pub fn image_embed_key(target : String) -> String {
+  "![[" + target + "]]"
+}
 
 ///|
 /// Reserved map key for an ordinary link destination the builder rewrites, such
 /// as a path to a Markdown source; cannot alias a wiki target or image embed.
-pub fn markdown_link_key(target : String) -> String { "](" + target + ")" }
+pub fn markdown_link_key(target : String) -> String {
+  "](" + target + ")"
+}
 
 ///|
 /// Parsed attachment references, excluding code, math and raw HTML.
 pub fn extract_image_embeds(body : String) -> Array[String] {
   let targets : Array[String] = []
   visit_body_inlines(body, fn(inline) {
-    if inline is ImageEmbed(raw) && !is_note_embed(raw) { targets.push(image_embed_target(raw)) }
+    if inline is ImageEmbed(raw) && !is_note_embed(raw) {
+      targets.push(image_embed_target(raw))
+    }
   })
   targets
 }
@@ -3138,7 +3594,9 @@ pub fn extract_wikilink_targets(body : String) -> Array[(String, String?)] {
   visit_body_inlines(body, fn(inline) {
     match inline {
       WikiRef(target, display) =>
-        if target != "" { targets.push((target, display)) }
+        if target != "" {
+          targets.push((target, display))
+        }
       // A note embed references its note like a link: graph, backlinks,
       // visibility and fragment checks treat `![[note#part]]` as `[[note#part]]`.
       ImageEmbed(raw) if is_note_embed(raw) && image_embed_target(raw) != "" =>
@@ -3159,11 +3617,16 @@ pub fn missing_image_alt_urls(body : String) -> Array[String] {
   visit_body_inlines(body, fn(inline) {
     match inline {
       Image(alt, url) =>
-        if alt.iter().all(c => c.is_whitespace()) { urls.push(url) }
+        if alt.iter().all(c => c.is_whitespace()) {
+          urls.push(url)
+        }
       Shortcode(call) =>
         if call.name == "image" || call.name == "figure" {
           match (call.params.get("alt"), call.params.get("src")) {
-            (Some(@shortcode.StringParam(alt)), Some(@shortcode.StringParam(url))) =>
+            (
+              Some(@shortcode.StringParam(alt)),
+              Some(@shortcode.StringParam(url)),
+            ) =>
               if alt.length() > 0 && alt.iter().all(c => c.is_whitespace()) {
                 // Diagnose only images the shortcode renderer can emit. Invalid
                 // params retain E008 instead of being masked by this policy.
@@ -3203,8 +3666,8 @@ pub fn render_with_diagnostics(
 pub fn render_with_leading_h1_boundary(
   body : String,
   wikilinks : Map[String, String],
-  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
-) -> (RenderResult, Int?) {
+  alias_reserved_ids~ : Map[String, Bool]? = Some(Map([])),
+) -> (RenderResult, Int32?) {
   render_document(body, wikilinks, None, alias_reserved_ids~)
 }
 
@@ -3231,11 +3694,11 @@ pub(all) struct TextSection {
 pub fn render_with_text_sections(
   body : String,
   wikilinks : Map[String, String],
-  section_offsets? : Array[Int?] = [],
-  section_ranges? : Array[(Int, Int)] = [],
-  wikilink_blocks? : Array[(String, Int, Int)] = [],
-  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
-) -> (RenderResult, Int?, Array[TextSection]) {
+  section_offsets~ : Array[Int32?] = [],
+  section_ranges~ : Array[(Int32, Int32)] = [],
+  wikilink_blocks~ : Array[(String, Int32, Int32)] = [],
+  alias_reserved_ids~ : Map[String, Bool]? = Some(Map([])),
+) -> (RenderResult, Int32?, Array[TextSection]) {
   let sections : Array[TextSection] = []
   let (rendered, boundary) = render_document(
     body,
@@ -3254,11 +3717,11 @@ fn render_document(
   body : String,
   wikilinks : Map[String, String],
   sections : Array[TextSection]?,
-  section_offsets? : Array[Int?] = [],
-  section_ranges? : Array[(Int, Int)] = [],
-  wikilink_blocks? : Array[(String, Int, Int)] = [],
-  alias_reserved_ids? : Map[String, Bool]? = Some(Map([])),
-) -> (RenderResult, Int?) {
+  section_offsets~ : Array[Int32?] = [],
+  section_ranges~ : Array[(Int32, Int32)] = [],
+  wikilink_blocks~ : Array[(String, Int32, Int32)] = [],
+  alias_reserved_ids~ : Map[String, Bool]? = Some(Map([])),
+) -> (RenderResult, Int32?) {
   let body = strip_comments(body)
   let preprocessed = preprocess_callout_next_line(body)
   let ls = lines_of(preprocessed)
@@ -3273,34 +3736,41 @@ fn render_document(
   }
 
   // Build footnote label -> ordinal map
-  let fn_map : Map[String, Int] = Map([])
+  let fn_map : Map[String, Int32] = Map([])
   let mut i = 0
   while i < footnotes.length() {
     fn_map.set(footnotes[i].label, i + 1)
     i = i + 1
   }
 
-  let mut leading_h1_end : Int? = None
-  let heading_ranges : Array[(Int, Int)] = []
+  let mut leading_h1_end : Int32? = None
+  let heading_ranges : Array[(Int32, Int32)] = []
   let mut html_offset = 0
   let on_block = match sections {
     None => None
-    Some(_) => Some(fn(block : Block, html : String) {
-      let end = html_offset + html.length()
-      visit_blocks([block], fn(inline) {
-        match inline {
-          WikiRef(target, _) => wikilink_blocks.push((target, html_offset, end))
-          Link(_, url) if wikilinks.contains(markdown_link_key(url)) =>
-            wikilink_blocks.push((markdown_link_key(url), html_offset, end))
-          _ => ()
+    Some(_) =>
+      Some(fn(block : Block, html : String) {
+        let end = html_offset + html.length()
+        visit_blocks([block], fn(inline) {
+          match inline {
+            WikiRef(target, _) =>
+              wikilink_blocks.push((target, html_offset, end))
+            Link(_, url) if wikilinks.contains(markdown_link_key(url)) =>
+              wikilink_blocks.push((markdown_link_key(url), html_offset, end))
+            _ => ()
+          }
+        })
+        if block is Heading(_, _) {
+          heading_ranges.push((html_offset, end))
         }
+        html_offset = end
       })
-      if block is Heading(_, _) { heading_ranges.push((html_offset, end)) }
-      html_offset = end
-    })
   }
   let rendered = render_blocks_with_issues(
-    blocks, wikilinks, heading_counts, fn_map,
+    blocks,
+    wikilinks,
+    heading_counts,
+    fn_map,
     Some(fn(end) { leading_h1_end = Some(end) }),
     on_block,
   )
@@ -3340,12 +3810,12 @@ fn render_document(
 // comment, quoted-tag and text-element state across apparent Markdown sections.
 fn collect_text_sections(
   html : String,
-  ranges : Array[(Int, Int)],
+  ranges : Array[(Int32, Int32)],
   sections : Array[TextSection],
-  section_offsets : Array[Int?],
-  section_ranges : Array[(Int, Int)],
+  section_offsets : Array[Int32?],
+  section_ranges : Array[(Int32, Int32)],
 ) -> Unit {
-  let offsets : Array[Int] = []
+  let offsets : Array[Int32] = []
   for (start, end) in ranges {
     offsets.push(start)
     offsets.push(end)
@@ -3353,7 +3823,7 @@ fn collect_text_sections(
   let (whole_text, boundaries) = @strutil.strip_html_tags_with_boundaries(
     html, offsets,
   )
-  let visible : Array[(Int, Int)] = []
+  let visible : Array[(Int32, Int32)] = []
   for i = 0; i < ranges.length(); i = i + 1 {
     if boundaries[2 * i] && boundaries[2 * i + 1] {
       visible.push(ranges[i])

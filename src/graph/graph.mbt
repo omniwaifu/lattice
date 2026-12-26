@@ -25,7 +25,10 @@ pub(all) struct GraphPage {
 ///
 /// `paths` maps a page URL to folder context for notes whose titles collide;
 /// such nodes gain a `path` field. Titles are unchanged.
-pub fn render_graph_json(pages : Array[GraphPage], paths? : Map[String, String] = Map([])) -> String {
+pub fn render_graph_json(
+  pages : Array[GraphPage],
+  paths~ : Map[String, String] = Map([]),
+) -> String {
   let buf = StringBuilder()
   buf.write_string("{\n")
   buf.write_string("  \"nodes\": [\n")
@@ -84,7 +87,12 @@ pub fn render_graph_json(pages : Array[GraphPage], paths? : Map[String, String] 
       // node, its destination must not be read as the name of another note.
       let target = match slug_by_url.get(destination) {
         Some(slug) => slug
-        None => if edge.markdown_link { "" } else { @wikilink.lookup_key(edge.raw.target) }
+        None =>
+          if edge.markdown_link {
+            ""
+          } else {
+            @wikilink.lookup_key(edge.raw.target)
+          }
       }
       // Skip edges whose target is not a node in the graph (e.g. drafts)
       if slug_set.contains(target) {

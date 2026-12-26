@@ -42,8 +42,10 @@ fn TemplateInputs::resolve(
   if self.excluded_sources is Some(excluded) {
     let key = template_source_key(path)
     if excluded.contains(key) ||
-      (key.has_suffix(".md") &&
-      self.excluded_roots.any(root => key.has_prefix(root + "/"))) {
+      (
+        key.has_suffix(".md") &&
+        self.excluded_roots.any(root => key.has_prefix(root + "/"))
+      ) {
       return Err("template input is excluded from the public audience: " + name)
     }
   }

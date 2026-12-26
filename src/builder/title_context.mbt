@@ -13,20 +13,35 @@
 fn title_contexts(
   collections : Array[CollectionSources],
   config : BuildConfig,
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Map[String, String] {
-  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter ==
+    Some(true)
   // Title -> (page URL, note path) in source order.
   let groups : Map[String, Array[(String, String)]] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter~, parsed~) {
+      if !source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter~,
+          parsed~,
+        ) {
         continue
       }
-      guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter~) is Ok(fm) else {
+      guard parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter~,
+        )
+        is Ok(fm) else {
         continue
       }
-      let title = extract_title(fm, fallback=title_fallback_for(config.site.title_fallback, source))
+      let title = extract_title(
+        fm,
+        fallback=title_fallback_for(config.site.title_fallback, source),
+      )
       let note = (
         authored_source_url(collection.definition.name, source.slug),
         note_path(collection.definition.content_dir, source),
@@ -65,7 +80,11 @@ fn title_contexts(
 fn note_path(content_dir : String, source : SourceFile) -> String {
   let base = public_source_path_key(content_dir) + "/"
   let full = public_source_path_key(source.path)
-  let relative = if full.has_prefix(base) { full[base.length():].to_owned() } else { source.filename }
+  let relative = if full.has_prefix(base) {
+    full[base.length():].to_owned()
+  } else {
+    source.filename
+  }
   if relative.to_lower().has_suffix(".md") {
     relative[:relative.length() - 3].to_owned()
   } else {
@@ -97,7 +116,8 @@ fn all_distinct(values : Array[String]) -> Bool {
 /// The context shown after a note's link in a list, or nothing.
 fn note_path_html(path : String?) -> String {
   match path {
-    Some(path) => " <small class=\"note-path\">" + @html.escape_html_body(path) + "</small>"
+    Some(path) =>
+      " <small class=\"note-path\">" + @html.escape_html_body(path) + "</small>"
     None => ""
   }
 }

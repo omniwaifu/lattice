@@ -21,19 +21,36 @@ priv struct PublicProjection {
 
 ///|
 fn PublicProjection::new() -> PublicProjection {
-  { denied_names: Map([]), denied_paths: Map([]), denied_sources: Map([]), denied_templates: Map([]) }
+  {
+    denied_names: Map([]),
+    denied_paths: Map([]),
+    denied_sources: Map([]),
+    denied_templates: Map([]),
+  }
 }
 
 ///|
 fn public_url_output_path(url : String) -> String {
-  if url == "/404.html" { url } else { url + "index.html" }
+  if url == "/404.html" {
+    url
+  } else {
+    url + "index.html"
+  }
 }
 
 ///|
 fn public_route_key(url : String) -> String {
   let directory = url.has_suffix("/")
   let url = url.trim_end(chars="/").to_owned()
-  if directory { url + "/index.html" } else if url.has_suffix("/index.html") { url } else if url.has_suffix(".html") || url.has_suffix(".htm") { url } else { url + "/index.html" }
+  if directory {
+    url + "/index.html"
+  } else if url.has_suffix("/index.html") {
+    url
+  } else if url.has_suffix(".html") || url.has_suffix(".htm") {
+    url
+  } else {
+    url + "/index.html"
+  }
 }
 
 ///|
@@ -55,8 +72,16 @@ fn PublicProjection::deny_source(
   // filesystem name, not a URL: authored links are decoded before comparison,
   // so a literal `%` in the filename must not be decoded here.
   let relative = relative_path(path, config.content_dir)
-  if relative != ".." && !relative.has_prefix("../") && !@path.Path(relative).is_absolute() {
-    let route = "/" + relative.split("/").filter(part => part != "" && part != ".").map(part => part.to_owned()).collect().join("/")
+  if relative != ".." &&
+    !relative.has_prefix("../") &&
+    !@path.Path(relative).is_absolute() {
+    let route = "/" +
+      relative
+      .split("/")
+      .filter(part => part != "" && part != ".")
+      .map(part => part.to_owned())
+      .collect()
+      .join("/")
     self.denied_paths.set(public_route_key(route), true)
     self.denied_paths.set(route, true)
   }
@@ -71,36 +96,71 @@ fn project_public_sources(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[SourceFile] {
   guard output.public_projection is Some(projection) else { return sources }
   let selected : Array[SourceFile] = []
   for source in sources {
-    let fm = match parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) {
+    let fm = match
+      parse_frontmatter_cached(
+        parsed,
+        source.path,
+        source.content,
+        allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+          Some(true),
+      ) {
       Ok(fm) => fm
       Err(message) => {
         let (line, message) = message.location(offset=1)
-        diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line, column: None, kind: @lint.PublicationVisibilityError, message: "public audience: cannot classify frontmatter: " + message }))
+        diagnostics.push(
+          @diagnostic.of_lint_violation({
+            path: source.path,
+            line,
+            column: None,
+            kind: @lint.PublicationVisibilityError,
+            message: "public audience: cannot classify frontmatter: " + message,
+          }),
+        )
         continue
       }
     }
     let reason = match fm.fields.get("visibility") {
       Some(@frontmatter.FStr("public")) => {
         if !config.include_drafts && is_draft(fm) {
-          projection.denied_templates.set(template_source_key(source.path), true)
+          projection.denied_templates.set(
+            template_source_key(source.path),
+            true,
+          )
         }
         selected.push(source)
         continue
       }
-      Some(@frontmatter.FStr("private")) => "visibility: private excluded from public audience"
+      Some(@frontmatter.FStr("private")) =>
+        "visibility: private excluded from public audience"
       None => "visibility: missing; explicit public visibility required"
       _ => {
-        diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: fm.field_line("visibility"), column: None, kind: @lint.PublicationVisibilityError, message: "visibility: expected exactly public or private (a string)" }))
+        diagnostics.push(
+          @diagnostic.of_lint_violation({
+            path: source.path,
+            line: fm.field_line("visibility"),
+            column: None,
+            kind: @lint.PublicationVisibilityError,
+            message: "visibility: expected exactly public or private (a string)",
+          }),
+        )
         continue
       }
     }
-    let url = if collection == "_404" { "/404.html" } else { authored_source_url(collection, source.slug) }
-    output.exclude_page(source.path, config.output_dir + public_url_output_path(url), reason)
+    let url = if collection == "_404" {
+      "/404.html"
+    } else {
+      authored_source_url(collection, source.slug)
+    }
+    output.exclude_page(
+      source.path,
+      config.output_dir + public_url_output_path(url),
+      reason,
+    )
     projection.deny_source(config, source.path, source.slug, url)
     // Home-page copies and aliases can otherwise mask an excluded source.
     if is_root_page_for_site(config.site, source.slug) {
@@ -109,7 +169,10 @@ fn project_public_sources(
     if fm.fields.get("aliases") is Some(@frontmatter.FArray(aliases)) {
       for alternate in aliases {
         if alternate is @frontmatter.FStr(name) {
-          projection.denied_names.set(@wikilink.lookup_key(name.trim().to_owned()), true)
+          projection.denied_names.set(
+            @wikilink.lookup_key(name.trim().to_owned()),
+            true,
+          )
         }
       }
     }
@@ -129,17 +192,29 @@ fn snapshot_404(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[SourceFile] {
   let path = config.content_dir + "/404.md"
-  if !@fs.path_exists(path) { return [] }
+  if !@fs.path_exists(path) {
+    return []
+  }
   let content = @files.read_text(path) catch {
     @fs.IOError(message) => {
-      diagnostics.push(build_io_error(Some(path), None, None, "cannot read 404.md: " + message))
+      diagnostics.push(
+        build_io_error(Some(path), None, None, "cannot read 404.md: " + message),
+      )
       return []
     }
   }
-  let source : SourceFile = { path, filename: "404.md", slug: "404", content, fingerprint: "", stamp: 0L, link_targets: [] }
+  let source : SourceFile = {
+    path,
+    filename: "404.md",
+    slug: "404",
+    content,
+    fingerprint: "",
+    stamp: 0L,
+    link_targets: [],
+  }
   project_public_sources([source], "_404", config, output, diagnostics, parsed~)
 }
 
@@ -148,12 +223,22 @@ fn with_404(
   collections : Array[CollectionSources],
   selected : Array[SourceFile],
 ) -> Array[CollectionSources] {
-  if selected.is_empty() { return collections }
+  if selected.is_empty() {
+    return collections
+  }
   let result = collections.copy()
   result.push({
-    definition: { name: "_404", schema: standalone_default_schema(), content_dir: "",
-      template: None, page_size: None, recursive: false, sort_order: @collections.DateDesc,
-      description: None, exclude: [] },
+    definition: {
+      name: "_404",
+      schema: standalone_default_schema(),
+      content_dir: "",
+      template: None,
+      page_size: None,
+      recursive: false,
+      sort_order: @collections.DateDesc,
+      description: None,
+      exclude: [],
+    },
     sources: selected,
   })
   result
@@ -170,21 +255,45 @@ fn check_public_boundary(
   config : BuildConfig,
   output : OutputPlan,
   diagnostics : Array[@diagnostic.Diagnostic],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Unit {
   guard output.public_projection is Some(projection) else { return }
   let selected_urls : Map[String, Bool] = Map([])
   for collection in collections {
     for source in collection.sources {
-      selected_urls.set(authored_source_url(collection.definition.name, source.slug), true)
+      selected_urls.set(
+        authored_source_url(collection.definition.name, source.slug),
+        true,
+      )
     }
   }
   let base = local_link_base_path(config.site.base_url)
   for collection in collections {
     for source in collection.sources {
-      if !source_is_visible(source, config.include_drafts, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), parsed~) { continue }
-      guard parse_frontmatter_cached(parsed, source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true)) is Ok(fm) else { continue }
-      let url = if collection.definition.name == "_404" { "/404.html" } else { authored_source_url(collection.definition.name, source.slug) }
+      if !source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          parsed~,
+        ) {
+        continue
+      }
+      guard parse_frontmatter_cached(
+          parsed,
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+        )
+        is Ok(fm) else {
+        continue
+      }
+      let url = if collection.definition.name == "_404" {
+        "/404.html"
+      } else {
+        authored_source_url(collection.definition.name, source.slug)
+      }
       for field in collection.definition.schema.fields {
         if fm.fields.get(field.name) is Some(value) {
           for target in public_typed_refs(field.field_type, value) {
@@ -195,7 +304,18 @@ fn check_public_boundary(
             }
             if (projection.denied_names.contains(key) || denied_route) &&
               !selected_urls.contains(page_index.get(key).unwrap_or("")) {
-              diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: fm.field_line(field.name), column: None, kind: @lint.PublicationVisibilityError, message: field.name + ": reference '" + target + "' crosses the public audience boundary" }))
+              diagnostics.push(
+                @diagnostic.of_lint_violation({
+                  path: source.path,
+                  line: fm.field_line(field.name),
+                  column: None,
+                  kind: @lint.PublicationVisibilityError,
+                  message: field.name +
+                  ": reference '" +
+                  target +
+                  "' crosses the public audience boundary",
+                }),
+              )
             }
           }
         }
@@ -207,24 +327,53 @@ fn check_public_boundary(
           None => false
         }
         if (projection.denied_names.contains(key) || denied_route) &&
-              !selected_urls.contains(page_index.get(key).unwrap_or("")) {
-          diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: None, column: None, kind: @lint.PublicationVisibilityError, message: "[[" + link.target + "]]: reference crosses the public audience boundary" }))
+          !selected_urls.contains(page_index.get(key).unwrap_or("")) {
+          diagnostics.push(
+            @diagnostic.of_lint_violation({
+              path: source.path,
+              line: None,
+              column: None,
+              kind: @lint.PublicationVisibilityError,
+              message: "[[" +
+              link.target +
+              "]]: reference crosses the public audience boundary",
+            }),
+          )
         }
       }
       for link in @markdown.link_destinations(fm.body, include_images=true) {
         let target = link.target
-        let denied_source = match markdown_source_path(target, source.path, lenient=true) {
+        let denied_source = match
+          markdown_source_path(target, source.path, lenient=true) {
           // The same file may independently publish under a standalone root.
-          Some((key, _)) => projection.denied_sources.contains(key) && !markdown_sources.contains(key)
+          Some((key, _)) =>
+            projection.denied_sources.contains(key) &&
+            !markdown_sources.contains(key)
           None => false
         }
-        let destination = published_destination(link, source.path, markdown_sources, base)
-        let denied_route = match local_link_destination(destination, url, base) {
+        let destination = published_destination(
+          link,
+          source.path,
+          markdown_sources,
+          base,
+        )
+        let denied_route = match
+          local_link_destination(destination, url, base) {
           Ok(Some((route, _))) => public_route_denied(projection, route)
           _ => false
         }
         if denied_source || denied_route {
-          diagnostics.push(@diagnostic.of_lint_violation({ path: source.path, line: None, column: None, kind: @lint.PublicationVisibilityError, message: "local link '" + target + "': reference crosses the public audience boundary" }))
+          diagnostics.push(
+            @diagnostic.of_lint_violation({
+              path: source.path,
+              line: None,
+              column: None,
+              kind: @lint.PublicationVisibilityError,
+              message: "local link '" +
+              target +
+              "': reference crosses the public audience boundary",
+            }),
+          )
         }
       }
     }
@@ -232,10 +381,17 @@ fn check_public_boundary(
 }
 
 ///|
-fn public_typed_refs(field_type : @schema.FieldType, value : @frontmatter.FrontmatterValue) -> Array[String] {
+fn public_typed_refs(
+  field_type : @schema.FieldType,
+  value : @frontmatter.FrontmatterValue,
+) -> Array[String] {
   match (field_type, value) {
     (@schema.TOptional(inner), value) => public_typed_refs(inner, value)
-    (@schema.TArray(inner), @frontmatter.FArray(values)) => values.iter().flat_map(value => public_typed_refs(inner, value).iter()).collect()
+    (@schema.TArray(inner), @frontmatter.FArray(values)) =>
+      values
+      .iter()
+      .flat_map(value => public_typed_refs(inner, value).iter())
+      .collect()
     (@schema.TRef(_), @frontmatter.FStr(target)) => [target]
     _ => []
   }

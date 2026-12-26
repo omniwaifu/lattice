@@ -404,39 +404,129 @@ test "render_content_index deterministic field ordering" {
 
 ///|
 test "heading catalogs use URLs and preserve legacy content rendering" {
-  let first = @search.new_content_entry("A", "same", "/a/", [], "", "", "", "page", None, "body")
-  let second = @search.new_content_entry("B", "same", "/b/", [], "", "", "", "page", None, "body")
+  let first = @search.new_content_entry(
+    "A",
+    "same",
+    "/a/",
+    [],
+    "",
+    "",
+    "",
+    "page",
+    None,
+    "body",
+  )
+  let second = @search.new_content_entry(
+    "B",
+    "same",
+    "/b/",
+    [],
+    "",
+    "",
+    "",
+    "page",
+    None,
+    "body",
+  )
   let catalog : Map[String, Array[@markdown.TocEntry]] = Map([
     ("/a/", @markdown.extract_table_of_contents("## A & \"B\"\n", 6)),
   ])
-  let result = @search.render_content_index_with_headings([first, second], catalog)
-  assert_true(result.contains("\"headings\": [{\"level\": 2, \"id\": \"a-b\", \"text\": \"A & \\\"B\\\"\"}]"))
+  let result = @search.render_content_index_with_headings(
+    [first, second],
+    catalog,
+  )
+  assert_true(
+    result.contains(
+      "\"headings\": [{\"level\": 2, \"id\": \"a-b\", \"text\": \"A & \\\"B\\\"\"}]",
+    ),
+  )
   assert_true(result.contains("\"body\": \"body\",\n    \"headings\": []"))
   assert_false(@search.render_content_index([first]).contains("\"headings\""))
-  let generated = @search.new_content_entry("Index", "a", "/a/", [], "", "", "", "collection_index", None, "generated body")
-  let shared = @search.render_content_index_with_headings([first, generated], catalog)
+  let generated = @search.new_content_entry(
+    "Index",
+    "a",
+    "/a/",
+    [],
+    "",
+    "",
+    "",
+    "collection_index",
+    None,
+    "generated body",
+  )
+  let shared = @search.render_content_index_with_headings(
+    [first, generated],
+    catalog,
+  )
   assert_false(shared.contains("\"id\": \"a-b\""))
   assert_true(shared.contains("\"body\": \"body\",\n    \"headings\": []"))
-  assert_true(shared.contains("\"body\": \"generated body\",\n    \"headings\": []"))
+  assert_true(
+    shared.contains("\"body\": \"generated body\",\n    \"headings\": []"),
+  )
 }
 
 ///|
 test "navigation exports fragment URLs, escaped labels and repeated references" {
-  let page = @search.new_content_entry("A", "a", "/a/?view=full#old", [], "", "", "", "page", None, "body")
+  let page = @search.new_content_entry(
+    "A",
+    "a",
+    "/a/?view=full#old",
+    [],
+    "",
+    "",
+    "",
+    "page",
+    None,
+    "body",
+  )
   let (references, errors) = @wikilink.resolve(
-    @wikilink.extract("[[#Local|here]] [[Beta#Intro|B & \"Q\"]] [[Beta#Intro|again]] `[[missing]]`", "a.md"),
+    @wikilink.extract(
+      "[[#Local|here]] [[Beta#Intro|B & \"Q\"]] [[Beta#Intro|again]] `[[missing]]`",
+      "a.md",
+    ),
     Map([("beta", "/beta/?q=1&x=2")]),
   )
   assert_eq(errors.length(), 0)
   let links = Map([(page.url, references)])
-  let result = @search.render_content_index_with_navigation([page], Map([]), links)
-  assert_true(result.contains("{\"target\": \"#Local\", \"url\": \"/a/?view=full#local\", \"text\": \"here\"}"))
-  assert_true(result.contains("{\"target\": \"Beta#Intro\", \"url\": \"/beta/?q=1&x=2#intro\", \"text\": \"B & \\\"Q\\\"\"}"))
+  let result = @search.render_content_index_with_navigation(
+    [page],
+    Map([]),
+    links,
+  )
+  assert_true(
+    result.contains(
+      "{\"target\": \"#Local\", \"url\": \"/a/?view=full#local\", \"text\": \"here\"}",
+    ),
+  )
+  assert_true(
+    result.contains(
+      "{\"target\": \"Beta#Intro\", \"url\": \"/beta/?q=1&x=2#intro\", \"text\": \"B & \\\"Q\\\"\"}",
+    ),
+  )
   assert_true(result.contains("\"text\": \"again\""))
   assert_false(result.contains("missing"))
-  assert_false(@search.render_content_index_with_headings([page], Map([])).contains("\"links\""))
-  let generated = @search.new_content_entry("Index", "a", page.url, [], "", "", "", "collection_index", None, "generated body")
-  let masked = @search.render_content_index_with_navigation([page, generated], Map([]), links)
+  assert_false(
+    @search.render_content_index_with_headings([page], Map([])).contains(
+      "\"links\"",
+    ),
+  )
+  let generated = @search.new_content_entry(
+    "Index",
+    "a",
+    page.url,
+    [],
+    "",
+    "",
+    "",
+    "collection_index",
+    None,
+    "generated body",
+  )
+  let masked = @search.render_content_index_with_navigation(
+    [page, generated],
+    Map([]),
+    links,
+  )
   assert_false(masked.contains("#local"))
   assert_false(masked.contains("Beta#Intro"))
 }
@@ -514,18 +604,30 @@ test "alias index metadata is optional and malformed arrays fail closed" {
 test "ranked snippet selection preserves late winners and duplicate URLs" {
   let documents : Array[@search.SearchDocument] = []
   for i = 0; i < 80; i = i + 1 {
-    documents.push({ title: "Archive", url: "/same/", tags: [], sections: [{ heading: "", body: "needle low " + i.to_string() }] })
+    documents.push({
+      title: "Archive",
+      url: "/same/",
+      tags: [],
+      sections: [{ heading: "", body: "needle low " + i.to_string(), }],
+    })
   }
-  documents.push({ title: "needle", url: "/winner/", tags: ["Ops"], sections: [
-    { heading: "needle", body: "🌱 needle winner one" },
-    { heading: "needle", body: "🌱 needle winner two" },
-  ] })
+  documents.push({
+    title: "needle",
+    url: "/winner/",
+    tags: ["Ops"],
+    sections: [
+      { heading: "needle", body: "🌱 needle winner one", },
+      { heading: "needle", body: "🌱 needle winner two", },
+    ],
+  })
   let hits = @search.retrieve_sections(documents, "needle", [], 100)
   assert_eq(hits.length(), 50)
   assert_eq(hits[0].url, "/winner/")
   assert_eq(hits[0].snippet, "🌱 needle winner one")
   assert_eq(hits[1].snippet, "🌱 needle winner two")
-  assert_true(hits.iter().drop(2).all(fn(hit) { hit.snippet.has_prefix("needle low ") }))
+  assert_true(
+    hits.iter().drop(2).all(fn(hit) { hit.snippet.has_prefix("needle low ") }),
+  )
   let one = @search.retrieve_sections(documents, "needle", ["ops"], 1)
   assert_eq(one.length(), 1)
   assert_eq(one[0].snippet, hits[0].snippet)

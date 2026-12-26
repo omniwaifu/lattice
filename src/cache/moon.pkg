@@ -1,9 +1,9 @@
 import {
-  "moonbitlang/core/json" @json,
-  "kurisu/lattice/src/files" @files,
-  "moonbitlang/x/fs" @fs,
+  "moonbitlang/core/json",
+  "kurisu/lattice/src/files",
+  "moonbitlang/x/fs",
 }
 
 import {
-  "kurisu/lattice/tests/fixtures" @fixtures,
+  "kurisu/lattice/tests/fixtures",
 } for "test"

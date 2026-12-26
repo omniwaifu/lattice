@@ -4,7 +4,7 @@
 /// type-checker for standalone WASM without a host socket integration.
 
 ///|
-pub fn start(_port : Int, _root : String) -> Bool {
+pub fn start(_port : Int32, _root : String) -> Bool {
   false
 }
 

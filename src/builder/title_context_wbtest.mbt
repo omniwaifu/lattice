@@ -7,7 +7,7 @@ fn title_context_collection(
   {
     definition: {
       name,
-      schema: { name, fields: [] },
+      schema: { name, fields: [], },
       content_dir: "vault/" + name,
       template: None,
       page_size: None,
@@ -41,7 +41,9 @@ fn title_context_config(site : String) -> BuildConfig {
     content_dir: "vault",
     output_dir: "output",
     config_path: "site.cfg",
-    site: @config.parse("title = Vault\nbase_url = https://example.test\n" + site).unwrap(),
+    site: @config.parse(
+      "title = Vault\nbase_url = https://example.test\n" + site,
+    ).unwrap(),
     collections_path: None,
     force_rebuild: false,
     include_drafts: false,
@@ -67,14 +69,23 @@ test "title context names the folder only where published titles collide" {
   let contexts = title_contexts([notes], title_context_config(""))
   assert_eq(contexts.get("/notes/docker/index/"), Some("Docker/index"))
   assert_eq(contexts.get("/notes/docker/docker/"), Some("Docker/Docker"))
-  assert_eq(contexts.get("/notes/tools/web-browsers/firefox/"), Some("Tools/Web Browsers"))
-  assert_eq(contexts.get("/notes/developer-tools/web-browsers/firefox/"), Some("Developer Tools/Web Browsers"))
+  assert_eq(
+    contexts.get("/notes/tools/web-browsers/firefox/"),
+    Some("Tools/Web Browsers"),
+  )
+  assert_eq(
+    contexts.get("/notes/developer-tools/web-browsers/firefox/"),
+    Some("Developer Tools/Web Browsers"),
+  )
   assert_eq(contexts.get("/notes/setup/"), Some("Setup"))
   assert_eq(contexts.get("/notes/cloud/setup/"), Some("Cloud/Setup"))
   assert_eq(contexts.get("/notes/python/"), None)
   assert_eq(contexts.length(), 6)
   // Including drafts publishes the twin, which then needs context too.
-  let drafts = title_contexts([notes], { ..title_context_config(""), include_drafts: true })
+  let drafts = title_contexts([notes], {
+    ..title_context_config(""),
+    include_drafts: true,
+  })
   assert_eq(drafts.get("/notes/python/"), Some("Python"))
   assert_eq(drafts.get("/notes/old/python/"), Some("Old/Python"))
 }
@@ -88,13 +99,25 @@ test "title context spans collections and follows the filename fallback" {
   assert_eq(contexts.get("/notes/guide/"), Some("/notes/guide/"))
   assert_eq(contexts.get("/docs/guide/"), Some("/docs/guide/"))
   // Untitled notes collide as "Untitled" until titles come from filenames.
-  let untitled = title_context_collection("notes", [("a/Alpha.md", "date: 2026-01-01"), ("b/Beta.md", "date: 2026-01-02")])
+  let untitled = title_context_collection("notes", [
+    ("a/Alpha.md", "date: 2026-01-01"),
+    ("b/Beta.md", "date: 2026-01-02"),
+  ])
   assert_eq(title_contexts([untitled], title_context_config("")).length(), 2)
-  assert_eq(title_contexts([untitled], title_context_config("title_fallback = filename\n")).length(), 0)
+  assert_eq(
+    title_contexts(
+      [untitled],
+      title_context_config("title_fallback = filename\n"),
+    ).length(),
+    0,
+  )
 }
 
 ///|
 test "note path html escapes the context and is empty without one" {
   assert_eq(note_path_html(None), "")
-  assert_eq(note_path_html(Some("R&D/<Notes>")), " <small class=\"note-path\">R&amp;D/&lt;Notes&gt;</small>")
+  assert_eq(
+    note_path_html(Some("R&D/<Notes>")),
+    " <small class=\"note-path\">R&amp;D/&lt;Notes&gt;</small>",
+  )
 }

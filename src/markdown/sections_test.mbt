@@ -126,9 +126,10 @@ test "a heading opening raw text stays inside the enclosing passage" {
     @strutil.strip_html_tags(rendered.html),
   )
 }
+
 ///|
 test "section origin offsets follow rendered headings including nested numbering" {
-  let offsets : Array[Int?] = []
+  let offsets : Array[Int32?] = []
   let (rendered, _, sections) = @markdown.render_with_text_sections(
     "🌱 Preamble.\n\n# Same\n\n> ## Same\n> Nested.\n\n## Same\n\nLast.[^1]\n\n[^1]: Reference.\n",
     Map([]),

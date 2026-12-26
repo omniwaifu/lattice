@@ -5,16 +5,19 @@
 priv struct ParsedSources {
   allow_missing_frontmatter : Bool
   tags_field : String
-  entries : Map[String, Result[@frontmatter.Frontmatter, @frontmatter.ParseError]]
-  mut parse_count : Int
+  entries : Map[
+    String,
+    Result[@frontmatter.Frontmatter, @frontmatter.ParseError],
+  ]
+  mut parse_count : Int32
 }
 
 ///|
 fn ParsedSources::new(
-  allow_missing_frontmatter? : Bool = false,
-  tags_field? : String = "tags",
+  allow_missing_frontmatter~ : Bool = false,
+  tags_field~ : String = "tags",
 ) -> ParsedSources {
-  { allow_missing_frontmatter, tags_field, entries: Map([]), parse_count: 0 }
+  { allow_missing_frontmatter, tags_field, entries: Map([]), parse_count: 0, }
 }
 
 ///|
@@ -50,14 +53,10 @@ fn parse_frontmatter_cached(
   parsed : ParsedSources?,
   path : String,
   content : String,
-  allow_missing_frontmatter? : Bool = false,
+  allow_missing_frontmatter~ : Bool = false,
 ) -> Result[@frontmatter.Frontmatter, @frontmatter.ParseError] {
   match parsed {
     Some(cache) => cache.parse_text(path, content)
-    None =>
-      @frontmatter.parse_detailed(
-        content,
-        allow_missing_frontmatter~,
-      )
+    None => @frontmatter.parse_detailed(content, allow_missing_frontmatter~)
   }
 }

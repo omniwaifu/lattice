@@ -126,7 +126,7 @@ pub(all) enum TemplateError {
 enum Filter {
   Upper // uppercase the string
   Lower // lowercase the string
-  Truncate(Int) // truncate to N chars, append "..." if truncated
+  Truncate(Int32) // truncate to N chars, append "..." if truncated
   DatePart(String) // extract "year"|"month"|"day" from date string
   Default(String) // fallback if slot renders empty
   Raw // opt out of default HTML escaping on authored slots
@@ -287,8 +287,7 @@ fn parse_single_filter(seg : String) -> Result[Filter, String] {
 fn extract_date_part(value : String, part : String) -> String {
   let valid = if @strutil.is_valid_iso8601_date(value) {
     true
-  } else if value.length() >= 19 &&
-    (value[10] == 'T' || value[10] == ' ') {
+  } else if value.length() >= 19 && (value[10] == 'T' || value[10] == ' ') {
     // Match schema-supported local datetime and space-separated forms without
     // changing the authored calendar date when an offset is present.
     let normalized = value[:10].to_owned() + "T" + value[11:].to_owned()
@@ -402,7 +401,9 @@ fn slot_from_name(name : String) -> Result[TemplateSlot, TemplateError] {
   if name == "tag_count" {
     return Ok(TagCount)
   }
-  if name == "related_notes" { return Ok(RelatedNotes) }
+  if name == "related_notes" {
+    return Ok(RelatedNotes)
+  }
   if name == "backlinks" {
     return Ok(Backlinks)
   }
@@ -527,7 +528,7 @@ pub fn parse_template(input : String) -> Result[Template, TemplateError] {
         i = i + 1
       }
 
-      Ok({ parts, required_slots, layout: None })
+      Ok({ parts, required_slots, layout: None, })
     }
     Err(e) => Err(e)
   }
@@ -536,7 +537,7 @@ pub fn parse_template(input : String) -> Result[Template, TemplateError] {
 ///|
 // Core find locates complete slots; balancing the app's each grammar needs
 // depth so an inner loop cannot supply the enclosing loop's closing tag.
-fn find_each_close(input : String, start : Int, end : Int) -> Int {
+fn find_each_close(input : String, start : Int32, end : Int32) -> Int32 {
   let mut depth = 1
   let mut cursor = start
   while cursor < end {
@@ -568,10 +569,10 @@ fn find_each_close(input : String, start : Int, end : Int) -> Int {
 // Different predicates and each blocks keep their own parser boundaries.
 fn find_conditional_close(
   input : String,
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
   predicate : String,
-) -> Int {
+) -> Int32 {
   let mut depth = 1
   let mut cursor = start
   while cursor < end {
@@ -604,9 +605,9 @@ fn find_conditional_close(
 /// Returns (parts, end_position) where end_position is the index after parsing.
 fn parse_template_recursive(
   input : String,
-  start : Int,
-  end : Int,
-) -> Result[(Array[TemplatePart], Int), TemplateError] {
+  start : Int32,
+  end : Int32,
+) -> Result[(Array[TemplatePart], Int32), TemplateError] {
   let parts : Array[TemplatePart] = []
   let mut i = start
   let mut text_start = start
@@ -987,11 +988,11 @@ priv enum LoopCtx {
 /// units alongside its existing buffer without repeatedly materializing output.
 priv struct TemplateOutput {
   buffer : StringBuilder
-  mut length : Int
-  origins : Map[TemplateSlot, Array[(Int, Int)]]
-  emitted : Array[(Int, Int)]
-  ranges : Map[TemplateSlot, Array[(Int, Int, Int)]]
-  emitted_ranges : Array[(Int, Int, Int)]
+  mut length : Int32
+  origins : Map[TemplateSlot, Array[(Int32, Int32)]]
+  emitted : Array[(Int32, Int32)]
+  ranges : Map[TemplateSlot, Array[(Int32, Int32, Int32)]]
+  emitted_ranges : Array[(Int32, Int32, Int32)]
 }
 
 ///|
@@ -1027,9 +1028,17 @@ fn render_body_parts(
         match slots.get(slot) {
           Some(value) => {
             let rendered = match slot {
-              Content | Body | BodyNoH1 | ReaderMetadata | RelatedNotes | HeadMeta |
-              NavLinks | CustomCss | Backlinks | Tags | TableOfContents =>
-                apply_filters(value, filters)
+              Content
+              | Body
+              | BodyNoH1
+              | ReaderMetadata
+              | RelatedNotes
+              | HeadMeta
+              | NavLinks
+              | CustomCss
+              | Backlinks
+              | Tags
+              | TableOfContents => apply_filters(value, filters)
               _ => render_authored_value(value, filters)
             }
             if rendered == value {
@@ -1040,8 +1049,13 @@ fn render_body_parts(
               }
             }
             for (key, start, end) in out.ranges.get(slot).unwrap_or([]) {
-              if filters.is_empty() && start >= 0 && end > start && end <= value.length() {
-                out.emitted_ranges.push((key, out.length + start, out.length + end))
+              if filters.is_empty() &&
+                start >= 0 &&
+                end > start &&
+                end <= value.length() {
+                out.emitted_ranges.push(
+                  (key, out.length + start, out.length + end),
+                )
               } else {
                 // Preserve uncertainty across layouts and duplicate emissions.
                 out.emitted_ranges.push((key, -1, -1))
@@ -1232,10 +1246,10 @@ fn render_parts(
   data_store : @data.DataStore?,
   page_fields : Map[String, String],
   page_field_arrays : Map[String, Array[String]],
-  slot_offsets? : Map[TemplateSlot, Array[(Int, Int)]] = Map([]),
-  rendered_offsets? : Array[(Int, Int)] = [],
-  slot_ranges? : Map[TemplateSlot, Array[(Int, Int, Int)]] = Map([]),
-  rendered_ranges? : Array[(Int, Int, Int)] = [],
+  slot_offsets~ : Map[TemplateSlot, Array[(Int32, Int32)]] = Map([]),
+  rendered_offsets~ : Array[(Int32, Int32)] = [],
+  slot_ranges~ : Map[TemplateSlot, Array[(Int32, Int32, Int32)]] = Map([]),
+  rendered_ranges~ : Array[(Int32, Int32, Int32)] = [],
 ) -> Result[String, TemplateError] {
   // Validate required slots upfront
   let mut i = 0
@@ -1307,16 +1321,16 @@ pub fn render_template_with_data(
   data_store : @data.DataStore,
   page_fields : Map[String, String],
   page_field_arrays : Map[String, Array[String]],
-  slot_offsets? : Map[TemplateSlot, Array[(Int, Int)]] = Map([]),
-  rendered_offsets? : Array[(Int, Int)] = [],
-  slot_ranges? : Map[TemplateSlot, Array[(Int, Int, Int)]] = Map([]),
-  rendered_ranges? : Array[(Int, Int, Int)] = [],
+  slot_offsets~ : Map[TemplateSlot, Array[(Int32, Int32)]] = Map([]),
+  rendered_offsets~ : Array[(Int32, Int32)] = [],
+  slot_ranges~ : Map[TemplateSlot, Array[(Int32, Int32, Int32)]] = Map([]),
+  rendered_ranges~ : Array[(Int32, Int32, Int32)] = [],
 ) -> Result[String, TemplateError] {
   // If template has a layout, render child first, then render layout with body
   match template.layout {
     Some(layout) => {
-      let child_offsets : Array[(Int, Int)] = []
-      let child_ranges : Array[(Int, Int, Int)] = []
+      let child_offsets : Array[(Int32, Int32)] = []
+      let child_ranges : Array[(Int32, Int32, Int32)] = []
       // Render the child template
       let child_output = match
         render_parts(
@@ -1511,7 +1525,7 @@ fn parse_template_with_layout_chain(
 
   // Find layout directive in parts (must be first non-whitespace)
   let mut layout_path : String? = None
-  let mut layout_idx : Int? = None
+  let mut layout_idx : Int32? = None
   let mut i = 0
   while i < flattened_parts.length() {
     match flattened_parts[i] {
@@ -1585,7 +1599,7 @@ fn parse_template_with_layout_chain(
     None => None
   }
 
-  Ok({ parts: final_parts, required_slots, layout: resolved_layout })
+  Ok({ parts: final_parts, required_slots, layout: resolved_layout, })
 }
 
 ///|

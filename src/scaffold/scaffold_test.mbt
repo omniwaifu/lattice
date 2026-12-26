@@ -106,18 +106,36 @@ test "numeric stubs round trip with their declared bounds and types" {
     let schema : @schema.Schema = {
       name: "measurements",
       fields: [
-        { name: "value", field_type, required: true },
-        { name: "values", field_type: @schema.TArray(field_type), required: true },
-        { name: "wrapped", field_type: @schema.TOptional(field_type), required: true },
+        { name: "value", field_type, required: true, },
+        {
+          name: "values",
+          field_type: @schema.TArray(field_type),
+          required: true,
+        },
+        {
+          name: "wrapped",
+          field_type: @schema.TOptional(field_type),
+          required: true,
+        },
       ],
     }
-    let source = @scaffold.generate_frontmatter(schema, "2026-04-01") + "\n\nA measurement.\n"
+    let source = @scaffold.generate_frontmatter(schema, "2026-04-01") +
+      "\n\nA measurement.\n"
     let frontmatter = @frontmatter.parse(source).unwrap()
     assert_eq(@schema.validate(frontmatter, schema).length(), 0)
   }
-  assert_eq(@scaffold.stub_for_field_type(@schema.TFloat(Some(0.0), None), "2026-04-01"), "0.0")
-  assert_eq(@scaffold.stub_for_field_type(@schema.TInt(None, Some(-1)), "2026-04-01"), "-1")
-  assert_eq(@scaffold.stub_for_field_type(@schema.TFloat(None, Some(5.0)), "2026-04-01"), "0.0")
+  assert_eq(
+    @scaffold.stub_for_field_type(@schema.TFloat(Some(0.0), None), "2026-04-01"),
+    "0.0",
+  )
+  assert_eq(
+    @scaffold.stub_for_field_type(@schema.TInt(None, Some(-1)), "2026-04-01"),
+    "-1",
+  )
+  assert_eq(
+    @scaffold.stub_for_field_type(@schema.TFloat(None, Some(5.0)), "2026-04-01"),
+    "0.0",
+  )
 }
 
 ///|
@@ -179,8 +197,12 @@ test "generate_frontmatter - basic schema" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
-      { name: "date", field_type: @schema.TDate(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
+      { name: "date", field_type: @schema.TDate(None, None), required: true, },
       {
         name: "tags",
         field_type: @schema.TOptional(
@@ -298,14 +320,16 @@ test "new_content_file - empty slug rejected" {
   let schema : @schema.Schema = {
     name: "test",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
     ],
   }
   let root = @fixtures.new_root("scaffold_empty_slug")
   defer @fixtures.remove_tree(root)
-  let result = @scaffold.new_content_file(
-    root, schema, "", "2026-04-01",
-  )
+  let result = @scaffold.new_content_file(root, schema, "", "2026-04-01")
   match result {
     Err(msg) => assert_eq(msg, "slug must not be empty")
     Ok(_) => fail("expected error for empty slug")
@@ -319,7 +343,11 @@ test "new_content_file - refuses to overwrite existing file" {
   let schema : @schema.Schema = {
     name: "test",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
     ],
   }
   let path = test_dir + "/existing.md"
@@ -344,8 +372,12 @@ test "new_content_file - schema with required and optional fields includes field
   let schema : @schema.Schema = {
     name: "test",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
-      { name: "date", field_type: @schema.TDate(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
+      { name: "date", field_type: @schema.TDate(None, None), required: true, },
       {
         name: "tags",
         field_type: @schema.TOptional(
@@ -385,8 +417,12 @@ test "new_content_file - schema with only required fields omits optional line" {
   let schema : @schema.Schema = {
     name: "test",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
-      { name: "date", field_type: @schema.TDate(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
+      { name: "date", field_type: @schema.TDate(None, None), required: true, },
     ],
   }
   let file_path = @scaffold.new_content_file(
@@ -413,8 +449,12 @@ test "new_content_file - happy path creates file with frontmatter and body stub"
   let schema : @schema.Schema = {
     name: "test",
     fields: [
-      { name: "title", field_type: @schema.TString(None, None), required: true },
-      { name: "date", field_type: @schema.TDate(None, None), required: true },
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
+      { name: "date", field_type: @schema.TDate(None, None), required: true, },
     ],
   }
   let file_path = @scaffold.new_content_file(
@@ -438,19 +478,26 @@ test "new_content_file - happy path creates file with frontmatter and body stub"
   }
 }
 
-
 ///|
 test "new_content_file rejects path traversal slugs and theme CSS uses valid :not selector" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "title", field_type: @schema.TString(None, None), required: true }],
+    fields: [
+      {
+        name: "title",
+        field_type: @schema.TString(None, None),
+        required: true,
+      },
+    ],
   }
   let root = @fixtures.new_root("scaffold_css")
   defer @fixtures.remove_tree(root)
   for bad in ["", "../../evil", "sub/note", "sub\\note", ".", "..", ".hidden"] {
-    match @scaffold.new_content_file(root + "/unused", schema, bad, "2026-04-29") {
+    match
+      @scaffold.new_content_file(root + "/unused", schema, bad, "2026-04-29") {
       Err(_) => ()
-      Ok(path) => fail("expected rejection for slug '" + bad + "', got: " + path)
+      Ok(path) =>
+        fail("expected rejection for slug '" + bad + "', got: " + path)
     }
   }
   let target = root + "/site"

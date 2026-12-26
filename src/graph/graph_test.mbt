@@ -1,7 +1,7 @@
 ///|
 fn raw_link(target : String) -> @wikilink.ResolvedWikilink {
   {
-    raw: { target, display: None, source_file: "test.md" },
+    raw: { target, display: None, source_file: "test.md", },
     url: "/" + target,
     title: target,
     markdown_link: false,
@@ -429,33 +429,85 @@ test "graph aliases and heading links retain canonical node identity" {
   )
   assert_eq(errors.length(), 0)
   let pages : Array[@graph.GraphPage] = [
-    { slug: "hub", title: "Hub", url: "/hub/", description: None,
-      date: None, weight: None, content_html: "", outgoing: links },
-    { slug: "research", title: "Research", url: "/notes/research/", description: None,
-      date: None, weight: None, content_html: "", outgoing: [] },
+    {
+      slug: "hub",
+      title: "Hub",
+      url: "/hub/",
+      description: None,
+      date: None,
+      weight: None,
+      content_html: "",
+      outgoing: links,
+    },
+    {
+      slug: "research",
+      title: "Research",
+      url: "/notes/research/",
+      description: None,
+      date: None,
+      weight: None,
+      content_html: "",
+      outgoing: [],
+    },
   ]
   let graph = @graph.render_graph_json(pages)
-  assert_true(graph.contains("\"edges\": [\n    {\"source\": \"hub\", \"target\": \"research\"}\n  ]"))
+  assert_true(
+    graph.contains(
+      "\"edges\": [\n    {\"source\": \"hub\", \"target\": \"research\"}\n  ]",
+    ),
+  )
 }
 
 ///|
 test "a Markdown source link whose page is not a node adds no edge by name" {
   // `Docker.md` names a replaced page; a node named `docker` elsewhere is not it.
   let markdown : @wikilink.ResolvedWikilink = {
-    raw: { target: "Docker.md", display: Some("Docker"), source_file: "hub.md" },
+    raw: {
+      target: "Docker.md",
+      display: Some("Docker"),
+      source_file: "hub.md",
+    },
     url: "/notes/replaced/docker/",
     title: "Docker",
     markdown_link: true,
   }
-  let node = fn(slug : String, url : String, outgoing : Array[@wikilink.ResolvedWikilink]) -> @graph.GraphPage {
-    { slug, title: slug, url, description: None, date: None, weight: None, content_html: "", outgoing }
+  let node = fn(
+    slug : String,
+    url : String,
+    outgoing : Array[@wikilink.ResolvedWikilink],
+  ) -> @graph.GraphPage {
+    {
+      slug,
+      title: slug,
+      url,
+      description: None,
+      date: None,
+      weight: None,
+      content_html: "",
+      outgoing,
+    }
   }
-  let pages = [node("hub", "/notes/hub/", [markdown]), node("docker", "/notes/docker/", [])]
+  let pages = [
+    node("hub", "/notes/hub/", [markdown]),
+    node("docker", "/notes/docker/", []),
+  ]
   assert_true(@graph.render_graph_json(pages).contains("  \"edges\": [\n  ]"))
-  assert_eq(@graph.local_views(pages).get("/notes/hub/").map(view => view.contains("\"docker\"")), Some(false))
+  assert_eq(
+    @graph.local_views(pages)
+    .get("/notes/hub/")
+    .map(view => view.contains("\"docker\"")),
+    Some(false),
+  )
   // The same link to a node URL is an ordinary edge.
-  let linked = [node("hub", "/notes/hub/", [{ ..markdown, url: "/notes/docker/#setup" }]), node("docker", "/notes/docker/", [])]
-  assert_true(@graph.render_graph_json(linked).contains("{\"source\": \"hub\", \"target\": \"docker\"}"))
+  let linked = [
+    node("hub", "/notes/hub/", [{ ..markdown, url: "/notes/docker/#setup", }]),
+    node("docker", "/notes/docker/", []),
+  ]
+  assert_true(
+    @graph.render_graph_json(linked).contains(
+      "{\"source\": \"hub\", \"target\": \"docker\"}",
+    ),
+  )
 }
 
 ///|
@@ -473,10 +525,10 @@ test "render_graph_json adds folder context only to listed pages" {
     }
     p
   }
-  let json = @graph.render_graph_json([page("tools/docker"), page("docker"), page("hub")], paths=Map([
-    ("/tools/docker/", "Tools"),
-    ("/docker/", "Docker \"index\""),
-  ]))
+  let json = @graph.render_graph_json(
+    [page("tools/docker"), page("docker"), page("hub")],
+    paths=Map([("/tools/docker/", "Tools"), ("/docker/", "Docker \"index\"")]),
+  )
   let nodes = match @json.parse(json[:]) {
     Object(fields) =>
       match fields.get("nodes") {
@@ -486,8 +538,20 @@ test "render_graph_json adds folder context only to listed pages" {
     _ => fail("graph")
   }
   let paths = nodes.map(node => {
-    guard node is Object(n) && n.get("title") is Some(String(title)) else { fail("node") }
-    (title, match n.get("path") { Some(String(path)) => Some(path); _ => None })
+    guard node is Object(n) && n.get("title") is Some(String(title)) else {
+      fail("node")
+    }
+    (
+      title,
+      match n.get("path") {
+        Some(String(path)) => Some(path)
+        _ => None
+      },
+    )
   })
-  assert_eq(paths, [("Docker", Some("Tools")), ("Docker", Some("Docker \"index\"")), ("Docker", None)])
+  assert_eq(paths, [
+    ("Docker", Some("Tools")),
+    ("Docker", Some("Docker \"index\"")),
+    ("Docker", None),
+  ])
 }

@@ -139,7 +139,7 @@ fn publication_incremental(
 
 ///|
 fn publication_load_cache(config : @builder.BuildConfig) -> @cache.CacheStore {
-  match (try Ok(@cache.load(config.output_dir)) catch { err => Err(err) }) {
+  match (Ok(@cache.load(config.output_dir)) catch { err => Err(err) }) {
     Ok(cache) => cache
     Err(_) => abort("publication fixture cache could not be loaded")
   }
@@ -616,7 +616,11 @@ test "absent dedicated 404 template retains generic template and default HTML fa
 
 ///|
 test "selected 404 template parse and render failures preserve all prior output and cache" {
-  for (invalid_template, expected) in [("{{unknown_slot}}", @lint.TemplateSlotError), ("{{data.missing.value}}", @lint.DataError)] {
+  for
+    (invalid_template, expected) in [
+      ("{{unknown_slot}}", @lint.TemplateSlotError),
+      ("{{data.missing.value}}", @lint.DataError),
+    ] {
     let config = publication_fixture("404_template_failure")
     defer publication_cleanup(config)
     publication_seed_success(config)
@@ -633,10 +637,7 @@ test "selected 404 template parse and render failures preserve all prior output 
     assert_true(
       checked.violations
       .iter()
-      .any(fn(v) {
-        v.path == templates_dir + "/404.html" &&
-        v.kind == expected
-      }),
+      .any(fn(v) { v.path == templates_dir + "/404.html" && v.kind == expected }),
     )
     assert_eq(publication_snapshot(config.output_dir), before)
     let result = @builder.build(config, cache)
@@ -644,7 +645,9 @@ test "selected 404 template parse and render failures preserve all prior output 
     assert_true(
       result.diagnostics
       .iter()
-      .any(fn(d) { d.path == Some(templates_dir + "/404.html") && d.kind == Some(expected) }),
+      .any(fn(d) {
+        d.path == Some(templates_dir + "/404.html") && d.kind == Some(expected)
+      }),
     )
     assert_eq(publication_snapshot(config.output_dir), before)
     assert_eq(@cache.render_store(cache), cache_before)
@@ -858,7 +861,10 @@ test "cache I/O raises typed errors and preserves round trips" {
     _ => false
   }
   assert_true(malformed)
-  @fs.write_string_to_file(@cache.cache_path(root), "{\"version\":1,\"entries\":[]}")
+  @fs.write_string_to_file(
+    @cache.cache_path(root),
+    "{\"version\":1,\"entries\":[]}",
+  )
   let unsupported = try {
     ignore(@cache.load(root))
     false
@@ -932,93 +938,122 @@ test "incremental output matches clean build after draft toggle, markdown link e
   // 1. Seed build: alpha links to beta via a Markdown source link and to gamma via an alias;
   // root index.md also links to beta via a relative Markdown source link.
   @fs.write_string_to_file(
-    alpha,
-    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 1 linking [Beta](beta.md) and [[GammaAlias]].\n",
+    alpha, "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 1 linking [Beta](beta.md) and [[GammaAlias]].\n",
   )
   @fs.write_string_to_file(
-    beta,
-    "---\ntitle: Beta\ndate: 2026-01-03\n---\nBeta body.\n",
+    beta, "---\ntitle: Beta\ndate: 2026-01-03\n---\nBeta body.\n",
   )
   @fs.write_string_to_file(
-    gamma,
-    "---\ntitle: Gamma\ndate: 2026-01-04\naliases: [GammaAlias]\n---\nGamma body.\n",
+    gamma, "---\ntitle: Gamma\ndate: 2026-01-04\naliases: [GammaAlias]\n---\nGamma body.\n",
   )
   @fs.write_string_to_file(
-    home,
-    "---\ntitle: Home\n---\nRoot links to [Beta](posts/beta.md).\n",
+    home, "---\ntitle: Home\n---\nRoot links to [Beta](posts/beta.md).\n",
   )
   assert_eq(@builder.build(config, @cache.empty(config.output_dir)).errors, 0)
   assert_true(
-    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains(
+      "/posts/alpha/",
+    ),
   )
   assert_true(
-    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains("/posts/alpha/"),
+    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains(
+      "/posts/alpha/",
+    ),
   )
   assert_incremental_matches_clean(config, "seed")
 
   // 2. Draft toggle: mark alpha as draft with updated V2 body, build without --drafts
   // (must not poison cache with unwritten V2), then build with --drafts.
   @fs.write_string_to_file(
-    alpha,
-    "---\ntitle: Alpha\ndate: 2026-01-02\ndraft: true\n---\nVersion 2 draft body linking [Beta](beta.md).\n",
+    alpha, "---\ntitle: Alpha\ndate: 2026-01-02\ndraft: true\n---\nVersion 2 draft body linking [Beta](beta.md).\n",
   )
   let inc_no_drafts = publication_incremental(config)
-  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
-  let inc_with_drafts : @builder.BuildConfig = { ..inc_no_drafts, include_drafts: true }
-  assert_eq(@builder.build(inc_with_drafts, publication_load_cache(config)).errors, 0)
+  assert_eq(
+    @builder.build(inc_no_drafts, publication_load_cache(config)).errors,
+    0,
+  )
+  let inc_with_drafts : @builder.BuildConfig = {
+    ..inc_no_drafts,
+    include_drafts: true,
+  }
+  assert_eq(
+    @builder.build(inc_with_drafts, publication_load_cache(config)).errors,
+    0,
+  )
   assert_true(
-    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("Version 2 draft body"),
+    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains(
+      "Version 2 draft body",
+    ),
   )
   assert_incremental_matches_clean(inc_with_drafts, "draft_toggle_reinclude")
 
   // Toggle alpha back to published (V3) and remove its Markdown link to beta.
   @fs.write_string_to_file(
-    alpha,
-    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 3 linking [[GammaAlias]] only.\n",
+    alpha, "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 3 linking [[GammaAlias]] only.\n",
   )
-  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
-  assert_incremental_matches_clean(inc_no_drafts, "markdown_link_removed_collection")
+  assert_eq(
+    @builder.build(inc_no_drafts, publication_load_cache(config)).errors,
+    0,
+  )
+  assert_incremental_matches_clean(
+    inc_no_drafts, "markdown_link_removed_collection",
+  )
 
   // 3. Remove the root page's Markdown link to beta: beta's backlinks must clear.
   @fs.write_string_to_file(
-    home,
-    "---\ntitle: Home\n---\nRoot has no outgoing links.\n",
+    home, "---\ntitle: Home\n---\nRoot has no outgoing links.\n",
   )
-  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_eq(
+    @builder.build(inc_no_drafts, publication_load_cache(config)).errors,
+    0,
+  )
   assert_false(
-    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("Backlinks"),
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains(
+      "Backlinks",
+    ),
   )
   assert_incremental_matches_clean(inc_no_drafts, "markdown_link_removed_root")
 
   // 4. Alias edit: move GammaAlias from gamma to beta without touching alpha.
   @fs.write_string_to_file(
-    gamma,
-    "---\ntitle: Gamma\ndate: 2026-01-04\n---\nGamma body without alias.\n",
+    gamma, "---\ntitle: Gamma\ndate: 2026-01-04\n---\nGamma body without alias.\n",
   )
   @fs.write_string_to_file(
-    beta,
-    "---\ntitle: Beta\ndate: 2026-01-03\naliases: [GammaAlias]\n---\nBeta now owns GammaAlias.\n",
+    beta, "---\ntitle: Beta\ndate: 2026-01-03\naliases: [GammaAlias]\n---\nBeta now owns GammaAlias.\n",
   )
-  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
-  assert_true(
-    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains("href=\"/posts/beta/\""),
+  assert_eq(
+    @builder.build(inc_no_drafts, publication_load_cache(config)).errors,
+    0,
   )
   assert_true(
-    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+    @fs.read_file_to_string(config.output_dir + "/posts/alpha/index.html").contains(
+      "href=\"/posts/beta/\"",
+    ),
+  )
+  assert_true(
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains(
+      "/posts/alpha/",
+    ),
   )
   assert_false(
-    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains("/posts/alpha/"),
+    @fs.read_file_to_string(config.output_dir + "/posts/gamma/index.html").contains(
+      "/posts/alpha/",
+    ),
   )
   assert_incremental_matches_clean(inc_no_drafts, "alias_moved")
 
   // 5. Remove the aliased wikilink from alpha: beta's backlinks must clear.
   @fs.write_string_to_file(
-    alpha,
-    "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 4 with no links.\n",
+    alpha, "---\ntitle: Alpha\ndate: 2026-01-02\n---\nVersion 4 with no links.\n",
   )
-  assert_eq(@builder.build(inc_no_drafts, publication_load_cache(config)).errors, 0)
+  assert_eq(
+    @builder.build(inc_no_drafts, publication_load_cache(config)).errors,
+    0,
+  )
   assert_false(
-    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains("/posts/alpha/"),
+    @fs.read_file_to_string(config.output_dir + "/posts/beta/index.html").contains(
+      "/posts/alpha/",
+    ),
   )
   assert_incremental_matches_clean(inc_no_drafts, "alias_link_removed")
 }
@@ -1060,13 +1095,14 @@ test "inline collection sort order, float arrays, subdirectory includes, and mix
   // Inline [[collections]] honors sort = title:asc and resolves subdirectory includes.
   let root = @fixtures.new_root("inline_sort_and_subdirs")
   defer @fixtures.remove_tree(root)
-  for path in [
-    root + "/content",
-    root + "/content/posts",
-    root + "/content/data",
-    root + "/templates",
-    root + "/templates/partials",
-  ] {
+  for
+    path in [
+      root + "/content",
+      root + "/content/posts",
+      root + "/content/data",
+      root + "/templates",
+      root + "/templates/partials",
+    ] {
     @fs.create_dir(path)
   }
   @fs.write_string_to_file(
@@ -1086,8 +1122,13 @@ test "inline collection sort order, float arrays, subdirectory includes, and mix
     "---\ntitle: Apple\ndate: 2026-05-01\n---\nApple.\n",
   )
   let site_cfg = "title = Inline Sort\nbase_url = /\ntemplates_dir = " +
-    root + "/templates\ndata_dir = " + root + "/content/data\n" +
-    "[[collections]]\nname = posts\ndir = " + root + "/content/posts\n" +
+    root +
+    "/templates\ndata_dir = " +
+    root +
+    "/content/data\n" +
+    "[[collections]]\nname = posts\ndir = " +
+    root +
+    "/content/posts\n" +
     "schema = title:String,date:Date\nsort = title:asc\n"
   let config_path = root + "/site.cfg"
   @fs.write_string_to_file(config_path, site_cfg)
@@ -1102,7 +1143,9 @@ test "inline collection sort order, float arrays, subdirectory includes, and mix
   }
   let res = @builder.build(cfg, @cache.empty(cfg.output_dir))
   assert_eq(res.errors, 0)
-  let page_html = @fs.read_file_to_string(cfg.output_dir + "/posts/apple/index.html")
+  let page_html = @fs.read_file_to_string(
+    cfg.output_dir + "/posts/apple/index.html",
+  )
   assert_true(page_html.contains("PARTIAL_SUBDIR_OK"))
   let idx_html = @fs.read_file_to_string(cfg.output_dir + "/posts/index.html")
   assert_true(idx_html.find("Apple").unwrap() < idx_html.find("Zebra").unwrap())

@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/json",
-  "kurisu/lattice/src/strutil" @strutil,
-  "kurisu/lattice/src/markdown" @markdown,
-  "kurisu/lattice/src/wikilink" @wikilink,
+  "kurisu/lattice/src/strutil",
+  "kurisu/lattice/src/markdown",
+  "kurisu/lattice/src/wikilink",
 }

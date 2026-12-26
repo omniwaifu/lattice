@@ -8,7 +8,11 @@ test "Int bounds and values compare exactly across the 64-bit range" {
         field_type: TInt(Some(1000000000000L), Some(9223372036854775807L)),
         required: true,
       },
-      { name: "offset", field_type: TOptional(TInt(None, None)), required: false },
+      {
+        name: "offset",
+        field_type: TOptional(TInt(None, None)),
+        required: false,
+      },
     ],
   }
   let ok = @frontmatter.parse(
@@ -27,8 +31,7 @@ test "Int bounds and values compare exactly across the 64-bit range" {
     ],
   }
   let below = @frontmatter.parse("---\nn: 9007199254740993\n---\n").unwrap()
-  assert_eq(
-    @schema.validate(below, edge).map(e => e.message),
-    ["expected Int in range [9007199254740994, ∞), got: 9007199254740993"],
-  )
+  assert_eq(@schema.validate(below, edge).map(e => e.message), [
+    "expected Int in range [9007199254740994, ∞), got: 9007199254740993",
+  ])
 }

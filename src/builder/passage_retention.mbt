@@ -70,7 +70,9 @@ fn inject_passage_head(
   markup : String,
   ranges : Array[(Int32, Int32, Int32)],
 ) -> String {
-  if markup == "" { return html }
+  if markup == "" {
+    return html
+  }
   if html.split_once("</head>") is Some((prefix, _)) {
     shift_passages(ranges, prefix.length(), prefix.length(), markup.length())
   }

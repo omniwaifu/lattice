@@ -120,11 +120,15 @@ test "strip_html_tags collapses multiple internal spaces" {
 ///|
 test "content text preserves words and punctuation across inline markup" {
   assert_eq(
-    @strutil.strip_html_tags("<p>photo<strong>syn</strong>thesis uses H<sub>2</sub>O.</p><p>Read <a href=\"/note/\">notes</a>, then <code>x</code>.</p>"),
+    @strutil.strip_html_tags(
+      "<p>photo<strong>syn</strong>thesis uses H<sub>2</sub>O.</p><p>Read <a href=\"/note/\">notes</a>, then <code>x</code>.</p>",
+    ),
     "photosynthesis uses H2O. Read notes, then x.",
   )
   assert_eq(
-    @strutil.strip_html_tags("<p><EM>A</EM><span class=\"token\">B</span><del>C</del><sup>2</sup></p><p>D<br>E</p>"),
+    @strutil.strip_html_tags(
+      "<p><EM>A</EM><span class=\"token\">B</span><del>C</del><sup>2</sup></p><p>D<br>E</p>",
+    ),
     "ABC2 D E",
   )
   assert_eq(
@@ -136,15 +140,21 @@ test "content text preserves words and punctuation across inline markup" {
 ///|
 test "content text preserves raw HTML phrasing markup" {
   assert_eq(
-    @strutil.strip_html_tags("<p>photo<mark>syn</mark>thesis. <abbr title=\"HyperText Markup Language\">HTML</abbr>-based. <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>"),
+    @strutil.strip_html_tags(
+      "<p>photo<mark>syn</mark>thesis. <abbr title=\"HyperText Markup Language\">HTML</abbr>-based. <kbd>Ctrl</kbd>+<kbd>C</kbd>.</p>",
+    ),
     "photosynthesis. HTML-based. Ctrl+C.",
   )
   assert_eq(
-    @strutil.strip_html_tags("<p><b>B</b><i>I</i><u>U</u><s>S</s><small>small</small><cite>cite</cite><q>q</q><dfn>dfn</dfn><data value=\"1\">data</data><time>time</time><var>var</var><samp>samp</samp>.</p>"),
+    @strutil.strip_html_tags(
+      "<p><b>B</b><i>I</i><u>U</u><s>S</s><small>small</small><cite>cite</cite><q>q</q><dfn>dfn</dfn><data value=\"1\">data</data><time>time</time><var>var</var><samp>samp</samp>.</p>",
+    ),
     "BIUSsmallciteqdfndatatimevarsamp.",
   )
   assert_eq(
-    @strutil.strip_html_tags("<p><bdi>B</bdi><bdo dir=\"ltr\">D</bdo><ruby>R<rt>T</rt><rp>P</rp></ruby><ins>I</ins><label>L</label><output>O</output>word<wbr>break.</p><div>Block</div><unknown>Other</unknown>"),
+    @strutil.strip_html_tags(
+      "<p><bdi>B</bdi><bdo dir=\"ltr\">D</bdo><ruby>R<rt>T</rt><rp>P</rp></ruby><ins>I</ins><label>L</label><output>O</output>word<wbr>break.</p><div>Block</div><unknown>Other</unknown>",
+    ),
     "BDRTPILOwordbreak. Block Other",
   )
 }
@@ -152,11 +162,15 @@ test "content text preserves raw HTML phrasing markup" {
 ///|
 test "content text decodes numeric references once and collapses encoded spaces" {
   assert_eq(
-    @strutil.strip_html_tags("<div>10&#176;C. &#x1F331; &#127793; &#X3B1;. A&#32;&#9;&#10;B. &#60;em&#62; &amp;#176;</div>"),
+    @strutil.strip_html_tags(
+      "<div>10&#176;C. &#x1F331; &#127793; &#X3B1;. A&#32;&#9;&#10;B. &#60;em&#62; &amp;#176;</div>",
+    ),
     "10°C. 🌱 🌱 α. A B. <em> &#176;",
   )
   assert_eq(
-    @strutil.strip_html_tags("&#; &#x; &#12z; &#-1; &#0; &#xD800; &#1114112; &#999999999999999999999; &#65"),
+    @strutil.strip_html_tags(
+      "&#; &#x; &#12z; &#-1; &#0; &#xD800; &#1114112; &#999999999999999999999; &#65",
+    ),
     "&#; &#x; &#12z; &#-1; &#0; &#xD800; &#1114112; &#999999999999999999999; &#65",
   )
   assert_eq(@strutil.strip_html_tags("&#0000065;&#x000042;"), "AB")
@@ -165,11 +179,15 @@ test "content text decodes numeric references once and collapses encoded spaces"
 ///|
 test "content text excludes quoted tag attributes and complete HTML comments" {
   assert_eq(
-    @strutil.strip_html_tags("<div title=\"a > b\">Visible <span title='c > d'>text</span>.</div>"),
+    @strutil.strip_html_tags(
+      "<div title=\"a > b\">Visible <span title='c > d'>text</span>.</div>",
+    ),
     "Visible text.",
   )
   assert_eq(
-    @strutil.strip_html_tags("<p>photo<!-- 🌱 > hidden annotation -->syn<!-- next -->thesis.</p>"),
+    @strutil.strip_html_tags(
+      "<p>photo<!-- 🌱 > hidden annotation -->syn<!-- next -->thesis.</p>",
+    ),
     "photosynthesis.",
   )
   assert_eq(
@@ -205,11 +223,15 @@ test "text elements preserve literal markup and do not consume following prose" 
     "<!-- literal <x> After",
   )
   assert_eq(
-    @strutil.strip_html_tags("<style>a<!-- literal </stylex>tail</STYLE><p>After</p>"),
+    @strutil.strip_html_tags(
+      "<style>a<!-- literal </stylex>tail</STYLE><p>After</p>",
+    ),
     "a<!-- literal </stylex>tail After",
   )
   assert_eq(
-    @strutil.strip_html_tags("<xmp><b>example</b></xmp><iframe><!-- fallback</iframe><noembed><!-- legacy</noembed><noframes>old <b>frame</b></noframes><p>After</p>"),
+    @strutil.strip_html_tags(
+      "<xmp><b>example</b></xmp><iframe><!-- fallback</iframe><noembed><!-- legacy</noembed><noframes>old <b>frame</b></noframes><p>After</p>",
+    ),
     "<b>example</b> <!-- fallback <!-- legacy old <b>frame</b> After",
   )
   assert_eq(
@@ -794,7 +816,7 @@ test "find_str found and not-found cases" {
 
 ///|
 test "insertion_sort empty single sorted reversed duplicates" {
-  let empty : Array[Int] = []
+  let empty : Array[Int32] = []
   @strutil.insertion_sort(empty, (a, b) => a.compare(b))
   assert_eq(empty.length(), 0)
 

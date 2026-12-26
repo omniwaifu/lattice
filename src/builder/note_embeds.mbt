@@ -29,14 +29,23 @@ fn embed_context(
   config : BuildConfig,
   page_index : Map[String, String],
   markdown_sources : Map[String, String],
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> EmbedContext {
-  let allow_missing_frontmatter = config.site.allow_missing_frontmatter == Some(true)
+  let allow_missing_frontmatter = config.site.allow_missing_frontmatter ==
+    Some(true)
   let sources : Map[String, SourceFile] = Map([])
   for collection in collections {
     for source in collection.sources {
-      if source_is_visible(source, config.include_drafts, allow_missing_frontmatter~, parsed~) {
-        sources.set(authored_source_url(collection.definition.name, source.slug), source)
+      if source_is_visible(
+          source,
+          config.include_drafts,
+          allow_missing_frontmatter~,
+          parsed~,
+        ) {
+        sources.set(
+          authored_source_url(collection.definition.name, source.slug),
+          source,
+        )
       }
     }
   }
@@ -92,8 +101,8 @@ fn note_embed_html(
   chain : Array[String],
   rendered : Map[String, String],
   diagnostics : Array[@diagnostic.Diagnostic],
-  outer_raw? : String? = None,
-  shown? : String? = None,
+  outer_raw~ : String? = None,
+  shown~ : String? = None,
 ) -> Unit {
   if !body.contains("![[") {
     return
@@ -102,7 +111,11 @@ fn note_embed_html(
   let error = fn(raw : String, message : String) {
     let reported = outer_raw.unwrap_or(raw)
     let (line, column) = line_col_of_first(page_source, "![[" + reported + "]]")
-    let detail = if top_level { message } else { "![[" + raw + "]] inside it: " + message }
+    let detail = if top_level {
+      message
+    } else {
+      "![[" + raw + "]] inside it: " + message
+    }
     diagnostics.push(
       build_error(
         Some(page_path),
@@ -145,11 +158,17 @@ fn note_embed_html(
       continue
     }
     if chain.contains(url) {
-      error(raw, "embeds would repeat forever: " + (chain + [url]).join(" → "))
+      error(
+        raw,
+        "embeds would repeat forever: " + (chain + [url]).join(" → "),
+      )
       continue
     }
     if chain.length() > max_embed_depth {
-      error(raw, "embeds are nested more than " + max_embed_depth.to_string() + " deep")
+      error(
+        raw,
+        "embeds are nested more than " + max_embed_depth.to_string() + " deep",
+      )
       continue
     }
     // Drafts and other unplanned notes are reported as links; never show them.
@@ -170,7 +189,11 @@ fn note_embed_html(
       context.page_index,
     )
     let resolved = links +
-      resolve_markdown_source_links(fm.body, embedded.path, context.markdown_sources)
+      resolve_markdown_source_links(
+        fm.body,
+        embedded.path,
+        context.markdown_sources,
+      )
     let links_map = build_wikilink_map(
       resolved,
       context.base_url,
@@ -189,7 +212,8 @@ fn note_embed_html(
         !links_map.contains(@markdown.markdown_link_key(destination)) {
         error(
           raw,
-          "the embedded text links to '" + destination +
+          "the embedded text links to '" +
+          destination +
           "', which would resolve against this page; use a root-relative URL or a wikilink",
         )
       }
@@ -205,10 +229,14 @@ fn note_embed_html(
       outer_raw=Some(outer_raw.unwrap_or(raw)),
       shown=fragment,
     )
-    guard @markdown.render_note_embed(fm.body, fragment, links_map) is Some(html) else {
+    guard @markdown.render_note_embed(fm.body, fragment, links_map)
+      is Some(html) else {
       continue
     }
-    let title = extract_title(fm, fallback=title_fallback_for(context.title_fallback, embedded))
+    let title = extract_title(
+      fm,
+      fallback=title_fallback_for(context.title_fallback, embedded),
+    )
     let href = match fragment {
       Some(fragment) => own_url + "#" + fragment
       None => own_url

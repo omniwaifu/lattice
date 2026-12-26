@@ -23,7 +23,7 @@ pub(all) enum FrontmatterValue {
 pub struct Frontmatter {
   fields : Map[String, FrontmatterValue]
   body : String
-  priv field_lines : Map[String, Int]
+  priv field_lines : Map[String, Int32]
 }
 
 ///|
@@ -47,7 +47,7 @@ pub fn Frontmatter::scalar_as_list(
 
 ///|
 /// One-based source line including the opening fence.
-pub fn Frontmatter::field_line(self : Frontmatter, name : String) -> Int? {
+pub fn Frontmatter::field_line(self : Frontmatter, name : String) -> Int32? {
   self.field_lines.get(name)
 }
 
@@ -57,7 +57,7 @@ pub fn Frontmatter::field_line(self : Frontmatter, name : String) -> Int? {
 // character access so comparisons against char literals type-check correctly.
 
 ///|
-fn next_newline(s : String, from : Int) -> Int {
+fn next_newline(s : String, from : Int32) -> Int32 {
   let n = s.length()
   let mut i = from
   while i < n && @strutil.char_at(s, i) != '\n' {
@@ -156,7 +156,11 @@ fn parse_int_str(s : String) -> Result[Int64, String] {
 ///|
 /// Decode JSON-style double-quoted strings. YAML also accepts two-digit
 /// hexadecimal escapes; convert those to JSON Unicode escapes before decoding.
-fn parse_double_quoted(s : String, pos : Int, yaml : Bool) -> Result[(String, Int), String] {
+fn parse_double_quoted(
+  s : String,
+  pos : Int32,
+  yaml : Bool,
+) -> Result[(String, Int32), String] {
   let json = StringBuilder()
   let mut start = pos
   let mut i = pos + 1
@@ -165,9 +169,14 @@ fn parse_double_quoted(s : String, pos : Int, yaml : Bool) -> Result[(String, In
       '"' => {
         json.write_string(@strutil.substr(s, start, i + 1))
         let parsed = @json.parse(json.to_string()) catch {
-          _ => return Err("invalid escape or control character in double-quoted string")
+          _ =>
+            return Err(
+              "invalid escape or control character in double-quoted string",
+            )
         }
-        guard parsed is String(value) else { return Err("expected quoted string") }
+        guard parsed is String(value) else {
+          return Err("expected quoted string")
+        }
         return Ok((value, i + 1))
       }
       '\t' => {
@@ -194,9 +203,9 @@ fn parse_double_quoted(s : String, pos : Int, yaml : Bool) -> Result[(String, In
 /// Parse a single value at `pos` in `s`. Returns (value, next_pos).
 fn parse_value_at(
   s : String,
-  pos : Int,
+  pos : Int32,
   yaml_plain : Bool,
-) -> Result[(FrontmatterValue, Int), String] {
+) -> Result[(FrontmatterValue, Int32), String] {
   let n = s.length()
   let mut i = pos
   while i < n &&
@@ -307,9 +316,9 @@ fn parse_value_at(
 ///|
 fn parse_array_at(
   s : String,
-  pos : Int,
+  pos : Int32,
   yaml_plain : Bool,
-) -> Result[(FrontmatterValue, Int), String] {
+) -> Result[(FrontmatterValue, Int32), String] {
   let n = s.length()
   if pos >= n || @strutil.char_at(s, pos) != '[' {
     return Err("expected '['")
@@ -332,9 +341,14 @@ fn parse_array_at(
     match parse_value_at(s, i, yaml_plain) {
       Err(e) => return Err(e)
       Ok((val, next)) => {
-        if yaml_plain && (val is FStr(value)) &&
+        if yaml_plain &&
+          val is FStr(value) &&
           !(@strutil.char_at(s, i) == '\'' || @strutil.char_at(s, i) == '"') &&
-          (value.contains(": ") || value.contains(":\t") || value.has_suffix(":")) {
+          (
+            value.contains(": ") ||
+            value.contains(":\t") ||
+            value.has_suffix(":")
+          ) {
           return Err("flow maps are not supported")
         }
         items.push(val)
@@ -393,9 +407,17 @@ fn parse_value_strict(
 /// Find the separator after a plain or quoted field name, decoding quoted keys
 /// before duplicate detection and schema lookup.
 fn split_field(line : String, yaml : Bool) -> Result[(String, String), String] {
-  if yaml && (line.has_prefix("? ") || line.has_prefix("!") || line.has_prefix("&") ||
-    line.has_prefix("*") || line.has_prefix("[") || line.has_prefix("{") ||
-    line.has_prefix("- ") || line.has_prefix("<<:")) {
+  if yaml &&
+    (
+      line.has_prefix("? ") ||
+      line.has_prefix("!") ||
+      line.has_prefix("&") ||
+      line.has_prefix("*") ||
+      line.has_prefix("[") ||
+      line.has_prefix("{") ||
+      line.has_prefix("- ") ||
+      line.has_prefix("<<:")
+    ) {
     return Err("expected a plain or quoted field name")
   }
   let separator = if yaml { ':' } else { '=' }
@@ -404,28 +426,48 @@ fn split_field(line : String, yaml : Bool) -> Result[(String, String), String] {
     match parse_value_at(line, 0, yaml) {
       Ok((FStr(key) | FDate(key), next)) => {
         i = next
-        while i < line.length() && (@strutil.char_at(line, i) == ' ' || @strutil.char_at(line, i) == '\t') { i += 1 }
+        while i < line.length() &&
+              (
+                @strutil.char_at(line, i) == ' ' ||
+                @strutil.char_at(line, i) == '\t'
+              ) {
+          i += 1
+        }
         key
       }
       Err(message) => return Err(message)
       _ => return Err("invalid quoted key")
     }
   } else {
-    while i < line.length() && @strutil.char_at(line, i) != separator { i += 1 }
+    while i < line.length() && @strutil.char_at(line, i) != separator {
+      i += 1
+    }
     @strutil.trim_h(@strutil.substr(line, 0, i))
   }
   if i == line.length() || @strutil.char_at(line, i) != separator {
     if yaml && line.contains("=") {
-      return Err("YAML frontmatter (--- delimiters) uses 'key: value' format; use +++ delimiters for TOML 'key = value' format")
+      return Err(
+        "YAML frontmatter (--- delimiters) uses 'key: value' format; use +++ delimiters for TOML 'key = value' format",
+      )
     }
-    return Err(if yaml { "missing ':' separator in frontmatter line" } else { "no '=' found in line" })
+    return Err(
+      if yaml {
+        "missing ':' separator in frontmatter line"
+      } else {
+        "no '=' found in line"
+      },
+    )
   }
-  if key.is_empty() { return Err("empty key") }
+  if key.is_empty() {
+    return Err("empty key")
+  }
   Ok((key, @strutil.trim_h(@strutil.substr(line, i + 1, line.length()))))
 }
 
 ///|
-fn parse_assignment(line : String) -> Result[(String, FrontmatterValue), String] {
+fn parse_assignment(
+  line : String,
+) -> Result[(String, FrontmatterValue), String] {
   let (key, val_str) = match split_field(line, false) {
     Ok(pair) => pair
     Err(msg) => return Err(msg)
@@ -493,7 +535,10 @@ fn yaml_value_before_comment(raw : String) -> String {
 }
 
 ///|
-fn parse_yaml_value(value : String, list_item? : Bool = false) -> Result[FrontmatterValue, String] {
+fn parse_yaml_value(
+  value : String,
+  list_item~ : Bool = false,
+) -> Result[FrontmatterValue, String] {
   if value.has_prefix("!") || value.has_prefix("&") || value.has_prefix("*") {
     return Err("YAML tags, anchors and aliases are not supported")
   }
@@ -503,20 +548,28 @@ fn parse_yaml_value(value : String, list_item? : Bool = false) -> Result[Frontma
   if value.has_prefix("[") || value.has_prefix("\"") || value.has_prefix("'") {
     return parse_value_strict(value, true)
   }
-  if list_item && (value.contains(": ") || value.contains(":\t") || value.has_suffix(":") || value.has_prefix("- ")) {
+  if list_item &&
+    (
+      value.contains(": ") ||
+      value.contains(":\t") ||
+      value.has_suffix(":") ||
+      value.has_prefix("- ")
+    ) {
     return Err("nested block lists and maps are not supported")
   }
   // Commas and closing brackets delimit flow-array members, but both are
   // ordinary characters in a block plain scalar.
-  if value.contains(",") || value.contains("]") || value.is_empty() { return Ok(FStr(value)) }
+  if value.contains(",") || value.contains("]") || value.is_empty() {
+    return Ok(FStr(value))
+  }
   parse_value_strict(value, true)
 }
 
 ///|
 fn parse_yaml_assignment(
   lines : Array[String],
-  line_index : Int,
-) -> Result[(String, FrontmatterValue, Int), String] {
+  line_index : Int32,
+) -> Result[(String, FrontmatterValue, Int32), String] {
   let line = lines[line_index]
   if line.has_prefix(" ") || line.has_prefix("\t") {
     return Err("unexpected indentation; nested mappings are not supported")
@@ -531,7 +584,7 @@ fn parse_yaml_assignment(
   }
 
   let items : Array[FrontmatterValue] = []
-  let mut item_indent : Int? = None
+  let mut item_indent : Int32? = None
   let mut j = line_index + 1
   while j < lines.length() {
     let raw = @strutil.trim_h(lines[j])
@@ -545,7 +598,9 @@ fn parse_yaml_assignment(
         @strutil.char_at(raw, 1) == ' ' ||
         @strutil.char_at(raw, 1) == '\t'
       ) {
-      let item_raw = yaml_value_before_comment(@strutil.trim_h(@strutil.substr(raw, 1, raw.length())))
+      let item_raw = yaml_value_before_comment(
+        @strutil.trim_h(@strutil.substr(raw, 1, raw.length())),
+      )
       let indent = lines[j].length() - lines[j].trim_start(chars=" \t").length()
       if item_indent is Some(previous) && indent != previous {
         return Err("block-list items must have matching indentation")
@@ -582,18 +637,22 @@ fn without_leading_bom(content : String) -> String {
 ///|
 /// Header line numbers are one-based and exclude the opening delimiter.
 pub(all) enum ParseError {
-  Syntax(Int?, String)
-  DuplicateField(Int, String)
+  Syntax(Int32?, String)
+  DuplicateField(Int32, String)
 }
 
 ///|
-pub fn ParseError::location(self : ParseError, offset? : Int = 0) -> (Int?, String) {
+pub fn ParseError::location(
+  self : ParseError,
+  offset~ : Int32 = 0,
+) -> (Int32?, String) {
   let (line, message) = match self {
     Syntax(line, detail) => (line, detail)
     DuplicateField(line, key) => (Some(line), "duplicate " + key + " field")
   }
   match line {
-    Some(n) => (Some(n + offset), "line " + (n + offset).to_string() + ": " + message)
+    Some(n) =>
+      (Some(n + offset), "line " + (n + offset).to_string() + ": " + message)
     None => (None, message)
   }
 }
@@ -626,7 +685,7 @@ fn parse_yaml_detailed(content : String) -> Result[Frontmatter, ParseError] {
     if line == "---" {
       let body_start = if line_end + 1 <= n { line_end + 1 } else { n }
       let fields : Map[String, FrontmatterValue] = Map([])
-      let field_lines : Map[String, Int] = Map([])
+      let field_lines : Map[String, Int32] = Map([])
       let fm_text = @strutil.substr(content, fm_start, i)
       let lines = @strutil.split_lines(fm_text)
       let mut j = 0
@@ -648,7 +707,11 @@ fn parse_yaml_detailed(content : String) -> Result[Frontmatter, ParseError] {
           j = j + 1
         }
       }
-      return Ok({ fields, field_lines, body: @strutil.substr(content, body_start, n) })
+      return Ok({
+        fields,
+        field_lines,
+        body: @strutil.substr(content, body_start, n),
+      })
     }
     if line_end >= n {
       break
@@ -686,7 +749,7 @@ fn parse_toml_detailed(content : String) -> Result[Frontmatter, ParseError] {
     if line == "+++" {
       let body_start = if line_end + 1 <= n { line_end + 1 } else { n }
       let fields : Map[String, FrontmatterValue] = Map([])
-      let field_lines : Map[String, Int] = Map([])
+      let field_lines : Map[String, Int32] = Map([])
       let fm_text = @strutil.substr(content, fm_start, i)
       let lines = @strutil.split_lines(fm_text)
       let mut j = 0
@@ -706,7 +769,11 @@ fn parse_toml_detailed(content : String) -> Result[Frontmatter, ParseError] {
         }
         j = j + 1
       }
-      return Ok({ fields, field_lines, body: @strutil.substr(content, body_start, n) })
+      return Ok({
+        fields,
+        field_lines,
+        body: @strutil.substr(content, body_start, n),
+      })
     }
     if line_end >= n {
       break
@@ -755,15 +822,17 @@ pub fn parse(content : String) -> Result[Frontmatter, String] {
 /// Missing metadata never synthesizes fields or changes body whitespace.
 pub fn parse_with_policy(
   content : String,
-  allow_missing_frontmatter? : Bool = false,
+  allow_missing_frontmatter~ : Bool = false,
 ) -> Result[Frontmatter, String] {
-  parse_detailed(content, allow_missing_frontmatter~).map_err(e => e.location().1)
+  parse_detailed(content, allow_missing_frontmatter~).map_err(e => {
+    e.location().1
+  })
 }
 
 ///|
 pub fn parse_detailed(
   content : String,
-  allow_missing_frontmatter? : Bool = false,
+  allow_missing_frontmatter~ : Bool = false,
 ) -> Result[Frontmatter, ParseError] {
   let normalized = without_leading_bom(content)
   if normalized.has_prefix("---") {
@@ -771,8 +840,13 @@ pub fn parse_detailed(
   } else if normalized.has_prefix("+++") {
     parse_toml_detailed(content)
   } else if allow_missing_frontmatter {
-    Ok({ fields: Map([]), field_lines: Map([]), body: normalized })
+    Ok({ fields: Map([]), field_lines: Map([]), body: normalized, })
   } else {
-    Err(Syntax(None, "missing opening frontmatter delimiter (expected '---' for YAML or '+++' for TOML)"))
+    Err(
+      Syntax(
+        None,
+        "missing opening frontmatter delimiter (expected '---' for YAML or '+++' for TOML)",
+      ),
+    )
   }
 }

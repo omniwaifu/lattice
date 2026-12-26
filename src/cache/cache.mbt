@@ -6,7 +6,7 @@ pub(all) struct CacheEntry {
 
 ///|
 pub(all) struct CacheFile {
-  version : Int
+  version : Int32
   entries : Array[CacheEntry]
 }
 
@@ -14,7 +14,7 @@ pub(all) struct CacheFile {
 pub(all) struct CacheStore {
   output_dir : String
   entries : Array[CacheEntry]
-  index_by_slug : Map[String, Int]
+  index_by_slug : Map[String, Int32]
 }
 
 ///|
@@ -30,10 +30,10 @@ pub(all) suberror CacheError {
 }
 
 ///|
-pub const CACHE_VERSION : Int = 3
+pub const CACHE_VERSION : Int32 = 3
 
 ///|
-fn json_exact_uint(value : Json) -> Int raise CacheParseError {
+fn json_exact_uint(value : Json) -> Int32 raise CacheParseError {
   guard value is Number(n, ..) else {
     raise ParseFailure("expected integer version")
   }
@@ -68,7 +68,7 @@ fn parse_entry_cache(value : Json) -> CacheEntry raise CacheParseError {
   guard slug is Some(slug) && fingerprint is Some(fingerprint) else {
     raise ParseFailure("entry missing required field")
   }
-  { slug, fingerprint }
+  { slug, fingerprint, }
 }
 
 ///|
@@ -79,7 +79,7 @@ pub fn parse(source : String) -> CacheFile raise CacheParseError {
   guard root is Object(fields) else {
     raise ParseFailure("expected root object")
   }
-  let mut version : Int? = None
+  let mut version : Int32? = None
   let mut entries : Array[CacheEntry]? = None
   for key, field in fields {
     match key {
@@ -103,7 +103,7 @@ pub fn parse(source : String) -> CacheFile raise CacheParseError {
   guard entries is Some(entries) else {
     raise ParseFailure("expected 'entries' field")
   }
-  { version, entries }
+  { version, entries, }
 }
 
 ///|
@@ -131,13 +131,13 @@ pub fn cache_path(output_dir : String) -> String {
 
 ///|
 pub fn empty(output_dir : String) -> CacheStore {
-  { output_dir, entries: [], index_by_slug: Map([]) }
+  { output_dir, entries: [], index_by_slug: Map([]), }
 }
 
 ///|
 fn from_file(output_dir : String, file : CacheFile) -> CacheStore {
   let deduped : Array[CacheEntry] = []
-  let index_by_slug : Map[String, Int] = Map([])
+  let index_by_slug : Map[String, Int32] = Map([])
   for entry in file.entries {
     match index_by_slug.get(entry.slug) {
       Some(at) => deduped[at] = entry
@@ -147,7 +147,7 @@ fn from_file(output_dir : String, file : CacheFile) -> CacheStore {
       }
     }
   }
-  { output_dir, entries: deduped, index_by_slug }
+  { output_dir, entries: deduped, index_by_slug, }
 }
 
 ///|
@@ -176,16 +176,14 @@ pub fn load(output_dir : String) -> CacheStore raise CacheError {
 ///|
 /// Render a store using the same versioned payload as `save`, without writing.
 pub fn render_store(store : CacheStore) -> String {
-  render({ version: CACHE_VERSION, entries: store.entries })
+  render({ version: CACHE_VERSION, entries: store.entries, })
 }
 
 ///|
 pub fn save(store : CacheStore) -> Unit raise CacheError {
   let path = cache_path(store.output_dir)
   let payload = render_store(store)
-  try {
-    @fs.write_string_to_file(path, payload)
-  } catch {
+  @fs.write_string_to_file(path, payload) catch {
     @fs.IOError(msg) => raise WriteError(msg)
   }
 }
@@ -204,7 +202,7 @@ pub fn remember(
   slug : String,
   fingerprint : String,
 ) -> Unit {
-  let entry : CacheEntry = { slug, fingerprint }
+  let entry : CacheEntry = { slug, fingerprint, }
   match store.index_by_slug.get(slug) {
     Some(at) => store.entries[at] = entry
     None => {

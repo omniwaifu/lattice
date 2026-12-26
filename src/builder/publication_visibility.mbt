@@ -21,22 +21,28 @@ fn publication_visibility(
 fn publication_visibility_violation(
   path : String,
   source : String,
-  allow_missing_frontmatter? : Bool = false,
-  private_export? : Bool = false,
-  parsed? : ParsedSources? = None,
+  allow_missing_frontmatter~ : Bool = false,
+  private_export~ : Bool = false,
+  parsed~ : ParsedSources? = None,
 ) -> @lint.LintViolation? {
-  let (line, message) = match parse_frontmatter_cached(parsed, path, source, allow_missing_frontmatter~) {
+  let (line, message) = match
+    parse_frontmatter_cached(parsed, path, source, allow_missing_frontmatter~) {
     Err(msg) => {
       // Preserve the existing diagnostics for unrelated parse failures. They
       // still block publication in the ordinary document validation pipeline.
-      if !private_export && !(msg is @frontmatter.DuplicateField(_, "visibility")) { return None }
+      if !private_export &&
+        !(msg is @frontmatter.DuplicateField(_, "visibility")) {
+        return None
+      }
       msg.location(offset=1)
     }
     Ok(fm) => {
       let message = match publication_visibility(fm) {
         Ok(Public) => return None
         Ok(Private) => {
-          if private_export { return None }
+          if private_export {
+            return None
+          }
           "visibility: private cannot be published without an explicit audience; use a curated public source tree or an explicit export (drafts are not a privacy boundary)"
         }
         Err(message) => message
@@ -61,12 +67,20 @@ fn publication_visibility_violations(
   config : BuildConfig,
   collections : Array[CollectionSources],
   private_export~ : Bool,
-  parsed? : ParsedSources? = None,
+  parsed~ : ParsedSources? = None,
 ) -> Array[@lint.LintViolation] {
   let violations : Array[@lint.LintViolation] = []
   for collection in collections {
     for source in collection.sources {
-      if publication_visibility_violation(source.path, source.content, allow_missing_frontmatter=config.site.allow_missing_frontmatter == Some(true), private_export~, parsed~) is Some(violation) {
+      if publication_visibility_violation(
+          source.path,
+          source.content,
+          allow_missing_frontmatter=config.site.allow_missing_frontmatter ==
+            Some(true),
+          private_export~,
+          parsed~,
+        )
+        is Some(violation) {
         violations.push(violation)
       }
     }

@@ -13,7 +13,7 @@ pub(all) struct CollectionEntry {
   dir : String
   schema : String?
   template : String?
-  page_size : Int?
+  page_size : Int32?
   description : String?
   sort_order : String?
   /// Raw `exclude` list; see `@collections.parse_exclude`.
@@ -42,7 +42,7 @@ pub struct SiteConfig {
   title : String
   base_url : String
   output_dir : String?
-  page_size : Int?
+  page_size : Int32?
   description : String?
   og_image : String?
   collections_file : String?
@@ -59,7 +59,7 @@ pub struct SiteConfig {
   archive_pages : Bool?
   collections : Array[CollectionEntry]
   data_entries : Array[DataEntry]
-  feed_limit : Int?
+  feed_limit : Int32?
   site_feed_enabled : Bool?
   wikilink_aliases : Bool?
   allow_missing_frontmatter : Bool?
@@ -69,7 +69,7 @@ pub struct SiteConfig {
 
 ///|
 pub enum ConfigError {
-  InvalidLine(Int, String)
+  InvalidLine(Int32, String)
   MissingRequiredField(String)
   InvalidValue(String, String)
   MissingCollectionField(String, String)
@@ -78,7 +78,7 @@ pub enum ConfigError {
 ///|
 fn parse_assignment(
   line : String,
-  line_no : Int,
+  line_no : Int32,
 ) -> Result[(String, String), ConfigError] {
   let n = line.length()
   let mut eq = -1
@@ -102,7 +102,7 @@ fn parse_assignment(
 }
 
 ///|
-fn parse_positive_int_config(value : String) -> Int? {
+fn parse_positive_int_config(value : String) -> Int32? {
   @strutil.parse_positive_int(value)
 }
 
@@ -170,7 +170,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut title : String? = None
   let mut base_url : String? = None
   let mut output_dir : String? = None
-  let mut page_size : Int? = None
+  let mut page_size : Int32? = None
   let mut description : String? = None
   let mut og_image : String? = None
   let mut collections_file : String? = None
@@ -185,7 +185,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut root_page : String? = None
   let mut robots_txt : Bool? = None
   let mut archive_pages : Bool? = None
-  let mut feed_limit : Int? = None
+  let mut feed_limit : Int32? = None
   let mut site_feed_enabled : Bool? = None
   let mut wikilink_aliases : Bool? = None
   let mut allow_missing_frontmatter : Bool? = None
@@ -200,7 +200,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
   let mut current_collection_dir : String? = None
   let mut current_collection_schema : String? = None
   let mut current_collection_template : String? = None
-  let mut current_collection_page_size : Int? = None
+  let mut current_collection_page_size : Int32? = None
   let mut current_collection_description : String? = None
   let mut current_collection_exclude : String? = None
   let mut current_collection_recursive = false
@@ -246,7 +246,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       if in_data_block {
         match current_data_name {
           Some(n) =>
-            data_entries.push({ name: n, required: current_data_required })
+            data_entries.push({ name: n, required: current_data_required, })
           None => ()
         }
       }
@@ -296,7 +296,7 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       if in_data_block {
         match current_data_name {
           Some(n) =>
-            data_entries.push({ name: n, required: current_data_required })
+            data_entries.push({ name: n, required: current_data_required, })
           None => ()
         }
       }
@@ -321,20 +321,34 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
     match parse_assignment(raw, line_no) {
       Err(e) => return Err(e)
       Ok((key, value)) => {
-        let key = if key == "'static_allowlist'" || key == "\"static_allowlist\"" {
+        let key = if key == "'static_allowlist'" ||
+          key == "\"static_allowlist\"" {
           "static_allowlist"
         } else if key.has_prefix("\"") {
           let decoded = @json.parse(key) catch {
-            _ => return Err(InvalidLine(line_no, "invalid double-quoted key; use JSON string syntax"))
+            _ =>
+              return Err(
+                InvalidLine(
+                  line_no, "invalid double-quoted key; use JSON string syntax",
+                ),
+              )
           }
-          if decoded is String("static_allowlist") { "static_allowlist" } else { key }
+          if decoded is String("static_allowlist") {
+            "static_allowlist"
+          } else {
+            key
+          }
         } else {
           key
         }
         let string_value = parse_string_value_config(value)
 
         if key == "static_allowlist" && (in_data_block || in_collections_block) {
-          return Err(InvalidValue(key, "must be declared at top level before table blocks"))
+          return Err(
+            InvalidValue(
+              key, "must be declared at top level before table blocks",
+            ),
+          )
         }
         if in_data_block {
           // Inside [[data]] block
@@ -346,7 +360,9 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           } else if key == "required" {
             current_data_required = string_value
           } else {
-            return Err(InvalidLine(line_no, "unknown setting in [[data]]: " + key))
+            return Err(
+              InvalidLine(line_no, "unknown setting in [[data]]: " + key),
+            )
           }
         } else if in_collections_block {
           // Inside [[collections]] block
@@ -378,7 +394,10 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
             match string_value {
               "true" => current_collection_recursive = true
               "false" => current_collection_recursive = false
-              _ => return Err(InvalidValue("collections.recursive", "must be true or false"))
+              _ =>
+                return Err(
+                  InvalidValue("collections.recursive", "must be true or false"),
+                )
             }
           } else if key == "description" {
             current_collection_description = Some(string_value)
@@ -387,7 +406,9 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
           } else if key == "sort" {
             current_collection_sort = Some(string_value)
           } else {
-            return Err(InvalidLine(line_no, "unknown setting in [[collections]]: " + key))
+            return Err(
+              InvalidLine(line_no, "unknown setting in [[collections]]: " + key),
+            )
           }
           // Top-level keys
         } else if key == "title" {
@@ -460,17 +481,23 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
             return Err(InvalidValue(key, "must not be declared more than once"))
           }
           let parsed = @json.parse(value) catch {
-            _ => return Err(InvalidValue(key, "must be a JSON array of strings"))
+            _ =>
+              return Err(InvalidValue(key, "must be a JSON array of strings"))
           }
           let paths : Array[String] = []
           match parsed {
-            Array(items) => for item in items {
-              match item {
-                String(path) => paths.push(path)
-                _ => return Err(InvalidValue(key, "must be a JSON array of strings"))
+            Array(items) =>
+              for item in items {
+                match item {
+                  String(path) => paths.push(path)
+                  _ =>
+                    return Err(
+                      InvalidValue(key, "must be a JSON array of strings"),
+                    )
+                }
               }
-            }
-            _ => return Err(InvalidValue(key, "must be a JSON array of strings"))
+            _ =>
+              return Err(InvalidValue(key, "must be a JSON array of strings"))
           }
           match validate_static_allowlist(paths) {
             Err(e) => return Err(e)
@@ -544,12 +571,22 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
         } else if key == "wikilink_aliases" {
           match parse_bool_config(value) {
             Some(parsed) => wikilink_aliases = Some(parsed)
-            None => return Err(InvalidValue("wikilink_aliases", "must be true/false, yes/no, 1/0, or on/off"))
+            None =>
+              return Err(
+                InvalidValue(
+                  "wikilink_aliases", "must be true/false, yes/no, 1/0, or on/off",
+                ),
+              )
           }
         } else if key == "allow_missing_frontmatter" {
           match parse_bool_config(value) {
             Some(parsed) => allow_missing_frontmatter = Some(parsed)
-            None => return Err(InvalidValue("allow_missing_frontmatter", "must be true/false, yes/no, 1/0, or on/off"))
+            None =>
+              return Err(
+                InvalidValue(
+                  "allow_missing_frontmatter", "must be true/false, yes/no, 1/0, or on/off",
+                ),
+              )
           }
         } else if key == "require_image_alt" {
           match parse_bool_config(value) {
@@ -596,14 +633,15 @@ pub fn parse(input : String) -> Result[SiteConfig, ConfigError] {
       page_size: current_collection_page_size,
       description: current_collection_description,
       sort_order: current_collection_sort,
-          recursive: current_collection_recursive,
+      recursive: current_collection_recursive,
       exclude: current_collection_exclude,
     })
   }
   // Finalize last data block if we were in one
   if in_data_block {
     match current_data_name {
-      Some(n) => data_entries.push({ name: n, required: current_data_required })
+      Some(n) =>
+        data_entries.push({ name: n, required: current_data_required, })
       None => ()
     }
   }
@@ -676,19 +714,37 @@ fn validate_static_dir(path : String) -> Result[Unit, ConfigError] {
 /// Validate exact, canonical static-relative paths. No normalization or patterns:
 /// reject empty/dot segments, backslashes, drive/URI colons, glob metacharacters,
 /// and C0/C1 control characters. Whitespace and Unicode filenames are supported.
-pub fn validate_static_allowlist(paths : Array[String]) -> Result[Unit, ConfigError] {
+pub fn validate_static_allowlist(
+  paths : Array[String],
+) -> Result[Unit, ConfigError] {
   let seen : Map[String, Bool] = Map([])
   for path in paths {
     if seen.contains(path) {
       return Err(InvalidValue("static_allowlist", "duplicate path: " + path))
     }
-    if path.is_empty() || path.split("/").any(fn(part) {
-      part.is_empty() || part == "." || part == ".."
-    }) || path.iter().any(fn(c) {
-      c < '\u0020' || (c >= '\u007f' && c <= '\u009f') ||
-      c == '\\' || c == ':' || c == '*' || c == '?' || c == '[' || c == ']'
-    }) {
-      return Err(InvalidValue("static_allowlist", "expected a canonical relative file path without glob characters: " + path))
+    if path.is_empty() ||
+      path
+      .split("/")
+      .any(fn(part) { part.is_empty() || part == "." || part == ".." }) ||
+      path
+      .iter()
+      .any(fn(c) {
+        c < '\u0020' ||
+        (c >= '\u007f' && c <= '\u009f') ||
+        c == '\\' ||
+        c == ':' ||
+        c == '*' ||
+        c == '?' ||
+        c == '[' ||
+        c == ']'
+      }) {
+      return Err(
+        InvalidValue(
+          "static_allowlist",
+          "expected a canonical relative file path without glob characters: " +
+          path,
+        ),
+      )
     }
     seen[path] = true
   }
@@ -699,5 +755,5 @@ pub fn validate_static_allowlist(paths : Array[String]) -> Result[Unit, ConfigEr
 /// Derive a local-export rendering policy without mutating the authored config.
 /// Collection feed and sitemap generation are controlled by the output audience.
 pub fn SiteConfig::without_public_discovery(self : SiteConfig) -> SiteConfig {
-  { ..self, site_feed_enabled: Some(false), robots_txt: Some(false) }
+  { ..self, site_feed_enabled: Some(false), robots_txt: Some(false), }
 }

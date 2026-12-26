@@ -31,7 +31,9 @@ test "TOML literal title and tags reach publication and search across rebuilds" 
     let html = @fs.read_file_to_string(
       config.output_dir + "/posts/alpha/index.html",
     )
-    assert_true(html.contains("<title>Research notes | Publication Test</title>"))
+    assert_true(
+      html.contains("<title>Research notes | Publication Test</title>"),
+    )
     let index = @json.parse(
       @fs.read_file_to_string(config.output_dir + "/search-index.json"),
     )

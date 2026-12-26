@@ -167,9 +167,7 @@ test "list_error_codes includes one-line summary for each code" {
   let listing = list_error_codes()
   assert_true(listing.contains("required frontmatter field is absent"))
   assert_true(listing.contains("frontmatter value fails a schema constraint"))
-  assert_true(
-    listing.contains("frontmatter block could not be parsed"),
-  )
+  assert_true(listing.contains("frontmatter block could not be parsed"))
   assert_true(listing.contains("[[target]] resolves to no page in the index"))
   assert_true(listing.contains("DataError"))
   assert_true(listing.contains("CollectionsError"))
@@ -182,7 +180,9 @@ test "list_error_codes includes one-line summary for each code" {
 test "explain and list include opt-in image alt policy E012" {
   assert_true(list_error_codes().contains("E012  MissingImageAlt"))
   for code in ["E012", "missing_image_alt"] {
-    guard explain_error_code(code) is Some(text) else { abort("missing policy explanation") }
+    guard explain_error_code(code) is Some(text) else {
+      abort("missing policy explanation")
+    }
     assert_true(text.contains("require_image_alt=true"))
     assert_true(text.contains("alt=\"\""))
   }
@@ -201,7 +201,11 @@ test "explain and list include site configuration errors" {
 ///|
 test "publication visibility error explains the public-only limitation" {
   let explanation = explain_error_code("E015").unwrap()
-  assert_true(explanation.contains("--audience private is an explicit plaintext export, not access control."))
+  assert_true(
+    explanation.contains(
+      "--audience private is an explicit plaintext export, not access control.",
+    ),
+  )
   assert_true(explanation.contains("does not remove previously published"))
   assert_eq(explain_error_code("PublicationVisibilityError"), Some(explanation))
   assert_eq(explain_error_code("publication_visibility"), Some(explanation))
@@ -222,31 +226,55 @@ test "surplus operands and unknown options are named before any work" {
     ),
   )
   assert_eq(
-    check("check", ["vault", "extra"]).map(m => m.has_prefix("unexpected argument 'extra': lattice check takes one <content-dir>; set the output directory")),
+    check("check", ["vault", "extra"]).map(m => {
+      m.has_prefix(
+        "unexpected argument 'extra': lattice check takes one <content-dir>; set the output directory",
+      )
+    }),
     Some(true),
   )
   // Without an output directory option there is nothing to suggest.
-  assert_eq(check("init", ["a", "b"]), Some("unexpected argument 'b': lattice init takes one <name>"))
-  assert_eq(check("new", ["posts", "notes"]), Some("unexpected argument 'notes': lattice new takes one <collection>"))
-  assert_eq(check("explain", ["E004", "E014"]), Some("unexpected argument 'E014': lattice explain takes one <code>"))
+  assert_eq(
+    check("init", ["a", "b"]),
+    Some("unexpected argument 'b': lattice init takes one <name>"),
+  )
+  assert_eq(
+    check("new", ["posts", "notes"]),
+    Some("unexpected argument 'notes': lattice new takes one <collection>"),
+  )
+  assert_eq(
+    check("explain", ["E004", "E014"]),
+    Some("unexpected argument 'E014': lattice explain takes one <code>"),
+  )
   // Clap passes an unknown option through as an operand, even before the content directory.
   assert_eq(
     check("build", ["--strict-local-link", "vault"]),
-    Some("unknown option '--strict-local-link' for lattice build; run 'lattice build --help' to list its options"),
+    Some(
+      "unknown option '--strict-local-link' for lattice build; run 'lattice build --help' to list its options",
+    ),
   )
   assert_eq(
     check("build", ["vault", "-x"]),
-    Some("unknown option '-x' for lattice build; run 'lattice build --help' to list its options"),
+    Some(
+      "unknown option '-x' for lattice build; run 'lattice build --help' to list its options",
+    ),
   )
   assert_eq(
     check("build", ["vault", "--output-dir=out"]),
-    Some("give the value of '--output-dir' as a separate argument: write '--output-dir out', not '--output-dir=out'"),
+    Some(
+      "give the value of '--output-dir' as a separate argument: write '--output-dir out', not '--output-dir=out'",
+    ),
   )
-  assert_eq(check("build", ["vault", "--force=true"]), Some("'--force' is a flag and takes no value"))
+  assert_eq(
+    check("build", ["vault", "--force=true"]),
+    Some("'--force' is a flag and takes no value"),
+  )
   // Only options of the chosen subcommand are known.
   assert_eq(
     check("serve", ["vault", "--strict-wikilinks"]),
-    Some("unknown option '--strict-wikilinks' for lattice serve; run 'lattice serve --help' to list its options"),
+    Some(
+      "unknown option '--strict-wikilinks' for lattice serve; run 'lattice serve --help' to list its options",
+    ),
   )
   assert_eq(check("inventory-diff", []), None)
   assert_eq(check("missing", ["a", "b"]), None)
@@ -256,7 +284,11 @@ test "surplus operands and unknown options are named before any work" {
 test "clap retains surplus operands for the CLI diagnostic" {
   let parser = build_parser()
   let sv = @clap.SimpleValue::new("lattice")
-  let parsed = try Ok(parser.parse(sv, ["build", "vault", "out", "--bogus", "-o", "dist", "--force"])) catch {
+  let parsed = Ok(
+    parser.parse(sv, [
+      "build", "vault", "out", "--bogus", "-o", "dist", "--force",
+    ]),
+  ) catch {
     err => Err(err)
   }
   assert_true(parsed is Err(@clap.InvalidArgumentValueLength(_)))
@@ -267,7 +299,10 @@ test "clap retains surplus operands for the CLI diagnostic" {
 
 ///|
 test "explain covers output ownership and source coverage diagnostics" {
-  for code in ["E016", "W001", "W002", "E017", "source_coverage", "private_source_coverage"] {
+  for
+    code in [
+      "E016", "W001", "W002", "E017", "source_coverage", "private_source_coverage",
+    ] {
     assert_true(explain_error_code(code).unwrap().contains(code))
     assert_true(list_error_codes().contains(code))
   }

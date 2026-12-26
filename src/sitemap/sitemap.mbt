@@ -52,7 +52,7 @@ fn normalize_lastmod(raw : String?) -> String? {
 pub fn render_sitemap(
   base_url : String,
   pages : Array[@graph.GraphPage],
-  updated_dates? : Map[String, String] = Map([]),
+  updated_dates~ : Map[String, String] = Map([]),
 ) -> String {
   let buf = StringBuilder()
   buf.write_string("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")

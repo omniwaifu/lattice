@@ -152,7 +152,7 @@ fn transliterate_latin(c : Char) -> String {
 }
 
 ///|
-fn slugify(s : String, tag_route? : Bool = false) -> String {
+fn slugify(s : String, tag_route~ : Bool = false) -> String {
   let buf = StringBuilder()
   for c in s.iter() {
     if (tag_route && c is ('"' | '<' | '>' | ':' | '|' | '*')) ||
@@ -177,16 +177,20 @@ fn slugify(s : String, tag_route? : Bool = false) -> String {
   buf.to_string()
 }
 
-
 ///|
 /// Normalize each path segment independently; only the filename loses .md.
 pub fn path_to_slug(path : String) -> String {
   let parts = path.split("/").map(s => s.to_owned()).collect()
   for i = 0; i < parts.length(); i = i + 1 {
-    parts[i] = if i == parts.length() - 1 { filename_to_slug(parts[i]) }
-      else if parts[i] == "." { "-" }
-      else if parts[i] == ".." { "--" }
-      else { slugify(parts[i]) }
+    parts[i] = if i == parts.length() - 1 {
+      filename_to_slug(parts[i])
+    } else if parts[i] == "." {
+      "-"
+    } else if parts[i] == ".." {
+      "--"
+    } else {
+      slugify(parts[i])
+    }
   }
   parts.iter().join("/")
 }

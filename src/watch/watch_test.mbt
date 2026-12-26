@@ -9,33 +9,33 @@ test "diff_paths both empty" {
 
 ///|
 test "diff_paths identical single entry" {
-  let entry : @watch.SnapshotEntry = { path: "a.md", stamp: 42L }
+  let entry : @watch.SnapshotEntry = { path: "a.md", stamp: 42L, }
   assert_eq(@watch.diff_paths([entry], [entry]), [])
 }
 
 ///|
 test "diff_paths identical multiple entries" {
   let prev : Array[@watch.SnapshotEntry] = [
-    { path: "a.md", stamp: 1L },
-    { path: "b.md", stamp: 2L },
-    { path: "c.md", stamp: 3L },
+    { path: "a.md", stamp: 1L, },
+    { path: "b.md", stamp: 2L, },
+    { path: "c.md", stamp: 3L, },
   ]
   assert_eq(@watch.diff_paths(prev, prev), [])
 }
 
 ///|
 test "diff_paths stamp changed" {
-  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L }]
-  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 2L }]
+  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L, }]
+  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 2L, }]
   assert_eq(@watch.diff_paths(prev, curr), ["a.md"])
 }
 
 ///|
 test "diff_paths file added" {
-  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L }]
+  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L, }]
   let curr : Array[@watch.SnapshotEntry] = [
-    { path: "a.md", stamp: 1L },
-    { path: "b.md", stamp: 5L },
+    { path: "a.md", stamp: 1L, },
+    { path: "b.md", stamp: 5L, },
   ]
   assert_eq(@watch.diff_paths(prev, curr), ["b.md"])
 }
@@ -43,31 +43,31 @@ test "diff_paths file added" {
 ///|
 test "diff_paths file removed" {
   let prev : Array[@watch.SnapshotEntry] = [
-    { path: "a.md", stamp: 1L },
-    { path: "b.md", stamp: 2L },
+    { path: "a.md", stamp: 1L, },
+    { path: "b.md", stamp: 2L, },
   ]
-  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L }]
+  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L, }]
   assert_eq(@watch.diff_paths(prev, curr), ["b.md"])
 }
 
 ///|
 test "diff_paths prev longer trailing" {
   let prev : Array[@watch.SnapshotEntry] = [
-    { path: "a.md", stamp: 1L },
-    { path: "b.md", stamp: 2L },
-    { path: "c.md", stamp: 3L },
+    { path: "a.md", stamp: 1L, },
+    { path: "b.md", stamp: 2L, },
+    { path: "c.md", stamp: 3L, },
   ]
-  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L }]
+  let curr : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L, }]
   assert_eq(@watch.diff_paths(prev, curr), ["b.md", "c.md"])
 }
 
 ///|
 test "diff_paths curr longer trailing" {
-  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L }]
+  let prev : Array[@watch.SnapshotEntry] = [{ path: "a.md", stamp: 1L, }]
   let curr : Array[@watch.SnapshotEntry] = [
-    { path: "a.md", stamp: 1L },
-    { path: "b.md", stamp: 10L },
-    { path: "c.md", stamp: 20L },
+    { path: "a.md", stamp: 1L, },
+    { path: "b.md", stamp: 10L, },
+    { path: "c.md", stamp: 20L, },
   ]
   assert_eq(@watch.diff_paths(prev, curr), ["b.md", "c.md"])
 }
@@ -78,14 +78,14 @@ test "diff_paths mixed add remove modify" {
   // curr: a(stamp=99), c(stamp=3), d(stamp=4)
   // a: stamp changed → changed; b: removed → changed; c: added → changed; d: unchanged
   let prev : Array[@watch.SnapshotEntry] = [
-    { path: "a", stamp: 1L },
-    { path: "b", stamp: 2L },
-    { path: "d", stamp: 4L },
+    { path: "a", stamp: 1L, },
+    { path: "b", stamp: 2L, },
+    { path: "d", stamp: 4L, },
   ]
   let curr : Array[@watch.SnapshotEntry] = [
-    { path: "a", stamp: 99L },
-    { path: "c", stamp: 3L },
-    { path: "d", stamp: 4L },
+    { path: "a", stamp: 99L, },
+    { path: "c", stamp: 3L, },
+    { path: "d", stamp: 4L, },
   ]
   assert_eq(@watch.diff_paths(prev, curr), ["a", "b", "c"])
 }
@@ -94,15 +94,15 @@ test "diff_paths mixed add remove modify" {
 test "diff_paths prev empty curr nonempty" {
   let prev : Array[@watch.SnapshotEntry] = []
   let curr : Array[@watch.SnapshotEntry] = [
-    { path: "new.md", stamp: 7L },
-    { path: "other.md", stamp: 8L },
+    { path: "new.md", stamp: 7L, },
+    { path: "other.md", stamp: 8L, },
   ]
   assert_eq(@watch.diff_paths(prev, curr), ["new.md", "other.md"])
 }
 
 ///|
 test "diff_paths prev nonempty curr empty" {
-  let prev : Array[@watch.SnapshotEntry] = [{ path: "solo.md", stamp: 3L }]
+  let prev : Array[@watch.SnapshotEntry] = [{ path: "solo.md", stamp: 3L, }]
   let curr : Array[@watch.SnapshotEntry] = []
   assert_eq(@watch.diff_paths(prev, curr), ["solo.md"])
 }
@@ -110,8 +110,8 @@ test "diff_paths prev nonempty curr empty" {
 ///|
 test "diff_paths no false positives on zero stamp" {
   // stamp=0 is a valid unchanged stamp; should not be flagged
-  let prev : Array[@watch.SnapshotEntry] = [{ path: "dir/", stamp: 0L }]
-  let curr : Array[@watch.SnapshotEntry] = [{ path: "dir/", stamp: 0L }]
+  let prev : Array[@watch.SnapshotEntry] = [{ path: "dir/", stamp: 0L, }]
+  let curr : Array[@watch.SnapshotEntry] = [{ path: "dir/", stamp: 0L, }]
   assert_eq(@watch.diff_paths(prev, curr), [])
 }
 

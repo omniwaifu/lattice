@@ -1,11 +1,11 @@
 ///|
-fn page_url(page_number : Int) -> String {
+fn page_url(page_number : Int32) -> String {
   "/posts/page/" + page_number.to_string() + "/"
 }
 
 ///|
 test "pagination returns one logical page for empty input" {
-  let docs : Array[Int] = []
+  let docs : Array[Int32] = []
   let pages = @pagination.paginate(docs, 5, page_url)
   assert_eq(pages.length(), 1)
   assert_eq(pages[0].page_number, 1)

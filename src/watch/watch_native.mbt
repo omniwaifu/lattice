@@ -3,13 +3,13 @@
 extern "C" fn watch_mtime_millis_ffi(path : Bytes) -> Int64 = "lattice_watch_mtime_millis"
 
 ///|
-extern "C" fn watch_sleep_ms_ffi(ms : Int) -> Unit = "lattice_watch_sleep_ms"
+extern "C" fn watch_sleep_ms_ffi(ms : Int32) -> Unit = "lattice_watch_sleep_ms"
 
 ///|
 extern "C" fn watch_install_sigint_handler_ffi() -> Unit = "lattice_watch_install_sigint_handler"
 
 ///|
-extern "C" fn watch_interrupted_ffi() -> Int = "lattice_watch_interrupted"
+extern "C" fn watch_interrupted_ffi() -> Int32 = "lattice_watch_interrupted"
 
 ///|
 extern "C" fn watch_clear_interrupt_ffi() -> Unit = "lattice_watch_clear_interrupt"
@@ -48,7 +48,7 @@ fn mtime_millis_internal(path : String) -> Int64 {
 }
 
 ///|
-pub fn sleep_ms(ms : Int) -> Unit {
+pub fn sleep_ms(ms : Int32) -> Unit {
   watch_sleep_ms_ffi(ms)
 }
 

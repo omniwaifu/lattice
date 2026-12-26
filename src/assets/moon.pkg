@@ -1,11 +1,11 @@
 import {
-  "kurisu/lattice/src/config" @config,
-  "moonbitlang/core/debug" @debug,
-  "moonbitlang/x/fs" @fs,
-  "kurisu/lattice/src/files" @files,
-  "kurisu/lattice/src/strutil" @strutil,
+  "kurisu/lattice/src/config",
+  "moonbitlang/core/debug",
+  "moonbitlang/x/fs",
+  "kurisu/lattice/src/files",
+  "kurisu/lattice/src/strutil",
 }
 
 import {
-  "kurisu/lattice/tests/fixtures" @fixtures,
+  "kurisu/lattice/tests/fixtures",
 } for "test"

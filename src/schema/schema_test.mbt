@@ -4,7 +4,10 @@ test "integer schema rejects overflowing frontmatter with typed diagnostic" {
     name: "posts",
     fields: [{ name: "count", field_type: TInt(None, None), required: true, }],
   }
-  for raw in ["9223372036854775808", "-9223372036854775809", "18446744073709551617"] {
+  for
+    raw in [
+      "9223372036854775808", "-9223372036854775809", "18446744073709551617",
+    ] {
     for
       src in [
         "+++\ncount = " + raw + "\n+++\n",
@@ -17,7 +20,10 @@ test "integer schema rejects overflowing frontmatter with typed diagnostic" {
       assert_true(errors[0].message.contains("expected Int"))
     }
   }
-  for raw in ["2147483648", "9223372036854775807", "-9223372036854775808", "0001", "-0"] {
+  for
+    raw in [
+      "2147483648", "9223372036854775807", "-9223372036854775808", "0001", "-0",
+    ] {
     let fm = parse_frontmatter_or_fail("+++\ncount = " + raw + "\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 0)
   }
@@ -41,7 +47,9 @@ test "Date schema rejects nonexistent leap days with typed diagnostic" {
       assert_eq(errors[0].field, "date")
       assert_eq(
         errors[0].message,
-        "expected Date but got incompatible value: found the text \"" + raw + "\"",
+        "expected Date but got incompatible value: found the text \"" +
+        raw +
+        "\"",
       )
     }
   }
@@ -56,11 +64,11 @@ fn sample_schema() -> @schema.Schema {
   {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(None, None), required: true },
-      { name: "date", field_type: TDate(None, None), required: true },
-      { name: "published", field_type: TBool, required: true },
-      { name: "order", field_type: TInt(None, None), required: false },
-      { name: "tags", field_type: TArray(TString(None, None)), required: true },
+      { name: "title", field_type: TString(None, None), required: true, },
+      { name: "date", field_type: TDate(None, None), required: true, },
+      { name: "published", field_type: TBool, required: true, },
+      { name: "order", field_type: TInt(None, None), required: false, },
+      { name: "tags", field_type: TArray(TString(None, None)), required: true, },
       {
         name: "summary",
         field_type: TOptional(TString(None, None)),
@@ -149,7 +157,7 @@ test "schema accepts valid date field" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "published_at", field_type: TDate(None, None), required: true },
+      { name: "published_at", field_type: TDate(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -164,7 +172,7 @@ test "schema rejects invalid date string format with typed error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "published_at", field_type: TDate(None, None), required: true },
+      { name: "published_at", field_type: TDate(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -370,7 +378,7 @@ test "TEnum in full schema validation" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(None, None), required: true },
+      { name: "title", field_type: TString(None, None), required: true, },
       {
         name: "status",
         field_type: TEnum(["draft", "published", "archived"]),
@@ -398,7 +406,7 @@ test "TEnum in full schema validation" {
 test "TEnum empty allowed set always fails" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "status", field_type: TEnum([]), required: true }],
+    fields: [{ name: "status", field_type: TEnum([]), required: true, }],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "status = \"any\"\n" + "+++\n")
   let errors = @schema.validate(fm, schema)
@@ -411,7 +419,7 @@ test "TEnum empty allowed set always fails" {
 test "TUrl accepts https URL" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"https://example.com\"\n" + "+++\n",
@@ -424,7 +432,7 @@ test "TUrl accepts https URL" {
 test "TUrl accepts http URL" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"http://example.com/path\"\n" + "+++\n",
@@ -437,7 +445,7 @@ test "TUrl accepts http URL" {
 test "TUrl accepts relative URL" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"/relative/path\"\n" + "+++\n",
@@ -450,7 +458,7 @@ test "TUrl accepts relative URL" {
 test "TUrl rejects empty string" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"\"\n" + "+++\n",
@@ -465,7 +473,7 @@ test "TUrl rejects empty string" {
 test "TUrl rejects plain text" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"not-a-url\"\n" + "+++\n",
@@ -480,7 +488,7 @@ test "TUrl rejects plain text" {
 test "TUrl rejects ftp URL" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "canonical_url", field_type: TUrl, required: true }],
+    fields: [{ name: "canonical_url", field_type: TUrl, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "canonical_url = \"ftp://example.com\"\n" + "+++\n",
@@ -495,7 +503,7 @@ test "TUrl rejects ftp URL" {
 test "TOptional(TUrl) absent field produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "og_url", field_type: TOptional(TUrl), required: false }],
+    fields: [{ name: "og_url", field_type: TOptional(TUrl), required: false, }],
   }
   let fm = parse_frontmatter_or_fail("+++\n+++\n")
   let errors = @schema.validate(fm, schema)
@@ -507,8 +515,8 @@ test "schema with canonical_url:Url rejects invalid value" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(None, None), required: true },
-      { name: "canonical_url", field_type: TUrl, required: true },
+      { name: "title", field_type: TString(None, None), required: true, },
+      { name: "canonical_url", field_type: TUrl, required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -527,7 +535,7 @@ test "schema with canonical_url:Url rejects invalid value" {
 test "TSlug accepts valid slug" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"my-category\"\n" + "+++\n",
@@ -540,7 +548,7 @@ test "TSlug accepts valid slug" {
 test "TSlug accepts simple lowercase slug" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"hello\"\n" + "+++\n",
@@ -553,7 +561,7 @@ test "TSlug accepts simple lowercase slug" {
 test "TSlug accepts numeric slug" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"2026\"\n" + "+++\n",
@@ -566,7 +574,7 @@ test "TSlug accepts numeric slug" {
 test "TSlug accepts hyphenated slug" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"my-cool-post-2026\"\n" + "+++\n",
@@ -579,7 +587,7 @@ test "TSlug accepts hyphenated slug" {
 test "TSlug rejects slug with spaces" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"not a slug\"\n" + "+++\n",
@@ -598,7 +606,7 @@ test "TSlug rejects slug with spaces" {
 test "TSlug rejects empty string" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "category = \"\"\n" + "+++\n")
   let errors = @schema.validate(fm, schema)
@@ -615,7 +623,7 @@ test "TSlug rejects empty string" {
 test "TSlug rejects uppercase letters" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"My-Post\"\n" + "+++\n",
@@ -634,7 +642,7 @@ test "TSlug rejects uppercase letters" {
 test "TSlug rejects special characters" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "category = \"hello_world!\"\n" + "+++\n",
@@ -647,7 +655,7 @@ test "TSlug rejects special characters" {
 test "TSlug rejects non-string values" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "category", field_type: TSlug, required: true }],
+    fields: [{ name: "category", field_type: TSlug, required: true, }],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "category = 42\n" + "+++\n")
   let errors = @schema.validate(fm, schema)
@@ -661,7 +669,7 @@ test "TOptional(TSlug) absent field produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "category", field_type: TOptional(TSlug), required: false },
+      { name: "category", field_type: TOptional(TSlug), required: false, },
     ],
   }
   let fm = parse_frontmatter_or_fail("+++\n+++\n")
@@ -674,7 +682,7 @@ test "TOptional(TSlug) accepts valid slug when present" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "category", field_type: TOptional(TSlug), required: false },
+      { name: "category", field_type: TOptional(TSlug), required: false, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -690,7 +698,7 @@ test "TOptional(TSlug) accepts valid slug when present" {
 test "TRef structural validation accepts valid slug string" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "related_post = \"my-post\"\n" + "+++\n",
@@ -703,7 +711,7 @@ test "TRef structural validation accepts valid slug string" {
 test "TRef structural validation rejects non-string values" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "related_post = 42\n" + "+++\n")
   let errors = @schema.validate(fm, schema)
@@ -716,7 +724,7 @@ test "TRef structural validation rejects non-string values" {
 test "TRef structural validation rejects invalid slug format" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "related_post = \"Not A Slug\"\n" + "+++\n",
@@ -732,7 +740,7 @@ test "TRef with collection constraint structural validation accepts valid slug" 
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_post", field_type: TRef(Some("blog")), required: true },
+      { name: "related_post", field_type: TRef(Some("blog")), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -763,7 +771,7 @@ test "TOptional(TRef) absent field produces no error" {
 test "validate_refs: slug present in page index produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "related_post = \"my-post\"\n" + "+++\n",
@@ -778,7 +786,7 @@ test "validate_refs: slug present in page index produces no error" {
 test "validate_refs: slug absent from page index produces error" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "related_post = \"missing-post\"\n" + "+++\n",
@@ -798,7 +806,7 @@ test "validate_refs: collection constraint satisfied produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_post", field_type: TRef(Some("blog")), required: true },
+      { name: "related_post", field_type: TRef(Some("blog")), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -815,7 +823,7 @@ test "validate_refs: slug in wrong collection produces error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_post", field_type: TRef(Some("blog")), required: true },
+      { name: "related_post", field_type: TRef(Some("blog")), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -836,8 +844,8 @@ test "validate_refs: non-TRef fields are ignored" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(None, None), required: true },
-      { name: "related_post", field_type: TRef(None), required: true },
+      { name: "title", field_type: TString(None, None), required: true, },
+      { name: "related_post", field_type: TRef(None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -876,8 +884,8 @@ test "validate_refs: multiple TRef fields report all broken refs" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_post", field_type: TRef(None), required: true },
-      { name: "featured_post", field_type: TRef(None), required: true },
+      { name: "related_post", field_type: TRef(None), required: true, },
+      { name: "featured_post", field_type: TRef(None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -900,7 +908,7 @@ test "field_type_name reports Ref for TRef(None)" {
   // Verify TRef(None) structural validation passes with a valid slug string
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "related_post", field_type: TRef(None), required: true }],
+    fields: [{ name: "related_post", field_type: TRef(None), required: true, }],
   }
   let fm = parse_frontmatter_or_fail(
     "+++\n" + "related_post = \"valid-slug\"\n" + "+++\n",
@@ -915,7 +923,7 @@ test "field_type_name reports Ref[collection] for TRef(Some)" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_post", field_type: TRef(Some("blog")), required: true },
+      { name: "related_post", field_type: TRef(Some("blog")), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "related_post = 42\n" + "+++\n")
@@ -931,7 +939,7 @@ test "validate_refs: TArray(TRef(None)) all slugs present produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_posts", field_type: TArray(TRef(None)), required: true },
+      { name: "related_posts", field_type: TArray(TRef(None)), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -950,7 +958,7 @@ test "validate_refs: TArray(TRef(None)) one slug missing produces one error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_posts", field_type: TArray(TRef(None)), required: true },
+      { name: "related_posts", field_type: TArray(TRef(None)), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1023,7 +1031,11 @@ test "validate_refs: TArray(TRef(None)) empty array produces no error" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_posts", field_type: TArray(TRef(None)), required: false },
+      {
+        name: "related_posts",
+        field_type: TArray(TRef(None)),
+        required: false,
+      },
     ],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "related_posts = []\n" + "+++\n")
@@ -1037,7 +1049,7 @@ test "validate_refs: TArray(TRef(None)) all slugs missing produces errors for ea
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "related_posts", field_type: TArray(TRef(None)), required: true },
+      { name: "related_posts", field_type: TArray(TRef(None)), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1071,7 +1083,7 @@ test "validate_refs: TArray(TRef(None)) all slugs missing produces errors for ea
 test "TInt(None, None) validates any integer" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "count", field_type: TInt(None, None), required: true }],
+    fields: [{ name: "count", field_type: TInt(None, None), required: true, }],
   }
   let fm_neg = parse_frontmatter_or_fail("+++\n" + "count = -999\n" + "+++\n")
   let fm_zero = parse_frontmatter_or_fail("+++\n" + "count = 0\n" + "+++\n")
@@ -1086,7 +1098,7 @@ test "TInt(Some(1), None) rejects 0 and accepts 1 and above" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "priority", field_type: TInt(Some(1), None), required: true },
+      { name: "priority", field_type: TInt(Some(1), None), required: true, },
     ],
   }
   let fm_zero = parse_frontmatter_or_fail("+++\n" + "priority = 0\n" + "+++\n")
@@ -1110,7 +1122,7 @@ test "TInt(None, Some(100)) rejects 101 and accepts 100 and below" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "score", field_type: TInt(None, Some(100)), required: true },
+      { name: "score", field_type: TInt(None, Some(100)), required: true, },
     ],
   }
   let fm_over = parse_frontmatter_or_fail("+++\n" + "score = 101\n" + "+++\n")
@@ -1136,7 +1148,7 @@ test "TInt(Some(1), Some(100)) rejects 0 and 101, accepts 50" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "percent", field_type: TInt(Some(1), Some(100)), required: true },
+      { name: "percent", field_type: TInt(Some(1), Some(100)), required: true, },
     ],
   }
   let fm_under = parse_frontmatter_or_fail("+++\n" + "percent = 0\n" + "+++\n")
@@ -1209,7 +1221,7 @@ test "TInt bounds rejects non-integer values" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "count", field_type: TInt(Some(1), Some(100)), required: true },
+      { name: "count", field_type: TInt(Some(1), Some(100)), required: true, },
     ],
   }
   let fm_str = parse_frontmatter_or_fail(
@@ -1227,7 +1239,7 @@ test "TInt bounds rejects non-integer values" {
 test "TDate(None, None) accepts any valid date" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "date", field_type: TDate(None, None), required: true }],
+    fields: [{ name: "date", field_type: TDate(None, None), required: true, }],
   }
   let fm_early = parse_frontmatter_or_fail(
     "+++\n" + "date = 2019-01-01\n" + "+++\n",
@@ -1464,7 +1476,9 @@ test "TDate bounds rejects non-date values" {
 test "TFloat(None, None) validates any float" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "rating", field_type: TFloat(None, None), required: true }],
+    fields: [
+      { name: "rating", field_type: TFloat(None, None), required: true, },
+    ],
   }
   let fm_neg = parse_frontmatter_or_fail(
     "+++\n" + "rating = -999.5\n" + "+++\n",
@@ -1525,7 +1539,7 @@ test "TFloat(Some(0.0), None) accepts 0.5, rejects -0.1" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "rating", field_type: TFloat(Some(0.0), None), required: true },
+      { name: "rating", field_type: TFloat(Some(0.0), None), required: true, },
     ],
   }
   let fm_ok = parse_frontmatter_or_fail("+++\n" + "rating = 0.5\n" + "+++\n")
@@ -1547,7 +1561,7 @@ test "TFloat(None, Some(10.0)) rejects 10.1, accepts 9.99" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "score", field_type: TFloat(None, Some(10.0)), required: true },
+      { name: "score", field_type: TFloat(None, Some(10.0)), required: true, },
     ],
   }
   let fm_ok = parse_frontmatter_or_fail("+++\n" + "score = 9.99\n" + "+++\n")
@@ -1626,7 +1640,9 @@ test "TFloat rejects non-float values" {
 test "TString(None, None) accepts any string" {
   let schema : @schema.Schema = {
     name: "posts",
-    fields: [{ name: "title", field_type: TString(None, None), required: true }],
+    fields: [
+      { name: "title", field_type: TString(None, None), required: true, },
+    ],
   }
   let fm_short = parse_frontmatter_or_fail(
     "+++\n" + "title = \"hi\"\n" + "+++\n",
@@ -1647,7 +1663,7 @@ test "TString(Some(5), None) accepts \"hello\" (5 chars), rejects \"hi\" (2 char
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(Some(5), None), required: true },
+      { name: "title", field_type: TString(Some(5), None), required: true, },
     ],
   }
   let fm_ok = parse_frontmatter_or_fail(
@@ -1670,7 +1686,7 @@ test "TString(None, Some(10)) accepts \"hello\" (5 chars), rejects \"hello world
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "excerpt", field_type: TString(None, Some(10)), required: true },
+      { name: "excerpt", field_type: TString(None, Some(10)), required: true, },
     ],
   }
   let fm_ok = parse_frontmatter_or_fail(
@@ -1693,7 +1709,7 @@ test "TString(Some(5), Some(10)) accepts 5-10 chars, rejects 2 and 13" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(Some(5), Some(10)), required: true },
+      { name: "title", field_type: TString(Some(5), Some(10)), required: true, },
     ],
   }
   // Accepts at boundary
@@ -1777,7 +1793,7 @@ test "TString bounds rejects non-string values" {
   let schema : @schema.Schema = {
     name: "posts",
     fields: [
-      { name: "title", field_type: TString(Some(5), Some(10)), required: true },
+      { name: "title", field_type: TString(Some(5), Some(10)), required: true, },
     ],
   }
   let fm_int = parse_frontmatter_or_fail("+++\n" + "title = 42\n" + "+++\n")
@@ -1793,7 +1809,7 @@ test "TDateTime(None, None) accepts valid ISO 8601 datetime with Z" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1808,7 +1824,7 @@ test "TDateTime(None, None) accepts datetime with positive timezone offset" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1823,7 +1839,7 @@ test "TDateTime(None, None) accepts datetime with negative timezone offset" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1838,7 +1854,7 @@ test "TDateTime(None, None) accepts datetime without timezone" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1853,7 +1869,7 @@ test "TDateTime rejects date-only string" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1870,7 +1886,7 @@ test "TDateTime rejects invalid datetime format" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1887,7 +1903,7 @@ test "TDateTime rejects datetime missing seconds" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1903,7 +1919,7 @@ test "TDateTime rejects invalid hour (25:00:00)" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail(
@@ -1918,7 +1934,7 @@ test "TDateTime rejects non-string values" {
   let schema : @schema.Schema = {
     name: "events",
     fields: [
-      { name: "starts_at", field_type: TDateTime(None, None), required: true },
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
     ],
   }
   let fm = parse_frontmatter_or_fail("+++\n" + "starts_at = 42\n" + "+++\n")
@@ -2138,11 +2154,7 @@ test "TString bounds count Unicode scalar values rather than UTF-16 code units" 
   let schema : @schema.Schema = {
     name: "notes",
     fields: [
-      {
-        name: "title",
-        field_type: TString(Some(2), Some(3)),
-        required: true,
-      },
+      { name: "title", field_type: TString(Some(2), Some(3)), required: true, },
     ],
   }
   let ok_fm = parse_frontmatter_or_fail("+++\ntitle = \"🌱🌿\"\n+++\n")
@@ -2153,7 +2165,9 @@ test "TString bounds count Unicode scalar values rather than UTF-16 code units" 
   assert_eq(short_errors.length(), 1)
   assert_true(short_errors[0].message.contains("got length 1"))
 
-  let long_fm = parse_frontmatter_or_fail("+++\ntitle = \"🌱🌿🍀🌳\"\n+++\n")
+  let long_fm = parse_frontmatter_or_fail(
+    "+++\ntitle = \"🌱🌿🍀🌳\"\n+++\n",
+  )
   let long_errors = @schema.validate(long_fm, schema)
   assert_eq(long_errors.length(), 1)
   assert_true(long_errors[0].message.contains("got length 4"))
@@ -2163,28 +2177,21 @@ test "TString bounds count Unicode scalar values rather than UTF-16 code units" 
 test "TUrl rejects bare schemes, protocol-relative URLs, and whitespace" {
   let schema : @schema.Schema = {
     name: "links",
-    fields: [{ name: "url", field_type: TUrl, required: true }],
+    fields: [{ name: "url", field_type: TUrl, required: true, }],
   }
-  for bad in [
-    "http://",
-    "https://",
-    "http:///path",
-    "https://?query",
-    "https://#frag",
-    "//evil.example/path",
-    "https://example.com/has space",
-    "/has space",
-  ] {
+  for
+    bad in [
+      "http://", "https://", "http:///path", "https://?query", "https://#frag", "//evil.example/path",
+      "https://example.com/has space", "/has space",
+    ] {
     let fm = parse_frontmatter_or_fail("+++\nurl = \"" + bad + "\"\n+++\n")
     let errors = @schema.validate(fm, schema)
     assert_eq(errors.length(), 1)
   }
-  for good in [
-    "https://example.com",
-    "http://localhost:4321/path",
-    "/posts/hello/",
-    "/",
-  ] {
+  for
+    good in [
+      "https://example.com", "http://localhost:4321/path", "/posts/hello/", "/",
+    ] {
     let fm = parse_frontmatter_or_fail("+++\nurl = \"" + good + "\"\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 0)
   }
@@ -2194,13 +2201,16 @@ test "TUrl rejects bare schemes, protocol-relative URLs, and whitespace" {
 test "TRef accepts recursive collection slugs and rejects malformed paths" {
   let schema : @schema.Schema = {
     name: "notes",
-    fields: [{ name: "target", field_type: TRef(None), required: true }],
+    fields: [{ name: "target", field_type: TRef(None), required: true, }],
   }
   for good in ["my-post", "guides/setup", "cloud/k8s/index"] {
     let fm = parse_frontmatter_or_fail("+++\ntarget = \"" + good + "\"\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 0, msg=good)
   }
-  for bad in ["", "/guides/setup", "guides/setup/", "guides//setup", "guides/../setup", "Not A Slug"] {
+  for
+    bad in [
+      "", "/guides/setup", "guides/setup/", "guides//setup", "guides/../setup", "Not A Slug",
+    ] {
     let fm = parse_frontmatter_or_fail("+++\ntarget = \"" + bad + "\"\n+++\n")
     assert_eq(@schema.validate(fm, schema).length(), 1, msg=bad)
   }
@@ -2208,8 +2218,13 @@ test "TRef accepts recursive collection slugs and rejects malformed paths" {
 
 ///|
 test "builder metadata type checks also apply to undeclared or redefined fields" {
-  let empty : @schema.Schema = {name: "pages", fields: []}
-  let other : @schema.Schema = {name: "projects", fields: [{name: "draft", field_type: TString(None, None), required: false}]}
+  let empty : @schema.Schema = { name: "pages", fields: [], }
+  let other : @schema.Schema = {
+    name: "projects",
+    fields: [
+      { name: "draft", field_type: TString(None, None), required: false, },
+    ],
+  }
   for raw in ["yes", "Yes", "on", "1", "y", "\"true\"", "'true'"] {
     let fm = parse_frontmatter_or_fail("---\ndraft: " + raw + "\n---\n")
     for schema in [empty, other] {
@@ -2218,7 +2233,16 @@ test "builder metadata type checks also apply to undeclared or redefined fields"
       assert_eq(errors[0].field, "draft")
     }
   }
-  for (field, raw) in [("toc", "yes"), ("toc_depth", "two"), ("weight", "0.5"), ("template", "true"), ("redirect_from", "/old/"), ("redirect_from", "[/old/, 2]"), ("og_image", "true")] {
+  for
+    (field, raw) in [
+      ("toc", "yes"),
+      ("toc_depth", "two"),
+      ("weight", "0.5"),
+      ("template", "true"),
+      ("redirect_from", "/old/"),
+      ("redirect_from", "[/old/, 2]"),
+      ("og_image", "true"),
+    ] {
     let fm = parse_frontmatter_or_fail("---\n" + field + ": " + raw + "\n---\n")
     assert_eq(@schema.validate(fm, empty).map(e => e.field), [field])
   }
@@ -2226,11 +2250,16 @@ test "builder metadata type checks also apply to undeclared or redefined fields"
 
 ///|
 test "Url fields reject raw HTML delimiters and accept percent encoding" {
-  let schema : @schema.Schema = { name: "posts", fields: [{name: "link", field_type: TUrl, required: true}] }
+  let schema : @schema.Schema = {
+    name: "posts",
+    fields: [{ name: "link", field_type: TUrl, required: true, }],
+  }
   for url in ["https://example.test/a\"b", "/path<part>", "/\\host"] {
     let fm = parse_frontmatter_or_fail("---\nlink: '" + url + "'\n---\n")
     assert_eq(@schema.validate(fm, schema).map(e => e.field), ["link"])
   }
-  let good = parse_frontmatter_or_fail("---\nlink: https://example.test/a%22b?x=1&y=2\n---\n")
+  let good = parse_frontmatter_or_fail(
+    "---\nlink: https://example.test/a%22b?x=1&y=2\n---\n",
+  )
   assert_eq(@schema.validate(good, schema).length(), 0)
 }

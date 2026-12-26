@@ -30,10 +30,10 @@ pub(all) struct CliOptions {
   local_links : Bool
   force_rebuild : Bool
   watch_mode : Bool
-  watch_interval_ms : Int
+  watch_interval_ms : Int32
   include_drafts : Bool
   serve_mode : Bool
-  serve_port : Int
+  serve_port : Int32
   previous_sitemap : String?
 }
 
@@ -55,7 +55,7 @@ fn print_setup_diagnostic(
   kind : @lint.ViolationType,
   path : String,
   d : @diagnostic.Diagnostic,
-  inventory_json? : Bool = false,
+  inventory_json~ : Bool = false,
 ) -> Unit {
   if inventory_json {
     println(
@@ -95,8 +95,8 @@ fn cli_warning(message : String) -> @diagnostic.Diagnostic {
 fn with_path(
   d : @diagnostic.Diagnostic,
   path : String?,
-  line : Int?,
-  column : Int?,
+  line : Int32?,
+  column : Int32?,
 ) -> @diagnostic.Diagnostic {
   {
     kind: d.kind,
@@ -237,7 +237,9 @@ fn build_parser() -> @clap.Parser {
             help="Explicit export audience: public selection or private local memory",
           ),
           "drafts": @clap.Arg::flag(help="Include draft posts in the build"),
-          "strict-local-links": @clap.Arg::flag(help="Validate ordinary local Markdown URLs before publishing"),
+          "strict-local-links": @clap.Arg::flag(
+            help="Validate ordinary local Markdown URLs before publishing",
+          ),
           "strict-wikilinks": @clap.Arg::flag(
             help="Reject unresolved wiki page and fragment targets before publishing",
           ),
@@ -287,7 +289,9 @@ fn build_parser() -> @clap.Parser {
             help="Explicit export audience: public selection or private local memory",
           ),
           "drafts": @clap.Arg::flag(help="Include draft posts in the check"),
-          "local-links": @clap.Arg::flag(help="Audit ordinary local Markdown URLs against the publication plan (the default)"),
+          "local-links": @clap.Arg::flag(
+            help="Audit ordinary local Markdown URLs against the publication plan (the default)",
+          ),
           "no-local-links": @clap.Arg::flag(help="Skip the local link audit"),
           "previous-sitemap": @clap.Arg::named(
             nargs=One,
@@ -605,8 +609,8 @@ fn safe_get_one(sv : @clap.SimpleValue, name : String) -> String? {
 fn cli_options_from_clap(
   sv : @clap.SimpleValue,
   subcmd_name : String,
-  watch_interval_ms : Int,
-  serve_port : Int,
+  watch_interval_ms : Int32,
+  serve_port : Int32,
 ) -> CliOptions {
   let content_dir = if sv.positional_args.length() > 0 {
     sv.positional_args[0]
@@ -681,7 +685,7 @@ fn cli_options_from_clap(
         },
       }
     }
-    "serve" | "dev" => {
+    "serve" | "dev" =>
       {
         content_dir,
         output_dir,
@@ -699,7 +703,6 @@ fn cli_options_from_clap(
         serve_port,
         previous_sitemap: None,
       }
-    }
     _ =>
       {
         content_dir,
@@ -834,8 +837,8 @@ fn load_inline_collections(
 ///|
 fn load_cli_state(
   options : CliOptions,
-  inventory_json? : Bool = false,
-) -> Result[CliState, Int] {
+  inventory_json~ : Bool = false,
+) -> Result[CliState, Int32] {
   let effective_config_path = match options.config_path {
     Some(path) => path
     None => options.content_dir + "/lattice.conf"
@@ -1006,21 +1009,33 @@ fn run_once(
   check_json : Bool,
   strict_wikilinks : Bool,
   local_links : Bool,
-  fresh_output? : Bool = false,
-  audience? : @builder.Audience? = None,
-  previous_sitemap? : String? = None,
-) -> Int {
+  fresh_output~ : Bool = false,
+  audience~ : @builder.Audience? = None,
+  previous_sitemap~ : String? = None,
+) -> Int32 {
   let start_ms = @watch.current_millis()
   if check_mode {
-    let lint_result = @builder.check(build_config, local_links~, audience~, previous_sitemap~)
+    let lint_result = @builder.check(
+      build_config,
+      local_links~,
+      audience~,
+      previous_sitemap~,
+    )
     if check_json {
-      println(@lint.format_violations_json(lint_result, include_messages=audience == Some(@builder.Private)))
+      println(
+        @lint.format_violations_json(
+          lint_result,
+          include_messages=audience == Some(@builder.Private),
+        ),
+      )
       return if @lint.has_violations(lint_result) { 1 } else { 0 }
     }
     println("[lattice] checking " + build_config.content_dir)
     for warning in lint_result.warnings {
       let location = if warning.path == "" { "" } else { warning.path + ": " }
-      println("[lattice] warning[" + warning.code + "]: " + location + warning.message)
+      println(
+        "[lattice] warning[" + warning.code + "]: " + location + warning.message,
+      )
     }
     let mut i = 0
     while i < lint_result.violations.length() {
@@ -1045,7 +1060,8 @@ fn run_once(
     let cache_store = if fresh_output || audience != None {
       @cache.empty(build_config.output_dir)
     } else {
-      match (try Ok(@cache.load(build_config.output_dir)) catch { err => Err(err) }) {
+      match
+        (Ok(@cache.load(build_config.output_dir)) catch { err => Err(err) }) {
         Ok(store) => store
         Err(err) => {
           print_diagnostic_main(
@@ -1060,7 +1076,14 @@ fn run_once(
         }
       }
     }
-    let result = @builder.build(build_config, cache_store, strict_wikilinks~, strict_local_links=local_links, fresh_output~, audience~)
+    let result = @builder.build(
+      build_config,
+      cache_store,
+      strict_wikilinks~,
+      strict_local_links=local_links,
+      fresh_output~,
+      audience~,
+    )
     // Print accumulated progress messages
     let mut mi = 0
     while mi < result.messages.length() {
@@ -1265,19 +1288,39 @@ pub fn list_error_codes() -> String {
   buf.write_string(
     "  E011  IOError                     — file read/write failed (permissions, missing path)\n",
   )
-  buf.write_string("  E012  MissingImageAlt             — opt-in Markdown image alt-text policy\n")
+  buf.write_string(
+    "  E012  MissingImageAlt             — opt-in Markdown image alt-text policy\n",
+  )
   buf.write_string(
     "  E013  ConfigError                 — site configuration is invalid\n",
   )
-  buf.write_string("  E014  BrokenLocalLink             — local URL audit failed\n")
-  buf.write_string("  E015  PublicationVisibilityError  — private or invalid publication visibility\n")
-  buf.write_string("  E016  OutputConflict              — output path already has another owner\n")
-  buf.write_string("  W001  DuplicateRedirect           — multiple pages claim a redirect\n")
-  buf.write_string("  W002  GenerationSkipped           — validation errors prevented index generation\n")
-  buf.write_string("  W003  ChecksSkipped               — errors kept some links or pages from being checked\n")
-  buf.write_string("  E017  UnclosedComment             — an unclosed %% comment hides the rest of a note\n")
-  buf.write_string("  E018  MissingPreviousUrl          — a previously published URL would no longer exist\n")
-  buf.write_string("  source_coverage / private_source_coverage — nested source directory was not inspected\n")
+  buf.write_string(
+    "  E014  BrokenLocalLink             — local URL audit failed\n",
+  )
+  buf.write_string(
+    "  E015  PublicationVisibilityError  — private or invalid publication visibility\n",
+  )
+  buf.write_string(
+    "  E016  OutputConflict              — output path already has another owner\n",
+  )
+  buf.write_string(
+    "  W001  DuplicateRedirect           — multiple pages claim a redirect\n",
+  )
+  buf.write_string(
+    "  W002  GenerationSkipped           — validation errors prevented index generation\n",
+  )
+  buf.write_string(
+    "  W003  ChecksSkipped               — errors kept some links or pages from being checked\n",
+  )
+  buf.write_string(
+    "  E017  UnclosedComment             — an unclosed %% comment hides the rest of a note\n",
+  )
+  buf.write_string(
+    "  E018  MissingPreviousUrl          — a previously published URL would no longer exist\n",
+  )
+  buf.write_string(
+    "  source_coverage / private_source_coverage — nested source directory was not inspected\n",
+  )
   buf.write_string("\n")
   buf.write_string(
     "Run `lattice explain <code>` for a full explanation of any code.",
@@ -1296,15 +1339,41 @@ pub fn list_error_codes() -> String {
 pub fn explain_error_code(code : String) -> String? {
   // Normalize: trim, lowercase, remove underscores so both
   // "BrokenWikilink" and "broken_wikilink" map to "brokenwikilink"
-  let normalized = code.trim().to_lower().replace_all(old="_", new="").to_owned()
+  let normalized = code
+    .trim()
+    .to_lower()
+    .replace_all(old="_", new="")
+    .to_owned()
   match normalized {
-    "e016" | "outputconflict" => Some("E016  OutputConflict  [error]\nChoose a unique output path. Redirects may only claim an unoccupied route.")
-    "w001" | "duplicateredirect" => Some("W001  DuplicateRedirect  [warning]\nMultiple pages claim the same redirect. The first source path in lexical order owns it.")
-    "w002" | "generationskipped" => Some("W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.")
-    "w003" | "checksskipped" => Some("W003  ChecksSkipped  [warning]\nThe reported errors kept some links, headings or generated pages from being checked.\nLinks that depend on a note with errors are not reported as broken until that note is fixed.\nFix the reported errors and run check again; it may then report more problems.")
-    "e017" | "unclosedcomment" => Some("E017  UnclosedComment  [error in check, warning in build]\nAn Obsidian %% comment has no closing %%, so everything after it is hidden and not published. Close the comment with %%. A literal %% in prose needs a code span.")
-    "e018" | "missingpreviousurl" => Some("E018  MissingPreviousUrl  [error]\nA URL listed in the file given to check --previous-sitemap has no page, file or redirect in the site as it would be built now.\nAdd its path to redirect_from in the note that replaces it, for example redirect_from: [/posts/old-name/].\nIf the page was retired on purpose, delete its entry from the list. Only paths are compared, and nothing is fetched.")
-    "sourcecoverage" | "privatesourcecoverage" => Some(code + "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.")
+    "e016" | "outputconflict" =>
+      Some(
+        "E016  OutputConflict  [error]\nChoose a unique output path. Redirects may only claim an unoccupied route.",
+      )
+    "w001" | "duplicateredirect" =>
+      Some(
+        "W001  DuplicateRedirect  [warning]\nMultiple pages claim the same redirect. The first source path in lexical order owns it.",
+      )
+    "w002" | "generationskipped" =>
+      Some(
+        "W002  GenerationSkipped  [warning]\nResolve the reported validation errors to prepare indexes and feeds.",
+      )
+    "w003" | "checksskipped" =>
+      Some(
+        "W003  ChecksSkipped  [warning]\nThe reported errors kept some links, headings or generated pages from being checked.\nLinks that depend on a note with errors are not reported as broken until that note is fixed.\nFix the reported errors and run check again; it may then report more problems.",
+      )
+    "e017" | "unclosedcomment" =>
+      Some(
+        "E017  UnclosedComment  [error in check, warning in build]\nAn Obsidian %% comment has no closing %%, so everything after it is hidden and not published. Close the comment with %%. A literal %% in prose needs a code span.",
+      )
+    "e018" | "missingpreviousurl" =>
+      Some(
+        "E018  MissingPreviousUrl  [error]\nA URL listed in the file given to check --previous-sitemap has no page, file or redirect in the site as it would be built now.\nAdd its path to redirect_from in the note that replaces it, for example redirect_from: [/posts/old-name/].\nIf the page was retired on purpose, delete its entry from the list. Only paths are compared, and nothing is fetched.",
+      )
+    "sourcecoverage" | "privatesourcecoverage" =>
+      Some(
+        code +
+        "  [warning]\nNested Markdown may be omitted. Configure the intended directory or enable recursive collection discovery.",
+      )
     "e001" | "missingrequiredfrontmatter" =>
       Some(
         "E001  MissingRequiredFrontmatter  [error]\n\n" +
@@ -1501,41 +1570,44 @@ pub fn explain_error_code(code : String) -> String? {
         "    Error: cannot write to './dist/index.html': Permission denied\n" +
         "    → E011: output directory is not writable",
       )
-    "e012" | "missingimagealt" => Some(
-      "E012  MissingImageAlt  [error]\n\n" +
-      "  With require_image_alt=true, Markdown images need nonblank descriptive alt text.\n" +
-      "  Write ![Description](url). For intentional decoration use\n" +
-      "  {{< image src=\"/image.png\" alt=\"\" >}}.\n" +
-      "  Image/figure shortcode alt values must be descriptive or exactly empty.\n" +
-      "  Code examples, raw HTML, templates and other shortcode bodies are outside this policy.",
-    )
-    "e014" | "brokenlocallink" => Some(
-      "E014  BrokenLocalLink  [error]\n\n" +
-      "  An ordinary local Markdown URL failed the publication audit.\n" +
-      "  Resolve links from the published page URL, or link the Markdown source path.\n" +
-      "  `check` runs this read-only audit unless given --no-local-links; use\n" +
-      "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
-      "  Images must ship: the message says whether the file is missing, outside\n" +
-      "  static_dir or static_allowlist, or published under a different URL.\n" +
-      "  Files in content/static are published under /static/, and linked that way.\n" +
-      "  An http: or https: URL without '//' (https:/host/path) is reported too:\n" +
-      "  browsers can resolve it as a path on the site itself. Write https://host/path.\n" +
-      "  External URLs are not crawled.\n",
-    )
-    "e015" | "publicationvisibilityerror" | "publicationvisibility" => Some(
-      "E015  PublicationVisibilityError  [error]\n\n" +
-      "  The reserved visibility field accepts exactly public or private strings.\n" +
-      "  Without an explicit audience, a private declaration\n" +
-      "  blocks ordinary build, check and inventory, including drafts and cache hits.\n" +
-      "  Keep private notes and attachments outside a curated public source tree.\n" +
-      "  Do not relabel private material as public merely to pass this check.\n" +
-      "  With --audience public, only explicit visibility: public sources are selected.\n" +
-      "  Fresh output and an explicit static_allowlist are required for that projection.\n" +
-      "  --audience private is an explicit plaintext export, not access control.\n" +
-      "  It requires fresh output, an explicit output path, static allowlist and content index.\n" +
-      "  Missing visibility preserves default behavior; type: private is organizational.\n" +
-      "  A failed build does not remove previously published or stale files.\n",
-    )
+    "e012" | "missingimagealt" =>
+      Some(
+        "E012  MissingImageAlt  [error]\n\n" +
+        "  With require_image_alt=true, Markdown images need nonblank descriptive alt text.\n" +
+        "  Write ![Description](url). For intentional decoration use\n" +
+        "  {{< image src=\"/image.png\" alt=\"\" >}}.\n" +
+        "  Image/figure shortcode alt values must be descriptive or exactly empty.\n" +
+        "  Code examples, raw HTML, templates and other shortcode bodies are outside this policy.",
+      )
+    "e014" | "brokenlocallink" =>
+      Some(
+        "E014  BrokenLocalLink  [error]\n\n" +
+        "  An ordinary local Markdown URL failed the publication audit.\n" +
+        "  Resolve links from the published page URL, or link the Markdown source path.\n" +
+        "  `check` runs this read-only audit unless given --no-local-links; use\n" +
+        "  `build --strict-local-links` to reject missing files/fragments before writes.\n" +
+        "  Images must ship: the message says whether the file is missing, outside\n" +
+        "  static_dir or static_allowlist, or published under a different URL.\n" +
+        "  Files in content/static are published under /static/, and linked that way.\n" +
+        "  An http: or https: URL without '//' (https:/host/path) is reported too:\n" +
+        "  browsers can resolve it as a path on the site itself. Write https://host/path.\n" +
+        "  External URLs are not crawled.\n",
+      )
+    "e015" | "publicationvisibilityerror" | "publicationvisibility" =>
+      Some(
+        "E015  PublicationVisibilityError  [error]\n\n" +
+        "  The reserved visibility field accepts exactly public or private strings.\n" +
+        "  Without an explicit audience, a private declaration\n" +
+        "  blocks ordinary build, check and inventory, including drafts and cache hits.\n" +
+        "  Keep private notes and attachments outside a curated public source tree.\n" +
+        "  Do not relabel private material as public merely to pass this check.\n" +
+        "  With --audience public, only explicit visibility: public sources are selected.\n" +
+        "  Fresh output and an explicit static_allowlist are required for that projection.\n" +
+        "  --audience private is an explicit plaintext export, not access control.\n" +
+        "  It requires fresh output, an explicit output path, static allowlist and content index.\n" +
+        "  Missing visibility preserves default behavior; type: private is organizational.\n" +
+        "  A failed build does not remove previously published or stale files.\n",
+      )
     "e013" | "configerror" =>
       Some(
         "E013  ConfigError  [error]\n\n" +
@@ -1555,10 +1627,11 @@ fn run_main() -> Unit {
   let sv = @clap.SimpleValue::new("lattice")
 
   let help_message = parser.parse(sv, args) catch {
-    err => {
+    err =>
       if err is @clap.InvalidArgumentValueLength(_) &&
         sv.subcmd is Some(sub) &&
-        unexpected_cli_argument(parser, sub.name, sub.positional_args) is Some(_) {
+        unexpected_cli_argument(parser, sub.name, sub.positional_args)
+        is Some(_) {
         // Clap has populated the operands. Use the command-specific errors below.
         None
       } else {
@@ -1568,7 +1641,6 @@ fn run_main() -> Unit {
         finish_once(1)
         return
       }
-    }
   }
   if help_message is Some(msg) {
     println(msg)
@@ -1594,27 +1666,41 @@ fn run_main() -> Unit {
   // Clap tolerates some unknown options. Never silently fall back to ordinary
   // publication when a caller asked for fresh-output guarantees.
   if args.any(arg => arg.has_prefix("--fresh-output=")) ||
-    (args.contains("--fresh-output") &&
-      subcmd_name != "build" && subcmd_name != "inventory") {
+    (
+      args.contains("--fresh-output") &&
+      subcmd_name != "build" &&
+      subcmd_name != "inventory"
+    ) {
     print_diagnostic_main(
-      cli_error("--fresh-output is a flag without a value, supported only by build and inventory"),
+      cli_error(
+        "--fresh-output is a flag without a value, supported only by build and inventory",
+      ),
     )
     finish_once(1)
     return
   }
 
-  let audience_arguments : Array[String] = args.iter().filter(arg =>
-    arg == "--audience" || arg.has_prefix("--audience=")
-  ).collect()
+  let audience_arguments : Array[String] = args
+    .iter()
+    .filter(arg => arg == "--audience" || arg.has_prefix("--audience="))
+    .collect()
   if audience_arguments.length() > 0 &&
-    (subcmd_name != "build" && subcmd_name != "check" && subcmd_name != "inventory") {
-    print_diagnostic_main(cli_error("--audience is supported only by build, check and inventory"))
+    subcmd_name != "build" &&
+    subcmd_name != "check" &&
+    subcmd_name != "inventory" {
+    print_diagnostic_main(
+      cli_error("--audience is supported only by build, check and inventory"),
+    )
     finish_once(1)
     return
   }
   if audience_arguments.length() > 1 ||
     audience_arguments.any(arg => arg.has_prefix("--audience=")) {
-    print_diagnostic_main(cli_error("specify --audience public or private once, as a separate option and value"))
+    print_diagnostic_main(
+      cli_error(
+        "specify --audience public or private once, as a separate option and value",
+      ),
+    )
     finish_once(1)
     return
   }
@@ -1632,7 +1718,9 @@ fn run_main() -> Unit {
       Some("public") => Some(@builder.Audience::Public)
       Some("private") => Some(@builder.Audience::Private)
       _ => {
-        print_diagnostic_main(cli_error("--audience must be exactly public or private"))
+        print_diagnostic_main(
+          cli_error("--audience must be exactly public or private"),
+        )
         finish_once(1)
         return
       }
@@ -1641,7 +1729,11 @@ fn run_main() -> Unit {
 
   if audience == Some(@builder.Audience::Private) &&
     safe_get_one(subcmd_sv, "output-dir").unwrap_or("").is_empty() {
-    print_diagnostic_main(cli_error("--audience private requires an explicit --output-dir (-o) outside any served or synchronized public directory"))
+    print_diagnostic_main(
+      cli_error(
+        "--audience private requires an explicit --output-dir (-o) outside any served or synchronized public directory",
+      ),
+    )
     finish_once(1)
     return
   }
@@ -1649,22 +1741,33 @@ fn run_main() -> Unit {
   if subcmd_name == "check" &&
     subcmd_sv.get_flag("local-links").unwrap_or(false) &&
     subcmd_sv.get_flag("no-local-links").unwrap_or(false) {
-    print_diagnostic_main(cli_error("--local-links and --no-local-links cannot be combined"))
+    print_diagnostic_main(
+      cli_error("--local-links and --no-local-links cannot be combined"),
+    )
     finish_once(1)
     return
   }
 
   // An unset shell variable must not turn the comparison off silently.
-  if subcmd_name == "check" && args.contains("--previous-sitemap") &&
+  if subcmd_name == "check" &&
+    args.contains("--previous-sitemap") &&
     safe_get_one(subcmd_sv, "previous-sitemap").unwrap_or("").is_empty() {
-    print_diagnostic_main(cli_error("--previous-sitemap needs the path of a local sitemap or URL list"))
+    print_diagnostic_main(
+      cli_error(
+        "--previous-sitemap needs the path of a local sitemap or URL list",
+      ),
+    )
     finish_once(1)
     return
   }
 
   if audience != None &&
     args.any(arg => arg == "--watch" || arg.has_prefix("--watch=")) {
-    print_diagnostic_main(cli_error("--audience cannot be combined with --watch; choose a new output directory for each export"))
+    print_diagnostic_main(
+      cli_error(
+        "--audience cannot be combined with --watch; choose a new output directory for each export",
+      ),
+    )
     finish_once(1)
     return
   }
@@ -1878,17 +1981,28 @@ fn run_main() -> Unit {
 
   let interval = safe_get_one(subcmd_sv, "watch-interval").unwrap_or("500")
   guard @strutil.parse_positive_int(interval) is Some(watch_interval_ms) else {
-    print_diagnostic_main(cli_error("invalid watch interval '" + interval + "': expected a positive integer in milliseconds"))
+    print_diagnostic_main(
+      cli_error(
+        "invalid watch interval '" +
+        interval +
+        "': expected a positive integer in milliseconds",
+      ),
+    )
     finish_once(1)
     return
   }
   let port = safe_get_one(subcmd_sv, "port").unwrap_or("4321")
-  guard @strutil.parse_positive_int(port) is Some(serve_port) && @serve.is_valid_port(serve_port) else {
-    print_diagnostic_main(cli_error("invalid port '" + port + "': expected 1 through 65535"))
+  guard @strutil.parse_positive_int(port) is Some(serve_port) &&
+    @serve.is_valid_port(serve_port) else {
+    print_diagnostic_main(
+      cli_error("invalid port '" + port + "': expected 1 through 65535"),
+    )
     finish_once(1)
     return
   }
-  let options = cli_options_from_clap(subcmd_sv, subcmd_name, watch_interval_ms, serve_port)
+  let options = cli_options_from_clap(
+    subcmd_sv, subcmd_name, watch_interval_ms, serve_port,
+  )
   if subcmd_name == "inventory" {
     let format = safe_get_one(subcmd_sv, "format").unwrap_or("text")
     if format != "text" && format != "json" {
@@ -2004,7 +2118,9 @@ fn run_main() -> Unit {
     subcmd_sv.get_flag("fresh-output").unwrap_or(false)
   if (fresh_output || audience != None) && options.watch_mode {
     print_diagnostic_main(
-      cli_error("--fresh-output and --audience cannot be combined with --watch; choose a new output directory for each export"),
+      cli_error(
+        "--fresh-output and --audience cannot be combined with --watch; choose a new output directory for each export",
+      ),
     )
     finish_once(1)
     return

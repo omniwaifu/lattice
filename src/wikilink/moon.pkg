@@ -1,4 +1,4 @@
 import {
-  "kurisu/lattice/src/markdown" @markdown,
-  "kurisu/lattice/src/slug" @slug,
+  "kurisu/lattice/src/markdown",
+  "kurisu/lattice/src/slug",
 }

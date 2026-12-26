@@ -28,6 +28,9 @@ jobs:
           echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
       - name: Resolve declared dependencies
         run: moon update
+      # vendor/clap keeps its upstream layout so its recorded patch still applies.
+      - name: Check formatting
+        run: git ls-files -z -- '*moon.pkg' ':!vendor/' | xargs -0 moon fmt --check
       - name: Check, test, and build
         run: bash scripts/check-baseline.sh
       - name: Conventional WASM and native suites

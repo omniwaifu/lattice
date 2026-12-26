@@ -55,7 +55,11 @@ test "positive numeric parsing preserves string fallbacks and comma errors" {
 ///|
 test "signs and dots without digits remain strings in YAML and TOML" {
   for word in ["+.", "-.", ".", "+", "-", "++.", "+-.", "-+."] {
-    for source in ["---\nvalue: " + word + "\n---\n", "+++\nvalue = " + word + "\n+++\n"] {
+    for
+      source in [
+        "---\nvalue: " + word + "\n---\n",
+        "+++\nvalue = " + word + "\n+++\n",
+      ] {
       let fm = match @frontmatter.parse(source) {
         Ok(fm) => fm
         Err(message) => abort(message)
@@ -71,8 +75,18 @@ test "signs and dots without digits remain strings in YAML and TOML" {
 ///|
 test "signed decimals retain existing optional integer and fraction digits" {
   // Preserve the existing decimal grammar, including its permissive TOML mode.
-  for (word, expected) in [("+0.", 0.0), ("+.5", 0.5), ("-0.", 0.0), ("-.5", -0.5)] {
-    for source in ["---\nvalue: " + word + "\n---\n", "+++\nvalue = " + word + "\n+++\n"] {
+  for
+    (word, expected) in [
+      ("+0.", 0.0),
+      ("+.5", 0.5),
+      ("-0.", 0.0),
+      ("-.5", -0.5),
+    ] {
+    for
+      source in [
+        "---\nvalue: " + word + "\n---\n",
+        "+++\nvalue = " + word + "\n+++\n",
+      ] {
       let fm = match @frontmatter.parse(source) {
         Ok(fm) => fm
         Err(message) => abort(message)

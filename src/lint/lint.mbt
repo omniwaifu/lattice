@@ -40,7 +40,8 @@ pub impl Show for ViolationType with fn output(self, logger) {
     IOError => logger.write_string("IOError")
     MissingImageAlt => logger.write_string("MissingImageAlt")
     ConfigError => logger.write_string("ConfigError")
-    PublicationVisibilityError => logger.write_string("PublicationVisibilityError")
+    PublicationVisibilityError =>
+      logger.write_string("PublicationVisibilityError")
     UnclosedComment => logger.write_string("UnclosedComment")
     MissingPreviousUrl => logger.write_string("MissingPreviousUrl")
   }
@@ -49,8 +50,8 @@ pub impl Show for ViolationType with fn output(self, logger) {
 ///|
 pub(all) struct LintViolation {
   path : String
-  line : Int?
-  column : Int?
+  line : Int32?
+  column : Int32?
   kind : ViolationType
   message : String
 }
@@ -59,8 +60,8 @@ pub(all) struct LintViolation {
 pub(all) struct LintWarning {
   code : String
   path : String
-  line : Int?
-  column : Int?
+  line : Int32?
+  column : Int32?
   message : String
 }
 
@@ -101,7 +102,7 @@ pub(all) struct LintResult {
 
 ///|
 pub fn empty_result() -> LintResult {
-  { violations: [], messages: [], warnings: [] }
+  { violations: [], messages: [], warnings: [], }
 }
 
 ///|
@@ -152,14 +153,14 @@ pub fn format_violation(v : LintViolation) -> String {
 /// Count of violations for a single violation type.
 pub(all) struct TypeCount {
   kind : ViolationType
-  count : Int
+  count : Int32
 }
 
 ///|
 /// Count of violations in a single file path.
 pub(all) struct FileCount {
   path : String
-  count : Int
+  count : Int32
 }
 
 ///|
@@ -173,7 +174,7 @@ pub(all) struct FileCount {
 /// and the build error summary. Callers can format it for CLI output, JSON
 /// export, or structured logging.
 pub(all) struct ViolationSummary {
-  total : Int
+  total : Int32
   by_type : Array[TypeCount]
   by_file : Array[FileCount]
 }
@@ -189,7 +190,7 @@ pub fn summarize(result : LintResult) -> ViolationSummary {
   let total = violations.length()
 
   // Group by type
-  let type_counts : Map[ViolationType, Int] = Map([])
+  let type_counts : Map[ViolationType, Int32] = Map([])
   for v in violations {
     type_counts.update(v.kind, fn(prev) {
       match prev {
@@ -200,12 +201,12 @@ pub fn summarize(result : LintResult) -> ViolationSummary {
   }
   let by_type : Array[TypeCount] = []
   for kind, count in type_counts {
-    by_type.push({ kind, count })
+    by_type.push({ kind, count, })
   }
   by_type.sort_by((a, b) => b.count.compare(a.count))
 
   // Group by file
-  let file_counts : Map[String, Int] = Map([])
+  let file_counts : Map[String, Int32] = Map([])
   for v in violations {
     file_counts.update(v.path, fn(prev) {
       match prev {
@@ -216,11 +217,11 @@ pub fn summarize(result : LintResult) -> ViolationSummary {
   }
   let by_file : Array[FileCount] = []
   for path, count in file_counts {
-    by_file.push({ path, count })
+    by_file.push({ path, count, })
   }
   by_file.sort_by((a, b) => b.count.compare(a.count))
 
-  { total, by_type, by_file }
+  { total, by_type, by_file, }
 }
 
 ///|
@@ -244,7 +245,10 @@ pub fn summarize(result : LintResult) -> ViolationSummary {
 /// `line` and `column` are integers when present, `null` when absent.
 /// `include_messages=true` adds advisory/progress messages without changing
 /// violation counts. The default wire shape remains unchanged.
-pub fn format_violations_json(result : LintResult, include_messages? : Bool = false) -> String {
+pub fn format_violations_json(
+  result : LintResult,
+  include_messages~ : Bool = false,
+) -> String {
   let buf = StringBuilder()
   buf.write_string("{\n  \"violations\": [")
   let vs = result.violations
@@ -317,7 +321,9 @@ pub fn format_violations_json(result : LintResult, include_messages? : Bool = fa
   if include_messages {
     buf.write_string(",\n  \"messages\": [")
     for index, message in result.messages {
-      if index > 0 { buf.write_string(", ") }
+      if index > 0 {
+        buf.write_string(", ")
+      }
       @strutil.write_json_string(buf, message)
     }
     buf.write_string("]")
@@ -325,12 +331,18 @@ pub fn format_violations_json(result : LintResult, include_messages? : Bool = fa
   if !result.warnings.is_empty() {
     buf.write_string(",\n  \"warnings\": [")
     for index, warning in result.warnings {
-      if index > 0 { buf.write_string(", ") }
+      if index > 0 {
+        buf.write_string(", ")
+      }
       let json : Json = {
         "code": warning.code,
         "path": warning.path,
-        "line": warning.line.map(n => Json::number(n.to_double())).unwrap_or(Json::null()),
-        "column": warning.column.map(n => Json::number(n.to_double())).unwrap_or(Json::null()),
+        "line": warning.line
+        .map(n => Json::number(n.to_double()))
+        .unwrap_or(Json::null()),
+        "column": warning.column
+        .map(n => Json::number(n.to_double()))
+        .unwrap_or(Json::null()),
         "message": warning.message,
         "severity": "warning",
       }

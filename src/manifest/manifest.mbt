@@ -1,5 +1,5 @@
 ///|
-pub const MANIFEST_VERSION : Int = 2
+pub const MANIFEST_VERSION : Int32 = 2
 
 ///|
 pub(all) struct ManifestEntry {
@@ -11,7 +11,7 @@ pub(all) struct ManifestEntry {
 
 ///|
 pub(all) struct ManifestFile {
-  version : Int
+  version : Int32
   entries : Array[ManifestEntry]
 }
 
@@ -21,7 +21,7 @@ pub(all) suberror ManifestError {
 }
 
 ///|
-fn json_exact_int(value : Json) -> Int raise ManifestError {
+fn json_exact_int(value : Json) -> Int32 raise ManifestError {
   guard value is Number(n, ..) else {
     raise ParseError("expected integer version")
   }
@@ -85,7 +85,7 @@ fn parse_entry_manifest(value : Json) -> ManifestEntry raise ManifestError {
   guard src is Some(src) && out is Some(out) && mtime is Some(mtime) else {
     raise ParseError("entry missing required field")
   }
-  { src, mtime, out, targets }
+  { src, mtime, out, targets, }
 }
 
 ///|
@@ -93,10 +93,8 @@ pub fn parse(source : String) -> ManifestFile raise ManifestError {
   let root = @json.parse(source[:]) catch {
     err => raise ParseError(err.to_string())
   }
-  guard root is Object(fields) else {
-    raise ParseError("expected root object")
-  }
-  let mut version : Int? = None
+  guard root is Object(fields) else { raise ParseError("expected root object") }
+  let mut version : Int32? = None
   let mut entries : Array[ManifestEntry]? = None
   for key, field in fields {
     match key {
@@ -120,7 +118,7 @@ pub fn parse(source : String) -> ManifestFile raise ManifestError {
   guard entries is Some(entries) else {
     raise ParseError("expected 'entries' field")
   }
-  { version, entries }
+  { version, entries, }
 }
 
 ///|

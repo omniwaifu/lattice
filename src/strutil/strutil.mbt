@@ -11,7 +11,7 @@
 ///
 /// MoonBit's `s[i]` returns a `UInt16` (UTF-16 code unit), not `Char`.
 /// This helper bridges the gap so comparisons against char literals work.
-pub fn char_at(s : String, i : Int) -> Char {
+pub fn char_at(s : String, i : Int32) -> Char {
   s[i].to_int().unsafe_to_char()
 }
 
@@ -46,7 +46,7 @@ pub fn trim_h(s : String) -> String {
 ///|
 /// Extract substring `s[start..end)` using native UTF-16 slicing so surrogate
 /// pairs are preserved without round-tripping through `unsafe_to_char`.
-pub fn substr(s : String, start : Int, end_pos : Int) -> String {
+pub fn substr(s : String, start : Int32, end_pos : Int32) -> String {
   if start >= end_pos {
     return ""
   }
@@ -149,7 +149,7 @@ pub fn is_punct_char(c : Char) -> Bool {
 
 ///|
 /// Check if string `s` has prefix `prefix` starting at position `pos`.
-pub fn starts_with_at(s : String, pos : Int, prefix : String) -> Bool {
+pub fn starts_with_at(s : String, pos : Int32, prefix : String) -> Bool {
   let plen = prefix.length()
   if pos + plen > s.length() {
     return false
@@ -259,7 +259,7 @@ pub fn join_path(base : String, part : String) -> String {
 
 ///|
 /// Convert an integer 0-15 to its lowercase hex character.
-pub fn hex_nibble(n : Int) -> Char {
+pub fn hex_nibble(n : Int32) -> Char {
   if n < 10 {
     ('0'.to_int() + n).unsafe_to_char()
   } else {
@@ -324,7 +324,7 @@ pub fn ascii_lower_char(c : Char) -> Char {
 
 ///|
 /// Parse a string as an integer. Returns None on failure.
-pub fn parse_int(s : String) -> Int? {
+pub fn parse_int(s : String) -> Int32? {
   let n = s.length()
   if n == 0 {
     return None
@@ -425,7 +425,7 @@ pub fn parse_float(s : String) -> Double? {
 
 ///|
 /// Parse a positive integer string. Returns None if not a positive integer.
-pub fn parse_positive_int(value : String) -> Int? {
+pub fn parse_positive_int(value : String) -> Int32? {
   let n = value.length()
   if n == 0 {
     return None
@@ -454,7 +454,7 @@ pub fn parse_positive_int(value : String) -> Int? {
 ///|
 /// Parse a quoted string literal starting at position `pos`.
 /// Returns `(value, next_pos)` on success.
-pub fn parse_quoted(s : String, pos : Int) -> Result[(String, Int), String] {
+pub fn parse_quoted(s : String, pos : Int32) -> Result[(String, Int32), String] {
   if pos >= s.length() || char_at(s, pos) != '"' {
     return Err("expected '\"'")
   }
@@ -493,7 +493,7 @@ pub fn parse_quoted(s : String, pos : Int) -> Result[(String, Int), String] {
 
 ///|
 /// Check if a year is a leap year.
-pub fn is_leap_year(year : Int) -> Bool {
+pub fn is_leap_year(year : Int32) -> Bool {
   if year % 400 == 0 {
     true
   } else if year % 100 == 0 {
@@ -505,7 +505,7 @@ pub fn is_leap_year(year : Int) -> Bool {
 
 ///|
 /// Get the number of days in a given month (1-indexed).
-pub fn days_in_month(year : Int, month : Int) -> Int {
+pub fn days_in_month(year : Int32, month : Int32) -> Int32 {
   if month == 1 ||
     month == 3 ||
     month == 5 ||
@@ -576,7 +576,7 @@ pub fn is_valid_iso8601_date(s : String) -> Bool {
 /// Parse a fixed-width unsigned integer from `s[start..start+count)`.
 ///
 /// Returns `None` if the range is out of bounds or contains non-digit characters.
-pub fn parse_fixed_uint(s : String, start : Int, count : Int) -> Int? {
+pub fn parse_fixed_uint(s : String, start : Int32, count : Int32) -> Int32? {
   if start + count > s.length() {
     return None
   }
@@ -670,7 +670,7 @@ pub fn is_rfc3339_datetime(s : String) -> Bool {
 
 ///|
 /// Skip whitespace characters starting at `pos`. Returns the new position.
-pub fn skip_ws(s : String, pos : Int) -> Int {
+pub fn skip_ws(s : String, pos : Int32) -> Int32 {
   let mut i = pos
   while i < s.length() &&
         (
@@ -686,7 +686,7 @@ pub fn skip_ws(s : String, pos : Int) -> Int {
 
 ///|
 /// Skip horizontal whitespace (space, tab) starting at `pos`.
-pub fn skip_ws_h(s : String, pos : Int) -> Int {
+pub fn skip_ws_h(s : String, pos : Int32) -> Int32 {
   let mut i = pos
   while i < s.length() && (char_at(s, i) == ' ' || char_at(s, i) == '\t') {
     i = i + 1
@@ -696,7 +696,7 @@ pub fn skip_ws_h(s : String, pos : Int) -> Int {
 
 ///|
 /// Find the first occurrence of `c` in `s[from..limit]`. Returns -1 if absent.
-pub fn find_char(s : String, from : Int, c : Char, limit : Int) -> Int {
+pub fn find_char(s : String, from : Int32, c : Char, limit : Int32) -> Int32 {
   let mut i = from
   while i < limit {
     if char_at(s, i) == c {
@@ -709,7 +709,12 @@ pub fn find_char(s : String, from : Int, c : Char, limit : Int) -> Int {
 
 ///|
 /// Find the first occurrence of `needle` in `s[from..limit]`. Returns -1 if absent.
-pub fn find_str(s : String, from : Int, needle : String, limit : Int) -> Int {
+pub fn find_str(
+  s : String,
+  from : Int32,
+  needle : String,
+  limit : Int32,
+) -> Int32 {
   let nlen = needle.length()
   let mut i = from
   while i + nlen <= limit {
@@ -723,7 +728,7 @@ pub fn find_str(s : String, from : Int, needle : String, limit : Int) -> Int {
 
 ///|
 /// Decode a semicolon-terminated numeric reference at `pos`, if valid.
-fn numeric_reference(s : String, pos : Int) -> (Char, Int)? {
+fn numeric_reference(s : String, pos : Int32) -> (Char, Int32)? {
   let n = s.length()
   let mut start = pos + 2 // caller has matched "&#"
   let mut base = 10
@@ -732,23 +737,38 @@ fn numeric_reference(s : String, pos : Int) -> (Char, Int)? {
     start = start + 1
   }
   let mut end = start
-  while end < n && (if base == 16 { is_hex_digit(char_at(s, end)) } else { is_digit(char_at(s, end)) }) {
+  while end < n &&
+        (if base == 16 {
+          is_hex_digit(char_at(s, end))
+        } else {
+          is_digit(char_at(s, end))
+        }) {
     end = end + 1
   }
-  if end == start || end >= n || char_at(s, end) != ';' { return None }
-  let value = @string.parse_int(s[start:end], radix=base) catch { _ => return None }
-  if value == 0 { return None }
+  if end == start || end >= n || char_at(s, end) != ';' {
+    return None
+  }
+  let value = @string.parse_int(s[start:end], radix=base) catch {
+    _ => return None
+  }
+  if value == 0 {
+    return None
+  }
   value.to_char().map(c => (c, end + 1 - pos))
 }
 
 ///|
 /// Decode the named and numeric character references shared by Markdown text
 /// and the publication's plain-text index. Width is measured in UTF-16 units.
-pub fn html_character_reference(s : String, pos : Int) -> (Char, Int)? {
+pub fn html_character_reference(s : String, pos : Int32) -> (Char, Int32)? {
   guard pos >= 0 && pos < s.length() && s[pos] == '&' else { return None }
-  if starts_with_at(s, pos, "&#") { return numeric_reference(s, pos) }
+  if starts_with_at(s, pos, "&#") {
+    return numeric_reference(s, pos)
+  }
   let mut end = pos + 1
-  while end < s.length() && end - pos <= 7 && char_at(s, end).is_ascii_alphabetic() {
+  while end < s.length() &&
+        end - pos <= 7 &&
+        char_at(s, end).is_ascii_alphabetic() {
     end = end + 1
   }
   guard end < s.length() && s[end] == ';' else { return None }
@@ -789,7 +809,7 @@ pub fn strip_html_tags(s : String) -> String {
 /// exposes the existing extractor's state; it is not an HTML visibility policy.
 pub fn strip_html_tags_with_boundaries(
   s : String,
-  offsets : Array[Int],
+  offsets : Array[Int32],
 ) -> (String, Array[Bool]) {
   let boundaries : Array[Bool] = []
   let mut next_boundary = 0
@@ -812,19 +832,29 @@ pub fn strip_html_tags_with_boundaries(
     let c = char_at(s, i)
     if in_tag {
       if quote is Some(q) {
-        if c == q { quote = None }
+        if c == q {
+          quote = None
+        }
       } else if c == '"' || c == '\'' {
         quote = Some(c)
       } else if c == '>' {
         in_tag = false
-        if !inline_tag { buf.write_char(' ') }
+        if !inline_tag {
+          buf.write_char(' ')
+        }
       }
     } else if text_element is Some(name) {
       let end = i + 2 + name.length()
-      if c == '<' && end < n && starts_with_at(s, i, "</") &&
+      if c == '<' &&
+        end < n &&
+        starts_with_at(s, i, "</") &&
         substr(s, i + 2, end).to_lower() == name &&
-        (is_whitespace(char_at(s, end)) || char_at(s, end).to_int() == 12 ||
-          char_at(s, end) == '/' || char_at(s, end) == '>') {
+        (
+          is_whitespace(char_at(s, end)) ||
+          char_at(s, end).to_int() == 12 ||
+          char_at(s, end) == '/' ||
+          char_at(s, end) == '>'
+        ) {
         text_element = None
         continue // process the matching closing tag normally at the same offset
       }
@@ -833,31 +863,73 @@ pub fn strip_html_tags_with_boundaries(
       // Comments do not separate adjacent visible text. An unclosed comment
       // hides the remaining suffix, without scanning it again as prose.
       match s[i + 4:n].find("-->") {
-        Some(end) => { i = i + 4 + end + 3; continue }
+        Some(end) => {
+          i = i + 4 + end + 3
+          continue
+        }
         None => break
       }
     } else if c == '<' {
       in_tag = true
-      let start = if i + 1 < n && char_at(s, i + 1) == '/' { i + 2 } else { i + 1 }
+      let start = if i + 1 < n && char_at(s, i + 1) == '/' {
+        i + 2
+      } else {
+        i + 1
+      }
       let mut end = start
-      while end < n && !char_at(s, end).is_whitespace() &&
-        char_at(s, end) != '/' && char_at(s, end) != '>' {
+      while end < n &&
+            !char_at(s, end).is_whitespace() &&
+            char_at(s, end) != '/' &&
+            char_at(s, end) != '>' {
         end = end + 1
       }
       let name = substr(s, start, end).to_lower()
       if start == i + 1 {
         match name {
-          "textarea" | "title" | "script" | "style" | "xmp" | "iframe"
-          | "noembed" | "noframes" => text_element = Some(name)
+          "textarea"
+          | "title"
+          | "script"
+          | "style"
+          | "xmp"
+          | "iframe"
+          | "noembed"
+          | "noframes" => text_element = Some(name)
           _ => ()
         }
       }
       inline_tag = match name {
-        "a" | "strong" | "em" | "del" | "code" | "span" | "sub" | "sup"
-        | "mark" | "abbr" | "kbd" | "b" | "i" | "u" | "s" | "small"
-        | "cite" | "q" | "dfn" | "data" | "time" | "var" | "samp"
-        | "bdi" | "bdo" | "ruby" | "rt" | "rp" | "ins" | "label"
-        | "output" | "wbr" => true
+        "a"
+        | "strong"
+        | "em"
+        | "del"
+        | "code"
+        | "span"
+        | "sub"
+        | "sup"
+        | "mark"
+        | "abbr"
+        | "kbd"
+        | "b"
+        | "i"
+        | "u"
+        | "s"
+        | "small"
+        | "cite"
+        | "q"
+        | "dfn"
+        | "data"
+        | "time"
+        | "var"
+        | "samp"
+        | "bdi"
+        | "bdo"
+        | "ruby"
+        | "rt"
+        | "rp"
+        | "ins"
+        | "label"
+        | "output"
+        | "wbr" => true
         _ => false
       }
     } else {
@@ -881,9 +953,17 @@ pub fn strip_html_tags_with_boundaries(
     let c = char_at(stripped, j)
     if c == '&' {
       // Attempt entity decode; fall back to literal '&' if unknown
-      let (decoded_char, skip) = html_character_reference(stripped, j).unwrap_or(('&', 1))
-      if decoded_char == ' ' || decoded_char == '\n' || decoded_char == '\t' || decoded_char == '\r' {
-        if !prev_ws { out.write_char(' '); prev_ws = true }
+      let (decoded_char, skip) = html_character_reference(stripped, j).unwrap_or(
+        ('&', 1),
+      )
+      if decoded_char == ' ' ||
+        decoded_char == '\n' ||
+        decoded_char == '\t' ||
+        decoded_char == '\r' {
+        if !prev_ws {
+          out.write_char(' ')
+          prev_ws = true
+        }
       } else {
         out.write_char(decoded_char)
         prev_ws = false
@@ -906,7 +986,7 @@ pub fn strip_html_tags_with_boundaries(
 
 ///|
 /// Count words in a plain-text string by splitting on whitespace.
-pub fn count_words_text(text : String) -> Int {
+pub fn count_words_text(text : String) -> Int32 {
   if text.length() == 0 {
     return 0
   }
@@ -938,7 +1018,7 @@ pub fn count_words_text(text : String) -> Int {
 ///
 /// This is a simple O(n²) sort suitable for small arrays (e.g., feed entries).
 /// Uses `<=` for stable sort semantics (preserves relative order of equal elements).
-pub fn[T] insertion_sort(arr : Array[T], cmp : (T, T) -> Int) -> Unit {
+pub fn[T] insertion_sort(arr : Array[T], cmp : (T, T) -> Int32) -> Unit {
   let mut i = 1
   while i < arr.length() {
     let mut j = i

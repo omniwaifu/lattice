@@ -64,13 +64,23 @@ test "layout cycle diagnostics preserve published workshop output and recover" {
   assert_eq(recovered.errors, 0)
   // JS stamps file contents; native stamps modification time. Restoring the
   // same bytes can legitimately trigger one dependency rebuild on native.
-  assert_eq(recovered.unchanged_pages, if @watch.file_stamp(base) == initial_stamp { 2 } else { 0 })
+  assert_eq(
+    recovered.unchanged_pages,
+    if @watch.file_stamp(base) == initial_stamp {
+      2
+    } else {
+      0
+    },
+  )
   assert_eq(@fs.read_file_to_string(output), expected)
   let recovered_snapshot = publication_snapshot(config.output_dir)
   if @watch.file_stamp(base) == initial_stamp {
     assert_eq(recovered_snapshot, snapshot)
   }
-  let warm = @builder.build(publication_incremental(config), publication_load_cache(config))
+  let warm = @builder.build(
+    publication_incremental(config),
+    publication_load_cache(config),
+  )
   assert_eq(warm.errors, 0)
   assert_eq(warm.unchanged_pages, 2)
   assert_eq(publication_snapshot(config.output_dir), recovered_snapshot)

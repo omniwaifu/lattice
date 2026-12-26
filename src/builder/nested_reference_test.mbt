@@ -57,7 +57,15 @@ test "grouped reading references reject missing and wrong-collection targets bef
     .filter(fn(d) { d.severity == @diagnostic.Error })
     .map(fn(d) { d.message })
   assert_eq(deleted_messages.length(), 2)
-  assert_true(deleted_messages.contains("schema: reading: TRef: reading[0][0]: unknown slug 'beta'"))
-  assert_true(deleted_messages.contains("schema: reading: TRef: reading[2][1]: unknown slug 'beta'"))
+  assert_true(
+    deleted_messages.contains(
+      "schema: reading: TRef: reading[0][0]: unknown slug 'beta'",
+    ),
+  )
+  assert_true(
+    deleted_messages.contains(
+      "schema: reading: TRef: reading[2][1]: unknown slug 'beta'",
+    ),
+  )
   assert_eq(publication_snapshot(config.output_dir), before)
 }

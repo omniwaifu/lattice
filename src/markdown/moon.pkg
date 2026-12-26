@@ -1,6 +1,6 @@
 import {
-  "moonbitlang/core/hashset" @hashset,
-  "kurisu/lattice/src/strutil" @strutil,
-  "kurisu/lattice/src/shortcode" @shortcode,
-  "kurisu/lattice/src/highlight" @highlight,
+  "moonbitlang/core/hashset",
+  "kurisu/lattice/src/strutil",
+  "kurisu/lattice/src/shortcode",
+  "kurisu/lattice/src/highlight",
 }

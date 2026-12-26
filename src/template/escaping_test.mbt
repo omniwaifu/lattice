@@ -49,7 +49,9 @@ test "data slots escape by default, filter before escaping, and support explicit
       ("label", "Rocks & Rolls"),
     ]),
   ])
-  let slots : Map[@template.TemplateSlot, String] = Map([(@template.Title, "Home")])
+  let slots : Map[@template.TemplateSlot, String] = Map([
+    (@template.Title, "Home"),
+  ])
 
   let escaped = @template.parse_template("{{data.site.footer}}").unwrap()
   assert_eq(
@@ -61,13 +63,25 @@ test "data slots escape by default, filter before escaping, and support explicit
     "{{?title}}{{data.site.footer}}{{/?title}}",
   ).unwrap()
   assert_eq(
-    @template.render_template_with_data(conditional, slots, store, Map([]), Map([])).unwrap(),
+    @template.render_template_with_data(
+      conditional,
+      slots,
+      store,
+      Map([]),
+      Map([]),
+    ).unwrap(),
     "&lt;b&gt;A &amp; B&lt;/b&gt;",
   )
 
   let filtered = @template.parse_template("{{data.site.label | truncate 9}}").unwrap()
   assert_eq(
-    @template.render_template_with_data(filtered, slots, store, Map([]), Map([])).unwrap(),
+    @template.render_template_with_data(
+      filtered,
+      slots,
+      store,
+      Map([]),
+      Map([]),
+    ).unwrap(),
     "Rocks &amp; R...",
   )
 
@@ -107,7 +121,13 @@ test "loop item slots escape by default, filter before escaping, and support exp
     "{{#each page.tags}}<span>{{item | upper}}</span>{{/each}}",
   ).unwrap()
   assert_eq(
-    @template.render_template_with_data(page_each, Map([]), store, Map([]), arrays).unwrap(),
+    @template.render_template_with_data(
+      page_each,
+      Map([]),
+      store,
+      Map([]),
+      arrays,
+    ).unwrap(),
     "<span>C++ &lt;20&gt;</span><span>ROCK &amp; ROLL</span>",
   )
 
@@ -115,7 +135,13 @@ test "loop item slots escape by default, filter before escaping, and support exp
     "{{#each data.nav.links}}{{item.title}}|{{item.badge | raw}}{{/each}}",
   ).unwrap()
   assert_eq(
-    @template.render_template_with_data(data_each, Map([]), store, Map([]), arrays).unwrap(),
+    @template.render_template_with_data(
+      data_each,
+      Map([]),
+      store,
+      Map([]),
+      arrays,
+    ).unwrap(),
     "A &amp; &lt;B&gt;|<em>ok</em>",
   )
 
@@ -123,7 +149,13 @@ test "loop item slots escape by default, filter before escaping, and support exp
     "{{#each page.tags}}{{item|raw}},{{/each}}",
   ).unwrap()
   assert_eq(
-    @template.render_template_with_data(compact_raw, Map([]), store, Map([]), arrays).unwrap(),
+    @template.render_template_with_data(
+      compact_raw,
+      Map([]),
+      store,
+      Map([]),
+      arrays,
+    ).unwrap(),
     "c++ <20>,rock & roll,",
   )
 }

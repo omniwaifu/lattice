@@ -1,6 +1,6 @@
 import {
-  "kurisu/lattice/src/strutil" @strutil,
-  "kurisu/lattice/src/frontmatter" @frontmatter,
-  "kurisu/lattice/src/html" @html,
-  "kurisu/lattice/src/slug" @slug,
+  "kurisu/lattice/src/strutil",
+  "kurisu/lattice/src/frontmatter",
+  "kurisu/lattice/src/html",
+  "kurisu/lattice/src/slug",
 }

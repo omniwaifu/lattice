@@ -66,10 +66,10 @@ fn equals_case_insensitive(a : String, b : String) -> Bool {
 ///|
 fn read_while(
   source : String,
-  start : Int,
+  start : Int32,
   pred : (Char) -> Bool,
   buf : StringBuilder,
-) -> Int {
+) -> Int32 {
   let n = source.length()
   let mut i = start
   while i < n && pred(@strutil.char_at(source, i)) {
@@ -87,7 +87,7 @@ fn push_token(
 ) -> Unit {
   let t = text.to_string()
   if t.length() > 0 {
-    tokens.push({ kind, text: t })
+    tokens.push({ kind, text: t, })
   }
 }
 
@@ -368,13 +368,13 @@ fn tokenize_with_rules(
       i = read_while(source, i, fn(ch) { @strutil.is_ident_part(ch) }, buf)
       let word = buf.to_string()
       if is_member(word, keywords) {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else if is_member(word, builtins) {
-        tokens.push({ kind: TokenKind::Builtin, text: word })
+        tokens.push({ kind: TokenKind::Builtin, text: word, })
       } else if type_pascal_case && is_pascal_case_ident(word) {
-        tokens.push({ kind: TokenKind::Type, text: word })
+        tokens.push({ kind: TokenKind::Type, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -405,11 +405,11 @@ fn tokenize_with_rules(
 ///|
 fn tokenize_number_general(
   source : String,
-  start : Int,
+  start : Int32,
   allow_octal_prefix : Bool,
   allow_exponent : Bool,
   allow_unit_suffix : Bool,
-) -> (Token, Int) {
+) -> (Token, Int32) {
   let buf = StringBuilder()
   let n = source.length()
   let mut i = start
@@ -433,7 +433,7 @@ fn tokenize_number_general(
       fn(ch) { @strutil.is_hex_digit(ch) || ch == '_' },
       buf,
     )
-    return ({ kind: TokenKind::Number, text: buf.to_string() }, i)
+    return ({ kind: TokenKind::Number, text: buf.to_string(), }, i)
   }
   if allow_octal_prefix &&
     i < n &&
@@ -452,7 +452,7 @@ fn tokenize_number_general(
       fn(ch) { @strutil.is_octal_digit(ch) || ch == '_' },
       buf,
     )
-    return ({ kind: TokenKind::Number, text: buf.to_string() }, i)
+    return ({ kind: TokenKind::Number, text: buf.to_string(), }, i)
   }
   i = read_while(source, i, fn(ch) { @strutil.is_digit(ch) || ch == '_' }, buf)
   if i < n &&
@@ -493,7 +493,7 @@ fn tokenize_number_general(
       buf,
     )
   }
-  ({ kind: TokenKind::Number, text: buf.to_string() }, i)
+  ({ kind: TokenKind::Number, text: buf.to_string(), }, i)
 }
 
 ///|
@@ -714,9 +714,9 @@ pub fn tokenize_c(source : String) -> Array[Token] {
       i = read_while(source, i, fn(ch) { @strutil.is_ident_part(ch) }, buf)
       let word = buf.to_string()
       if is_member(word, keywords) {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -993,11 +993,11 @@ pub fn tokenize_css(source : String) -> Array[Token] {
     let text = buf.to_string()
     if text.length() > 0 {
       if in_block && !expect_value {
-        tokens.push({ kind: TokenKind::Keyword, text })
+        tokens.push({ kind: TokenKind::Keyword, text, })
       } else if expect_value {
-        tokens.push({ kind: TokenKind::StringLit, text })
+        tokens.push({ kind: TokenKind::StringLit, text, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text })
+        tokens.push({ kind: TokenKind::Identifier, text, })
       }
       continue
     }
@@ -1065,9 +1065,9 @@ pub fn tokenize_json(source : String) -> Array[Token] {
       i = read_while(source, i, fn(ch) { @strutil.is_ident_part(ch) }, buf)
       let word = buf.to_string()
       if word == "true" || word == "false" || word == "null" {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Unknown, text: word })
+        tokens.push({ kind: TokenKind::Unknown, text: word, })
       }
       continue
     }
@@ -1176,7 +1176,9 @@ pub fn tokenize_rust(source : String) -> Array[Token] {
         continue
       }
       // Rust raw identifier (e.g. r#type, r#match) or lone r#... sequence
-      if hash_count == 1 && i < n && @strutil.is_ident_start(@strutil.char_at(source, i)) {
+      if hash_count == 1 &&
+        i < n &&
+        @strutil.is_ident_start(@strutil.char_at(source, i)) {
         i = read_while(source, i, @strutil.is_ident_part, buf)
         push_token(tokens, TokenKind::Identifier, buf)
       } else {
@@ -1254,11 +1256,11 @@ pub fn tokenize_rust(source : String) -> Array[Token] {
       i = read_while(source, i, fn(ch) { @strutil.is_ident_part(ch) }, buf)
       let word = buf.to_string()
       if is_member(word, keywords) {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else if is_pascal_case_ident(word) {
-        tokens.push({ kind: TokenKind::Type, text: word })
+        tokens.push({ kind: TokenKind::Type, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -1390,9 +1392,9 @@ pub fn tokenize_sql(source : String) -> Array[Token] {
         j = j + 1
       }
       if found_keyword {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -1578,9 +1580,9 @@ pub fn tokenize_toml(source : String) -> Array[Token] {
       )
       let word = buf.to_string()
       if is_member(word, keywords) {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -1748,9 +1750,9 @@ pub fn tokenize_yaml(source : String) -> Array[Token] {
       )
       let word = buf.to_string()
       if is_member(word, keywords) {
-        tokens.push({ kind: TokenKind::Keyword, text: word })
+        tokens.push({ kind: TokenKind::Keyword, text: word, })
       } else {
-        tokens.push({ kind: TokenKind::Identifier, text: word })
+        tokens.push({ kind: TokenKind::Identifier, text: word, })
       }
       continue
     }
@@ -1777,7 +1779,7 @@ pub fn tokenize_plain(source : String) -> Array[Token] {
     let c = @strutil.char_at(source, i)
     let text = StringBuilder()
     text.write_char(c)
-    tokens.push({ kind: TokenKind::Unknown, text: text.to_string() })
+    tokens.push({ kind: TokenKind::Unknown, text: text.to_string(), })
     i = i + 1
   }
   tokens

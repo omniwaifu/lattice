@@ -31,20 +31,29 @@ test "DateTime enforces Gregorian calendar days" {
     assert_eq(@schema.validate(fm, schema).length(), 0)
   }
 }
+
 ///|
 test "DateTime requires digits in every numeric timezone offset position" {
   let schema : @schema.Schema = {
     name: "events",
-    fields: [{ name: "starts_at", field_type: TDateTime(None, None), required: true }],
+    fields: [
+      { name: "starts_at", field_type: TDateTime(None, None), required: true, },
+    ],
   }
-  for invalid in [
-    "2026-03-15T10:30:00+/0:00", "2026-03-15T10:30:00-0/:00",
-    "2026-03-15T10:30:00+00:/0", "2026-03-15T10:30:00-00:0/",
-  ] {
+  for
+    invalid in [
+      "2026-03-15T10:30:00+/0:00", "2026-03-15T10:30:00-0/:00", "2026-03-15T10:30:00+00:/0",
+      "2026-03-15T10:30:00-00:0/",
+    ] {
     let fm = @frontmatter.parse("---\nstarts_at: " + invalid + "\n---\n").unwrap()
     let errors = @schema.validate(fm, schema)
     assert_eq(errors.length(), 1)
-    assert_eq(errors[0].message, "expected ISO 8601 datetime (YYYY-MM-DDTHH:MM:SS[Z|+HH:MM]), got: \"" + invalid + "\"")
+    assert_eq(
+      errors[0].message,
+      "expected ISO 8601 datetime (YYYY-MM-DDTHH:MM:SS[Z|+HH:MM]), got: \"" +
+      invalid +
+      "\"",
+    )
   }
   for valid in ["2026-03-15T10:30:00+23:59", "2026-03-15T10:30:00-23:59"] {
     let fm = @frontmatter.parse("---\nstarts_at: " + valid + "\n---\n").unwrap()

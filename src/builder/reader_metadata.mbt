@@ -65,7 +65,7 @@ fn reader_metadata_html(
   updated : String?,
   tags : Array[@tags.TagRef],
   backlink_count : Int32,
-  base? : String = "",
+  base~ : String = "",
 ) -> String {
   let parts : Array[String] = []
   let day = match date {
@@ -113,7 +113,11 @@ fn reader_metadata_html(
 ///|
 /// Bind only our rendered backlink section, avoiding authored/template IDs.
 /// If a custom template omits or repeats it, omit the shortcut instead.
-fn bind_backlink_shortcut(html : String, count : Int32, ranges? : Array[(Int, Int, Int)] = []) -> String {
+fn bind_backlink_shortcut(
+  html : String,
+  count : Int32,
+  ranges~ : Array[(Int32, Int32, Int32)] = [],
+) -> String {
   if count <= 0 {
     return html
   }
@@ -126,7 +130,12 @@ fn bind_backlink_shortcut(html : String, count : Int32, ranges? : Array[(Int, In
     }
   })
   if destinations.length() != 1 {
-    return replace_passages(replace_passages(html, link, "", ranges), "<div class=\"reader-metadata\"></div>", "", ranges)
+    return replace_passages(
+      replace_passages(html, link, "", ranges),
+      "<div class=\"reader-metadata\"></div>",
+      "",
+      ranges,
+    )
   }
   let mut id = "lattice-backlinks"
   let mut suffix = 2
@@ -135,14 +144,20 @@ fn bind_backlink_shortcut(html : String, count : Int32, ranges? : Array[(Int, In
     suffix = suffix + 1
   }
   let start = destinations[0]
-  shift_passages(ranges, start, start + marker.length(), ("<section class=\"backlinks\" id=\"" + id + "\" tabindex=\"-1\">").length())
+  shift_passages(
+    ranges,
+    start,
+    start + marker.length(),
+    ("<section class=\"backlinks\" id=\"" + id + "\" tabindex=\"-1\">").length(),
+  )
   let with_target = html[0:start].to_owned() +
     "<section class=\"backlinks\" id=\"" +
     id +
     "\" tabindex=\"-1\">" +
     html[start + marker.length():].to_owned()
   replace_passages(
-    with_target, link,
+    with_target,
+    link,
     "<a href=\"#" + id + "\">Backlinks (" + count.to_string() + ")</a>",
     ranges,
   )

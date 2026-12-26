@@ -28,9 +28,13 @@ at runtime during `check` and `build`.
 3. Render pages and generated indexes, snapshot static assets, and preflight
    the destination. A successful build then publishes the prepared files.
 
-Errors in one note do not hide broken links elsewhere: `check` sets that note
-aside and audits the rest. Warning `W003` appears when something could not be
-checked yet; fix the reported errors and run it again.
+When a note fails validation, `check` sets it aside and audits links in the
+remaining notes. Warning `W003` marks an incomplete audit.
+
+Save notes, templates, data and configuration as UTF-8. If a text input has
+invalid bytes, `check`, `inventory` and `build` report the file and line and
+fail. An unreadable note stops discovery in that directory. Fix it and rerun
+`check` to audit the remaining notes.
 
 `check` reports a local image that would not load, saying whether the file is
 missing, outside `static_dir` or `static_allowlist`, or published at another
@@ -39,7 +43,7 @@ and Markdown source links include the path prefix from `base_url`; templates
 add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
 
-The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Notes, templates, data and configuration must be UTF-8; an invalid file fails both commands with its name and line, and the rest of an invalid note's directory is not checked until it is fixed. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
+The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
 
 ### Structural Guarantees
 

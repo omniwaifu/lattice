@@ -21,7 +21,9 @@ test "a standalone block id names the previous block" {
   assert_true(html.contains("<table id=\"^table\">"))
   assert_true(html.contains("<hr id=\"^rule\" />"))
   // Elements that already have an id, or are raw HTML, get a separate anchor.
-  assert_true(html.contains("<span id=\"^heading\"></span>\n<h2 id=\"heading\">"))
+  assert_true(
+    html.contains("<span id=\"^heading\"></span>\n<h2 id=\"heading\">"),
+  )
   assert_true(html.contains("<span id=\"^raw\"></span>\n<div>raw</div>"))
   assert_false(html.contains("^quote</p>"))
 }
@@ -49,20 +51,27 @@ test "obsidian highlights render as mark" {
   assert_true(html.contains("x === y"))
   assert_true(html.contains("<code>==code==</code>"))
   assert_true(html.contains("==open"))
-  assert_eq(@markdown.plain_text_inlines(@markdown.parse_inlines("==a==", 0, 5)), "a")
+  assert_eq(
+    @markdown.plain_text_inlines(@markdown.parse_inlines("==a==", 0, 5)),
+    "a",
+  )
 }
 
 ///|
 test "image embeds take Obsidian size and alt options" {
-  let wl = Map([
-    (@markdown.image_embed_key("chart.png"), "/static/chart.png"),
-  ])
+  let wl = Map([(@markdown.image_embed_key("chart.png"), "/static/chart.png")])
   let html = @markdown.render(
     "![[chart.png|300]] ![[chart.png|300x200]] ![[chart.png|Sales by month]] ![[chart.png|Sales|400]] ![[chart.png|300x]]",
     wl,
   )
-  assert_true(html.contains("<img src=\"/static/chart.png\" alt=\"chart.png\" width=\"300\" />"))
-  assert_true(html.contains("alt=\"chart.png\" width=\"300\" height=\"200\" />"))
+  assert_true(
+    html.contains(
+      "<img src=\"/static/chart.png\" alt=\"chart.png\" width=\"300\" />",
+    ),
+  )
+  assert_true(
+    html.contains("alt=\"chart.png\" width=\"300\" height=\"200\" />"),
+  )
   assert_true(html.contains("alt=\"Sales by month\" />"))
   assert_true(html.contains("alt=\"Sales\" width=\"400\" />"))
   assert_true(html.contains("alt=\"300x\" />"))
@@ -74,10 +83,16 @@ test "image embeds take Obsidian size and alt options" {
 
 ///|
 test "note embeds are told apart from attachments" {
-  for target in ["Note", "Note.md", "Note#Heading", "folder/Note#^id", "v1.2 notes", "Note|alias"] {
+  for
+    target in [
+      "Note", "Note.md", "Note#Heading", "folder/Note#^id", "v1.2 notes", "Note|alias",
+    ] {
     assert_true(@markdown.is_note_embed(target), msg=target)
   }
-  for target in ["chart.png", "paper.pdf", "Books.base#Favorites", "a/b.mp4|300", "", "|200"] {
+  for
+    target in [
+      "chart.png", "paper.pdf", "Books.base#Favorites", "a/b.mp4|300", "", "|200",
+    ] {
     assert_false(@markdown.is_note_embed(target), msg=target)
   }
   let body = "![[Note]]\n\n![[chart.png]]\n\n`![[Code]]`"
@@ -109,8 +124,15 @@ test "embedded sections render without ids" {
   assert_true(part.contains("Sub text."))
   assert_false(part.contains("Next text."))
   assert_false(part.contains("The note."))
-  assert_eq(@markdown.render_note_embed(body, Some("^blk"), Map([])), Some("<p>Part text</p>\n"))
-  assert_true(@markdown.render_note_embed(body, Some("boxed"), Map([])).unwrap().contains("Boxed text."))
+  assert_eq(
+    @markdown.render_note_embed(body, Some("^blk"), Map([])),
+    Some("<p>Part text</p>\n"),
+  )
+  assert_true(
+    @markdown.render_note_embed(body, Some("boxed"), Map([]))
+    .unwrap()
+    .contains("Boxed text."),
+  )
   assert_eq(@markdown.render_note_embed(body, Some("missing"), Map([])), None)
   assert_eq(@markdown.render_note_embed(body, Some("^missing"), Map([])), None)
 }

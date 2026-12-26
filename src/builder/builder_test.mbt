@@ -59,7 +59,7 @@ test "redirect_url_to_output_path handles root path" {
 test "collection index lookup alias uses numeric prefix directory basename" {
   let collection : @collections.CollectionDef = {
     name: "projects",
-    schema: { name: "projects", fields: [] },
+    schema: { name: "projects", fields: [], },
     content_dir: "/vault/10 - Projects",
     template: None,
     page_size: None,
@@ -78,7 +78,7 @@ test "collection index lookup alias uses numeric prefix directory basename" {
 test "collection index lookup alias skips matching directory names" {
   let collection : @collections.CollectionDef = {
     name: "posts",
-    schema: { name: "posts", fields: [] },
+    schema: { name: "posts", fields: [], },
     content_dir: "/vault/posts",
     template: None,
     page_size: None,
@@ -97,7 +97,7 @@ test "collection index lookup alias skips matching directory names" {
 test "collection index lookup alias skips basename that normalizes to collection name" {
   let collection : @collections.CollectionDef = {
     name: "posts",
-    schema: { name: "posts", fields: [] },
+    schema: { name: "posts", fields: [], },
     content_dir: "/vault/Posts",
     template: None,
     page_size: None,
@@ -347,8 +347,15 @@ test "render_archive_page_content generates HTML list of page links" {
   assert_false(html.contains("note-path"))
 
   // A note whose title collides carries its folder; the title is unchanged.
-  let with_path = @builder.render_archive_page_content(pages, paths=Map([("/posts/post2", "Drafts")]))
-  assert_true(with_path.contains(">Second Post</a> <small class=\"note-path\">Drafts</small> <small>(2024-01-10)</small>"))
+  let with_path = @builder.render_archive_page_content(
+    pages,
+    paths=Map([("/posts/post2", "Drafts")]),
+  )
+  assert_true(
+    with_path.contains(
+      ">Second Post</a> <small class=\"note-path\">Drafts</small> <small>(2024-01-10)</small>",
+    ),
+  )
   assert_true(with_path.contains(">First Post</a> <small>(2024-03-15)</small>"))
 }
 
@@ -2470,8 +2477,7 @@ test "redirect pages generated from redirect_from frontmatter" {
 
   let competing_source = posts_root + "/z.md"
   @fs.write_string_to_file(
-    competing_source,
-    "---\ntitle: Another post\ndate: 2026-03-12\nredirect_from: [/old-path/]\n---\nBody.\n",
+    competing_source, "---\ntitle: Another post\ndate: 2026-03-12\nredirect_from: [/old-path/]\n---\nBody.\n",
   )
 
   assert_true(
@@ -2530,7 +2536,9 @@ test "redirect pages generated from redirect_from frontmatter" {
   // Build should succeed
   assert_eq(result.errors, 0)
   assert_true(
-    result.diagnostics.any(d => d.code == Some("W001") && d.path == Some(competing_source)),
+    result.diagnostics.any(d => {
+      d.code == Some("W001") && d.path == Some(competing_source)
+    }),
   )
   // The competing claim leaves the original two stubs on disk.
   assert_eq(result.redirect_count, 2)
@@ -3123,9 +3131,12 @@ test "root page slug conflicts with collection slug reports error" {
     @cache.empty(output_root),
   )
   assert_true(result.errors > 0)
-  assert_true(result.diagnostics.any(d =>
-    d.kind == Some(@lint.DuplicateSlug) && d.path == Some(content_root + "/hello.md")
-  ))
+  assert_true(
+    result.diagnostics.any(d => {
+      d.kind == Some(@lint.DuplicateSlug) &&
+      d.path == Some(content_root + "/hello.md")
+    }),
+  )
   assert_false(@fs.path_exists(output_root + "/posts/hello/index.html"))
 }
 
@@ -5852,7 +5863,8 @@ test "build content-index body_text populated on cache-hit rebuild" {
   assert_eq(result1.rebuilt_pages, 1)
 
   // Load the cache saved by the first build
-  let loaded_cache = match (try Ok(@cache.load(output_root)) catch { err => Err(err) }) {
+  let loaded_cache = match
+    (Ok(@cache.load(output_root)) catch { err => Err(err) }) {
     Ok(store) => store
     Err(err) => {
       assert_true(false)
@@ -5960,8 +5972,6 @@ test "build emits collection and tag indexes with maximum positive page size" {
   }
   let tags = @fs.read_file_to_string(output_root + "/tags/index.html")
   assert_true(tags.contains("news"))
-
-
 }
 
 ///|
@@ -6087,9 +6097,7 @@ test "check validates indented fence-like paragraphs consistently with rendering
     posts_root +
     "\n" +
     "schema = title:String,date:Date\n"
-  let rendered = @markdown.render(
-    "  ~~~\n[[missing-page]]\n  ~~~\n", Map([]),
-  )
+  let rendered = @markdown.render("  ~~~\n[[missing-page]]\n  ~~~\n", Map([]))
   assert_true(rendered.contains("<p>"))
   assert_false(rendered.contains("<pre>"))
   let site = match @config.parse(site_cfg) {

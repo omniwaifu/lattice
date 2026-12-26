@@ -12,7 +12,7 @@
 ///|
 /// Field type constraint.
 pub(all) enum FieldType {
-  TString(Int?, Int?) // (minlen, maxlen) — both optional; TString(None, None) accepts any string
+  TString(Int32?, Int32?) // (minlen, maxlen) — both optional; TString(None, None) accepts any string
   TDate(String?, String?) // (after, before) — both optional; TDate(None, None) accepts any date
   TInt(Int64?, Int64?) // (min, max) — both optional; TInt(None, None) accepts any integer
   TFloat(Double?, Double?) // (min, max) — both optional; TFloat(None, None) accepts any float
@@ -307,8 +307,13 @@ fn is_valid_url(s : String) -> Bool {
   }
   for c in s {
     let cp = c.to_int()
-    if cp <= 0x20 || (cp >= 0x7F && cp <= 0x9F) ||
-      c == '"' || c == '<' || c == '>' || c == '\\' || c == '`' {
+    if cp <= 0x20 ||
+      (cp >= 0x7F && cp <= 0x9F) ||
+      c == '"' ||
+      c == '<' ||
+      c == '>' ||
+      c == '\\' ||
+      c == '`' {
       return false
     }
   }
@@ -552,13 +557,18 @@ fn found_detail(
     (TArray(_), @frontmatter.FStr("")) => "; write [] or remove the field"
     (TArray(_), @frontmatter.FStr(s)) if as_list =>
       "; write a list: [" + quoted_text(s) + "]"
-    (TArray(_), @frontmatter.FDate(d)) if as_list => "; write a list: [" + d + "]"
+    (TArray(_), @frontmatter.FDate(d)) if as_list =>
+      "; write a list: [" + d + "]"
     (TArray(_), @frontmatter.FInt(n)) if as_list =>
       "; write a list: [" + n.to_string() + "]"
     (TString(_, _), @frontmatter.FDate(_)) =>
       "; declare Date (YYYY-MM-DD values are parsed as dates even when double-quoted)"
-    (TString(_, _), @frontmatter.FInt(_) | @frontmatter.FFloat(_) | @frontmatter.FBool(_)) =>
-      "; quote it to keep it as text"
+    (
+      TString(_, _),
+      @frontmatter.FInt(_)
+      | @frontmatter.FFloat(_)
+      | @frontmatter.FBool(_),
+    ) => "; quote it to keep it as text"
     // Whole numbers beyond the signed 64-bit range parse as text.
     (TInt(_, _) | TFloat(_, _), @frontmatter.FStr(s)) if s.length() > 18 &&
       @strutil.parse_int64(s) is None &&
@@ -586,11 +596,18 @@ pub fn reserved_field_type(key : String) -> FieldType? {
 
 ///|
 /// The custom 404 has no collection schema but uses the same builder fields.
-pub fn validate_reserved(fm : @frontmatter.Frontmatter) -> Array[ValidationError] {
+pub fn validate_reserved(
+  fm : @frontmatter.Frontmatter,
+) -> Array[ValidationError] {
   let errors = []
   for key, value in fm.fields {
-    if reserved_field_type(key) is Some(expected) && !type_matches(value, expected) {
-      errors.push({ missing: false, field: key, message: type_mismatch_message(value, expected) })
+    if reserved_field_type(key) is Some(expected) &&
+      !type_matches(value, expected) {
+      errors.push({
+        missing: false,
+        field: key,
+        message: type_mismatch_message(value, expected),
+      })
     }
   }
   errors
@@ -612,7 +629,11 @@ pub fn validate(
     match fm.fields.get(fdef.name) {
       None =>
         if fdef.required {
-          errors.push({ missing: true, field: fdef.name, message: "required field missing" })
+          errors.push({
+            missing: true,
+            field: fdef.name,
+            message: "required field missing",
+          })
         }
       // optional absent fields are fine
       Some(val) => {
@@ -623,7 +644,7 @@ pub fn validate(
         }
         if !type_matches(val, expected) {
           let error_msg = type_mismatch_message(val, expected)
-          errors.push({ missing: false, field: fdef.name, message: error_msg })
+          errors.push({ missing: false, field: fdef.name, message: error_msg, })
         }
       }
     }
@@ -639,11 +660,19 @@ pub fn validate(
     match reserved_field_type(key) {
       Some(expected) =>
         if !type_matches(value, expected) && !errors.any(e => e.field == key) {
-          errors.push({ missing: false, field: key, message: type_mismatch_message(value, expected) })
+          errors.push({
+            missing: false,
+            field: key,
+            message: type_mismatch_message(value, expected),
+          })
         }
       None =>
         if !declared.contains(key) {
-          errors.push({ missing: false, field: key, message: "unrecognized field not declared in schema" })
+          errors.push({
+            missing: false,
+            field: key,
+            message: "unrecognized field not declared in schema",
+          })
         }
     }
   }

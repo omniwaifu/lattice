@@ -334,7 +334,10 @@ test "multibacktick code examples are excluded while unmatched runs remain text"
 ///|
 test "local heading links resolve without a page index and reject empty headings" {
   let (resolved, errors) = @wikilink.resolve(
-    @wikilink.extract("[[#Planting & Care|here]] [[#planting-care-2]] [[#🌱 Garden]] [[#]] [[Missing#Intro]]", "note.md"),
+    @wikilink.extract(
+      "[[#Planting & Care|here]] [[#planting-care-2]] [[#🌱 Garden]] [[#]] [[Missing#Intro]]",
+      "note.md",
+    ),
     Map([]),
   )
   assert_eq(resolved.length(), 3)
@@ -350,7 +353,10 @@ test "local heading links resolve without a page index and reject empty headings
 ///|
 test "block and nested heading fragments follow Obsidian" {
   assert_eq(@wikilink.fragment_for("^blk-1"), Some("^blk-1"))
-  assert_eq(@wikilink.fragment_for("Parent#Child Heading"), Some("child-heading"))
+  assert_eq(
+    @wikilink.fragment_for("Parent#Child Heading"),
+    Some("child-heading"),
+  )
   assert_eq(@wikilink.fragment_for("Parent#^blk"), Some("^blk"))
   assert_eq(@wikilink.fragment_for(" "), None)
   assert_eq(@wikilink.fragment_for("C# basics"), Some("c-basics"))
@@ -360,5 +366,7 @@ test "block and nested heading fragments follow Obsidian" {
     @wikilink.extract("[[note#^blk]] [[#^own]] [[note#A#B]]", "src.md"),
     Map([("note", "/notes/note/")]),
   )
-  assert_eq(resolved.map(link => link.url), ["/notes/note/#^blk", "#^own", "/notes/note/#b"])
+  assert_eq(resolved.map(link => link.url), [
+    "/notes/note/#^blk", "#^own", "/notes/note/#b",
+  ])
 }

@@ -2,15 +2,15 @@
 pub(all) struct InventoryComparison {
   added : Array[String]
   removed : Array[String]
-  unchanged : Int
-  before_warnings : Int
-  after_warnings : Int
+  unchanged : Int32
+  before_warnings : Int32
+  after_warnings : Int32
 }
 
 ///|
 fn inventory_html_paths(
   source : String,
-) -> Result[(Map[String, Bool], Int), String] {
+) -> Result[(Map[String, Bool], Int32), String] {
   let value = @json.parse(source[:]) catch { _ => return Err("invalid JSON") }
   guard value is Object(fields) && fields.get("version") is Some(Number(1, ..)) else {
     return Err("expected a version 1 publication inventory")
@@ -111,7 +111,9 @@ pub fn compare_inventories(
 let inventory_diff_notice : String = "Planned HTML file paths only (.html/.htm), relative to each output root. No inferred moves, URL/host mapping, content or heading history, external-backlink coverage. No redirects or deletions are performed. Excluded entries, build metadata and non-HTML files are omitted. Preview snapshots do not prove deployment or future filesystem success."
 
 ///|
-pub fn format_inventory_comparison_json(result : Result[InventoryComparison, String]) -> String {
+pub fn format_inventory_comparison_json(
+  result : Result[InventoryComparison, String],
+) -> String {
   inventory_comparison_json(result).stringify()
 }
 

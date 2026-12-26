@@ -30,7 +30,7 @@ pub struct DataStore {
 #derive(Eq)
 pub(all) enum DataError {
   FileNotFound(String) // data directory path
-  ParseError(String, Int, String) // file path, line, message
+  ParseError(String, Int32, String) // file path, line, message
   ValidationError(String, String, String) // file name, key, message
   IOError(String, String) // path, message
 }
@@ -72,8 +72,9 @@ pub impl Show for DataError with fn output(self, logger) {
 }
 
 ///|
+
 ///|
-fn is_data_value_boundary(s : String, pos : Int) -> Bool {
+fn is_data_value_boundary(s : String, pos : Int32) -> Bool {
   if pos >= s.length() {
     return true
   }
@@ -84,8 +85,8 @@ fn is_data_value_boundary(s : String, pos : Int) -> Bool {
 ///|
 fn parse_value_at_data(
   s : String,
-  pos : Int,
-) -> Result[(@frontmatter.FrontmatterValue, Int), String] {
+  pos : Int32,
+) -> Result[(@frontmatter.FrontmatterValue, Int32), String] {
   let i = @strutil.skip_ws(s, pos)
   if i >= s.length() {
     return Err("expected value")
@@ -132,8 +133,8 @@ fn parse_value_at_data(
 ///|
 fn parse_array_at_data(
   s : String,
-  pos : Int,
-) -> Result[(@frontmatter.FrontmatterValue, Int), String] {
+  pos : Int32,
+) -> Result[(@frontmatter.FrontmatterValue, Int32), String] {
   if pos >= s.length() || @strutil.char_at(s, pos) != '[' {
     return Err("expected '['")
   }
@@ -236,7 +237,7 @@ fn insert_key_path(
 fn insert_key_path_at(
   cursor : Map[String, @frontmatter.FrontmatterValue],
   path : Array[String],
-  idx : Int,
+  idx : Int32,
   value : @frontmatter.FrontmatterValue,
 ) -> Result[Unit, String] {
   let key = path[idx]
@@ -292,7 +293,7 @@ fn parse_data_file(
     }
     i = i + 1
   }
-  Ok({ name, fields })
+  Ok({ name, fields, })
 }
 
 ///|
@@ -315,7 +316,7 @@ fn validate_file(file : DataFile, schema : DataSchema) -> DataError? {
 fn resolve_in_map(
   map : Map[String, @frontmatter.FrontmatterValue],
   path : Array[String],
-  idx : Int,
+  idx : Int32,
 ) -> @frontmatter.FrontmatterValue? {
   if idx >= path.length() {
     return None
@@ -359,7 +360,7 @@ pub fn new_file(
   name : String,
   fields : Map[String, @frontmatter.FrontmatterValue],
 ) -> DataFile {
-  { name, fields }
+  { name, fields, }
 }
 
 ///|
@@ -372,7 +373,7 @@ pub fn new_store(files : Array[DataFile]) -> DataStore {
     map.set(file.name, file)
     i = i + 1
   }
-  { files: map }
+  { files: map, }
 }
 
 ///|
@@ -392,7 +393,7 @@ pub fn new_string_file(
     map.set(key, @frontmatter.FStr(value))
     i = i + 1
   }
-  { name, fields: map }
+  { name, fields: map, }
 }
 
 ///|
@@ -401,7 +402,7 @@ pub fn new_string_file(
 /// The schema enforces which keys must be present in a data file.
 /// Validation is performed when loading from a directory.
 pub fn new_schema(name : String, required_keys : Array[String]) -> DataSchema {
-  { name, required_keys }
+  { name, required_keys, }
 }
 
 ///|
