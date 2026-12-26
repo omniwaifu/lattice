@@ -41,13 +41,12 @@ fn source_coverage_warnings(
       }))
     )) { continue }
     if !@fs.path_exists(root) { continue }
-    let children = @fs.read_dir(root) catch {
+    let children = @files.list_dir(root) catch {
       @fs.IOError(_) => {
         diagnostics.push(source_coverage_warning(root, "cannot inspect configured source directory", private_export~))
         continue
       }
     }
-    let children = children.to_owned()
     children.sort()
     for name in children {
       let child = public_source_path_key(@strutil.join_path(root, name))

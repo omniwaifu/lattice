@@ -13,7 +13,7 @@ JavaScript, WASM, WASM-GC and native executables. Node remains pinned to 26.12.1
 - Moon CLI and Moonrun: `0.1.20261218` (`6ec65ea`).
 - Compiler: `1.0.0-rc3+59b6157b9`.
 - Core: `1.0.0-rc3+59b6157b9`, from the exact-version official core archive.
-- Dependencies remain `moonbitlang/x 0.5.5` and the vendored `clap 0.2.6` compatibility copy.
+- Dependencies are `moonbitlang/x 0.5.10` and the vendored `clap 0.2.6` compatibility copy.
 
 | Official input | Verified SHA-256 |
 | --- | --- |
@@ -47,6 +47,9 @@ works on both WASM targets when compiled with the native-hosted distribution.
 This motivates the host change; it does not establish the compiler's internal bug.
 
 ### Target coverage
+
+CI checks formatting in every tracked Lattice package. The vendored clap
+sources keep their upstream formatting so the recorded patch still applies.
 
 `check-baseline.sh` retains the warning-free JS suite and CLI/publishing checks.
 `check-targets.sh` runs conventional check/test/build and vendored tests for WASM,
@@ -104,6 +107,7 @@ export MOON_HOME="$PWD/.ci-moon"
 bash scripts/install-ci-toolchain.sh
 export PATH="$MOON_HOME/bin:$PATH"
 moon update
+git ls-files -z -- '*moon.pkg' ':!vendor/' | xargs -0 moon fmt --check
 bash scripts/check-baseline.sh
 bash scripts/check-targets.sh
 ```
@@ -193,6 +197,15 @@ mainly deprecated APIs, implicit imports and unqualified package references.
 
 ## Narrow compatibility changes
 
+- Upgrade `moonbitlang/x` to `0.5.10`, whose string reads replace malformed UTF-8
+  with U+FFFD instead of dropping text. Lattice reads bytes and decodes them
+  strictly in `src/files`, so neither result can be published. Paths and process
+  exit now use `core/path` and `core/env`, which replace deprecated `x` packages.
+- List directories on native Linux and macOS through `src/files/list_dir.c`. The
+  `x/fs` implementation reads a directory twice into a fixed array and can crash
+  when another process changes it in between
+  ([moonbitlang/x#378](https://github.com/moonbitlang/x/pull/378)). Other targets,
+  and an unsupported native Windows build, still use `x/fs`.
 - Upgrade `moonbitlang/x 0.4.40` to published `0.5.5`, resolving rejected syntax in
   the time package. Copy its `read_dir` result from `ArrayView` to an owned array
   before sorting in the watcher; ordering behavior is preserved.

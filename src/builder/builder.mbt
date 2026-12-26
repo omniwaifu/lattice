@@ -1555,7 +1555,7 @@ fn TemplateInputs::load_file(
   if !@fs.path_exists(file) {
     return Ok(None)
   }
-  let source = @fs.read_file_to_string(file) catch {
+  let source = @files.read_text(file) catch {
     @fs.IOError(msg) => return Err("cannot read template " + file + ": " + msg)
   }
   let base_dir = @path.Path(file).dirname().to_string()
@@ -1564,7 +1564,7 @@ fn TemplateInputs::load_file(
       Ok(file) => file
       Err(msg) => return Err(msg)
     }
-    let result = @fs.read_file_to_string(include_path) catch {
+    let result = @files.read_text(include_path) catch {
       @fs.IOError(msg) =>
         return Err("cannot read include '" + filename + "': " + msg)
     }
@@ -2216,7 +2216,7 @@ fn collect_root_sources(
   excluded_paths? : Array[String] = [],
   parsed? : ParsedSources? = None,
 ) -> Array[SourceFile] raise @fs.IOError {
-  let entries = @fs.read_dir(content_dir).to_owned()
+  let entries = @files.list_dir(content_dir)
   entries.sort_by(compare_code_units)
   let sources : Array[SourceFile] = []
   let mut i = 0
@@ -2232,7 +2232,7 @@ fn collect_root_sources(
       }
       if !collected_paths.contains(key) {
         let path = content_dir + "/" + filename
-        let content = @fs.read_file_to_string(path)
+        let content = @files.read_text(path)
         let file_slug = @slug.filename_to_slug(filename)
         sources.push({
           path,
@@ -3362,7 +3362,7 @@ fn load_project_layout(config : BuildConfig) -> Result[ProjectLayout, String] {
         data_schemas: Map([]),
       })
     Some(path) => {
-      let source = @fs.read_file_to_string(path) catch {
+      let source = @files.read_text(path) catch {
         @fs.IOError(msg) =>
           return Err("cannot read collections file " + path + ": " + msg)
       }
@@ -4325,7 +4325,7 @@ fn collect_sources_with_cache(
     let path = content_dir + "/" + name
     if @fs.is_dir(path) {
       if !recursive || depth > 64 { return }
-      let entries = @fs.read_dir(path).to_owned()
+      let entries = @files.list_dir(path)
       entries.sort()
       for child in entries { list_excluded(name + "/" + child, depth + 1) }
     } else if name.to_lower().has_suffix(".md") {
@@ -4335,7 +4335,7 @@ fn collect_sources_with_cache(
   fn walk(relative : String, depth : Int) -> Unit raise @fs.IOError {
     // Portable x/fs has no lstat/realpath. Bound even cyclic directory links.
     if depth > 64 { raise @fs.IOError("recursive collection exceeds 64 directory levels: " + content_dir + "/" + relative) }
-    let entries = @fs.read_dir(content_dir + "/" + relative).to_owned()
+    let entries = @files.list_dir(content_dir + "/" + relative)
     // Keep recursive discovery's established order. In flat mode use lexical
     // filename order on every host so equal sort keys and first-seen tags
     // have the same owner and pagination as the JS CLI.
@@ -4355,7 +4355,7 @@ fn collect_sources_with_cache(
       } else if filename.to_lower().has_suffix(".md") {
         // The dedicated 404 page has its own renderer and never becomes a note.
         if reserved is Some(key) && public_source_path_key(path) == key { continue }
-        let content = @fs.read_file_to_string(path)
+        let content = @files.read_text(path)
         let file_slug = @slug.path_to_slug(name)
         sources.push({
           path, filename, slug: file_slug, content,
@@ -4452,7 +4452,7 @@ fn load_manifest(
   if !@fs.path_exists(path) {
     return None
   }
-  let source = @fs.read_file_to_string(path) catch {
+  let source = @files.read_text(path) catch {
     @fs.IOError(msg) => {
       messages.push("[warn] incremental manifest read failed: " + msg)
       return None
@@ -7352,7 +7352,7 @@ pub fn check(
     None => None
     Some(path) =>
       try {
-        match parse_previous_urls(@fs.read_file_to_string(path)) {
+        match parse_previous_urls(@files.read_text(path)) {
           Ok(urls) => Some((path, urls))
           Err((line, message)) => {
             previous_errors.push(

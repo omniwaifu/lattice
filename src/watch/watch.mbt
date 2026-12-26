@@ -40,6 +40,30 @@ pub fn today_ymd() -> String {
 }
 
 ///|
+/// None when the path is gone. A listed child can be deleted before it is
+/// inspected, which is a change to report rather than a failed scan. It can
+/// also be back before the check below, so a present path is tried again.
+fn[T] if_present(
+  path : String,
+  failure : String,
+  inspect_path : (String) -> T raise @fs.IOError,
+) -> T? raise WatchError {
+  let mut message = ""
+  for _ in 0..<4 {
+    return Some(inspect_path(path)) catch {
+      @fs.IOError(msg) => {
+        if !@fs.path_exists(path) {
+          return None
+        }
+        message = msg
+        continue
+      }
+    }
+  }
+  raise IOError(failure + " " + path + ": " + message)
+}
+
+///|
 fn collect_snapshot_entries(
   path : String,
   entries : Array[SnapshotEntry],
@@ -48,31 +72,22 @@ fn collect_snapshot_entries(
   if excluded_dirs.any(root => path_contains(root, path)) {
     return
   }
-  if !@fs.path_exists(path) {
-    entries.push({ path, stamp: -1L, })
+  guard if_present(path, "cannot stat", @fs.is_dir) is Some(is_dir) else {
+    entries.push({ path, stamp: -1L })
     return
   }
-  let is_dir = @fs.is_dir(path) catch {
-    @fs.IOError(msg) => raise IOError("cannot stat " + path + ": " + msg)
+  if !is_dir {
+    entries.push({ path, stamp: file_mtime_millis(path) })
+    return
+  }
+  guard if_present(path, "cannot read directory", @files.list_dir)
+    is Some(children) else {
+    entries.push({ path, stamp: -1L })
+    return
   }
   // Directory membership is represented by child entries, not directory mtimes.
   // In particular, creating excluded output must not dirty its parent.
-  entries.push({
-    path,
-    stamp: if is_dir {
-      0L
-    } else {
-      file_mtime_millis(path)
-    },
-  })
-  if !is_dir {
-    return
-  }
-  let child_names = @fs.read_dir(path) catch {
-    @fs.IOError(msg) =>
-      raise IOError("cannot read directory " + path + ": " + msg)
-  }
-  let children = child_names.to_owned()
+  entries.push({ path, stamp: 0L })
   children.sort()
   let mut i = 0
   while i < children.length() {
@@ -88,25 +103,17 @@ fn collect_markdown_snapshot_entries(
   path : String,
   entries : Array[SnapshotEntry],
 ) -> Unit raise WatchError {
-  if !@fs.path_exists(path) {
+  guard if_present(path, "cannot stat", @fs.is_dir) is Some(true) else {
     return
   }
-  let is_dir = @fs.is_dir(path) catch {
-    @fs.IOError(msg) => raise IOError("cannot stat " + path + ": " + msg)
-  }
-  if !is_dir {
+  guard if_present(path, "cannot read directory", @files.list_dir)
+    is Some(children) else {
     return
-  }
-  let children = @fs.read_dir(path) catch {
-    @fs.IOError(msg) => raise IOError("cannot read directory " + path + ": " + msg)
   }
   for child in children {
     if child.to_lower().has_suffix(".md") {
       let child_path = path + "/" + child
-      let is_dir = @fs.is_dir(child_path) catch {
-        @fs.IOError(msg) => raise IOError("cannot stat " + child_path + ": " + msg)
-      }
-      if !is_dir {
+      if if_present(child_path, "cannot stat", @fs.is_dir) is Some(false) {
         entries.push({ path: child_path, stamp: file_mtime_millis(child_path) })
       }
     }

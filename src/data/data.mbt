@@ -412,7 +412,7 @@ pub fn load_from_dir(
   if !@fs.path_exists(data_dir) {
     return Err(FileNotFound(data_dir))
   }
-  let entries = @fs.read_dir(data_dir) catch {
+  let entries = @files.list_dir(data_dir) catch {
     @fs.IOError(msg) => return Err(IOError(data_dir, msg))
   }
 
@@ -422,7 +422,7 @@ pub fn load_from_dir(
     let filename = entries[i]
     if @strutil.ends_with(filename, ".toml") {
       let path = data_dir + "/" + filename
-      let content = @fs.read_file_to_string(path) catch {
+      let content = @files.read_text(path) catch {
         @fs.IOError(msg) => return Err(IOError(path, msg))
       }
       let name = file_stem_data(filename)

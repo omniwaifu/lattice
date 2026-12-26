@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/x/fs",
+}
+
+import {
+  "kurisu/lattice/tests/fixtures",
+} for "test"
+
+options(
+  "native-stub": [ "list_dir.c" ],
+  targets: {
+    "list_dir.mbt": [ "js", "wasm", "wasm-gc" ],
+    "list_dir_native.mbt": [ "native", "llvm" ],
+  },
+)

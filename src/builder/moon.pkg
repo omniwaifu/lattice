@@ -7,6 +7,7 @@ import {
   "kurisu/lattice/src/assets" @assets,
   "kurisu/lattice/src/collections" @collections,
   "kurisu/lattice/src/diagnostic" @diagnostic,
+  "kurisu/lattice/src/files" @files,
   "kurisu/lattice/src/frontmatter" @frontmatter,
   "kurisu/lattice/src/schema" @schema,
   "kurisu/lattice/src/wikilink" @wikilink,
@@ -31,8 +32,7 @@ import {
   "kurisu/lattice/src/strutil" @strutil,
   "moonbitlang/core/encoding/utf8" @utf8,
   "moonbitlang/x/fs" @fs,
-  "moonbitlang/x/path" @path,
-  "moonbitlang/core/path" @corepath,
+  "moonbitlang/core/path" @path,
 }
 
 import {

@@ -732,7 +732,7 @@ fn load_collections_for_watch(
   match collections_path {
     None => Ok([@collections.default_posts_collection(content_dir)])
     Some(path) => {
-      let source = @fs.read_file_to_string(path) catch {
+      let source = @files.read_text(path) catch {
         @fs.IOError(msg) =>
           return Err(
             (
@@ -841,7 +841,7 @@ fn load_cli_state(
     None => options.content_dir + "/lattice.conf"
   }
 
-  let config_source = @fs.read_file_to_string(effective_config_path) catch {
+  let config_source = @files.read_text(effective_config_path) catch {
     @fs.IOError(msg) => {
       print_setup_diagnostic(
         inventory_json~,
@@ -1136,7 +1136,7 @@ fn run_watch(options : CliOptions, initial_state : CliState) -> Unit {
   ) catch {
     @watch.IOError(msg) => {
       print_diagnostic_main(cli_error("watch snapshot failed: " + msg))
-      @sys.exit(1)
+      @env.exit(1)
       return
     }
   }
@@ -1489,11 +1489,13 @@ pub fn explain_error_code(code : String) -> String? {
         "    • A file path does not exist (deleted or never created)\n" +
         "    • Insufficient permissions to read or write the file\n" +
         "    • A directory in the path does not exist\n" +
+        "    • A note, template or other text input is not valid UTF-8\n" +
         "    • Disk is full or filesystem is read-only\n\n" +
         "  Fix:\n" +
         "    • Check that the file path is correct and the file exists\n" +
         "    • Verify filesystem permissions (read for input, write for output)\n" +
         "    • Ensure parent directories exist before writing\n" +
+        "    • Save text inputs as UTF-8; the message names the file and line\n" +
         "    • Run `lattice build` with verbose output to see which operation failed\n\n" +
         "  Example:\n" +
         "    Error: cannot write to './dist/index.html': Permission denied\n" +
@@ -1740,7 +1742,7 @@ fn run_main() -> Unit {
     } else {
       "./content/lattice.conf"
     }
-    let config_source = @fs.read_file_to_string(config_path) catch {
+    let config_source = @files.read_text(config_path) catch {
       @fs.IOError(msg) => {
         print_diagnostic_main(
           with_path(
@@ -1854,8 +1856,8 @@ fn run_main() -> Unit {
       Err("inventory-diff requires --before and --after JSON files")
     } else {
       try {
-        let old = @fs.read_file_to_string(before)
-        let current = @fs.read_file_to_string(after)
+        let old = @files.read_text(before)
+        let current = @files.read_text(after)
         @builder.compare_inventory_targets(old, current)
       } catch {
         @fs.IOError(message) => Err("cannot read inventory: " + message)

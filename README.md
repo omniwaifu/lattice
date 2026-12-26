@@ -39,7 +39,7 @@ and Markdown source links include the path prefix from `base_url`; templates
 add it to their own root links with `{{base_path}}`. See
 [local links](docs/local-links.md) and [redirect routes](docs/build-safety.md#redirect-routes).
 
-The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
+The page index supports forward references. Unresolved wikilinks are errors in `check`, but warnings in `build`, which still emits the page. Validation or generation errors leave existing output, cache, and manifest unchanged; a failed first build creates no output. Notes, templates, data and configuration must be UTF-8; an invalid file fails both commands with its name and line, and the rest of an invalid note's directory is not checked until it is fixed. Predictable destination conflicts are checked before writing. Publication itself is not atomic: disk-write failures or interruption can leave partial output, and stale files can remain. See [build safety](docs/build-safety.md) for the exact boundary.
 
 ### Structural Guarantees
 
@@ -270,11 +270,12 @@ dragging, pinning, zoom/pan and note search at `/static/search/map.html`.
             • Build page index   • Backlink index      • Sitemap/RSS/robots
 ```
 
-### Module overview (`src/` — 30 packages)
+### Module overview (`src/` — 31 packages)
 
 | Module | Responsibility |
 |--------|---------------|
 | `builder` | Publication planning, validation, file I/O and index generation |
+| `files` | Strict UTF-8 input and directory listings |
 | `frontmatter` | Frontmatter parser → typed `FrontmatterValue` ADT tree |
 | `schema` | Schema ADTs and frontmatter validation with domain constraints |
 | `wikilink` | `[[target]]` extraction and resolution against page index |

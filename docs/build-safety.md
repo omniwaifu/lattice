@@ -24,7 +24,7 @@ deletes old output. The default build behavior below remains unchanged.
    messages. Fixing the inputs then permits a normal build with the previous cache.
 4. Before creating directories or writing files, preflight all destination types
    and file-versus-directory conflicts within the plan. Normalize paths with
-   `moonbitlang/x/path`; reject output file paths that escape the output directory.
+   `moonbitlang/core/path`; reject output file paths that escape the output directory.
 5. Publish prepared files in order, with manifest and cache last. No source-file
    reads or template generation remain in this phase.
 
@@ -34,6 +34,14 @@ the JSON `warnings` array when present. Broken wikilinks and missing per-page
 templates are errors during checking. Ordinary builds warn about unresolved
 wikilinks, and may use the default template when a named file is missing.
 Runtime write failures can only be observed during publication.
+
+Every text input must be valid UTF-8, with or without a byte order mark: notes,
+templates and their includes, data files, configuration, and the lists given to
+`--previous-sitemap` and `inventory-diff`. Anything else is an error naming
+the file and the first line that cannot be decoded, in `check`, `inventory` and `build`.
+One such note stops its whole source directory from being read, as an unreadable
+note does. Static assets are copied as bytes and are not decoded. An undecodable
+cache or manifest is ignored with a warning, and the build starts fresh.
 
 Discovery deduplicates the same source path across root and collection scans.
 Distinct selected notes with the same slug produce a duplicate-slug error,

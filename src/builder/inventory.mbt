@@ -41,9 +41,7 @@ fn inventory_entry(
     BuildMetadata => ("build_metadata", None)
   }
   {
-    path: @path.Path(output_path_key(path))
-    .relative(base=@path.Path(root))
-    .to_string(),
+    path: relative_path(output_path_key(path), root),
     source,
     kind,
     status,

@@ -30,6 +30,17 @@ fn output_path_key(path : String) -> String {
 }
 
 ///|
+/// Lexical absolute path. A relative one needs the working directory.
+fn absolute_path(path : String) -> String {
+  (try! @path.Path(path).resolve()).normalize().to_string()
+}
+
+///|
+fn relative_path(path : String, base : String) -> String {
+  (try! @path.Path(path).relative(base=@path.Path(base))).to_string()
+}
+
+///|
 fn OutputPlan::new(root : String, fresh_output? : Bool = false, audience? : Audience? = None) -> OutputPlan {
   {
     root: output_path_key(root),
@@ -53,9 +64,7 @@ fn OutputPlan::contained_path(
   allow_root : Bool,
 ) -> String raise @fs.IOError {
   let key = output_path_key(path)
-  let relative = @path.Path(key)
-    .relative(base=@path.Path(self.root))
-    .to_string()
+  let relative = relative_path(key, self.root)
   if (!allow_root && (relative == "" || relative == ".")) ||
     relative == ".." ||
     relative.has_prefix("../") ||

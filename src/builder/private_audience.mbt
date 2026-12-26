@@ -26,8 +26,8 @@ fn private_base_url_allowed(base : String) -> Bool {
 /// server/sync root on the machine.
 fn validate_private_destination(config : BuildConfig) -> Unit raise @fs.IOError {
   let public_root = config.site.output_dir.unwrap_or("./dist")
-  let resolved_public = @path.Path(public_root).resolve().normalize()
-  let resolved_output = @path.Path(config.output_dir).resolve().normalize()
+  let resolved_public = absolute_path(public_root)
+  let resolved_output = absolute_path(config.output_dir)
   if fresh_path_contains(resolved_public, resolved_output) ||
     fresh_path_contains(resolved_output, resolved_public) {
     raise @fs.IOError("private output must not overlap the configured publication output_dir (default ./dist): " + public_root)

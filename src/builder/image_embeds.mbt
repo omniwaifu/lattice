@@ -136,9 +136,7 @@ fn check_image_embeds(
   let final_assets : Map[String, Bool] = Map([])
   for i = 0; i < output.files.length(); i = i + 1 {
     let (path, contents) = output.files[i]
-    let relative = @path.Path(path)
-      .relative(base=@path.Path(output.root))
-      .to_string()
+    let relative = relative_path(path, output.root)
     let is_asset = match (output.origins[i], contents) {
       (StaticAsset(_), Binary(_)) => true
       _ => false

@@ -199,7 +199,7 @@ fn hint_for_violation(kind : @lint.ViolationType) -> String? {
     @lint.DuplicateSlug =>
       Some("rename one of the conflicting files so slugs are unique")
     @lint.OutputConflict => Some("choose a distinct output path for the conflicting declaration")
-    @lint.IOError => Some("check file permissions and that the path exists")
+    @lint.IOError => Some("check file permissions, that the path exists and that text is UTF-8")
     @lint.ConfigError =>
       Some("check site configuration syntax, required fields and values")
     @lint.PublicationVisibilityError =>

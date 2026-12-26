@@ -367,8 +367,8 @@ fn normalize_vault_path(path : String) -> String {
 /// resolved.
 fn path_within(root : String, file : String) -> String? {
   try {
-    let base = @corepath.Path(root).resolve().normalize()
-    let relative = @corepath.Path(file)
+    let base = @path.Path(root).resolve().normalize()
+    let relative = @path.Path(file)
       .resolve()
       .normalize()
       .relative(base~)
@@ -378,7 +378,7 @@ fn path_within(root : String, file : String) -> String? {
       relative == "." ||
       relative == ".." ||
       relative.has_prefix("../") ||
-      @corepath.Path(relative).is_absolute() {
+      @path.Path(relative).is_absolute() {
       None
     } else {
       Some(relative)

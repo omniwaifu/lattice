@@ -75,7 +75,7 @@ fn read_tree(
   directories : Array[String],
 ) -> Result[Unit, AssetCopyError] {
   let src_dir = @strutil.join_path(source_root, relative_dir)
-  let entries = @fs.read_dir(src_dir) catch {
+  let entries = @files.list_dir(src_dir) catch {
     @fs.IOError(msg) => return Err(SourceReadError(src_dir, msg))
   }
   directories.push(relative_dir)
@@ -147,7 +147,7 @@ fn copy_tree(
     Err(e) => return Err(e)
   }
 
-  let entries = @fs.read_dir(src_dir) catch {
+  let entries = @files.list_dir(src_dir) catch {
     @fs.IOError(msg) => return Err(SourceReadError(src_dir, msg))
   }
 
@@ -178,7 +178,7 @@ fn copy_tree(
 
 ///|
 fn validate_tree(path : String, errors : Array[AssetCopyError]) -> Unit {
-  let entries = @fs.read_dir(path) catch {
+  let entries = @files.list_dir(path) catch {
     @fs.IOError(msg) => {
       errors.push(SourceReadError(path, msg))
       return
@@ -371,7 +371,7 @@ fn inventory_static_tree(
   files : Array[String],
 ) -> Result[Unit, AssetCopyError] {
   let path = @strutil.join_path(source_root, relative_dir)
-  let entries = @fs.read_dir(path) catch {
+  let entries = @files.list_dir(path) catch {
     @fs.IOError(msg) => return Err(SourceReadError(path, msg))
   }
   for name in entries {

@@ -2,14 +2,14 @@
 /// Lexical isolation only: callers must use stable, trusted trees without
 /// symlinks or concurrent writers. Portable x/fs has no exclusive mkdir/realpath.
 fn require_fresh_destination(path : String) -> Unit raise @fs.IOError {
-  if @fs.path_exists(@path.Path(path).resolve().normalize().to_string()) {
+  if @fs.path_exists(absolute_path(path)) {
     raise @fs.IOError("fresh output destination already exists: " + path)
   }
 }
 
 ///|
-fn fresh_path_contains(root : @path.Path, candidate : @path.Path) -> Bool {
-  let relative = candidate.relative(base=root).to_string()
+fn fresh_path_contains(root : String, candidate : String) -> Bool {
+  let relative = relative_path(candidate, root)
   relative != ".." &&
   !relative.has_prefix("../") &&
   !relative.has_prefix("..\\") &&
@@ -21,7 +21,7 @@ fn validate_fresh_roots(
   config : BuildConfig,
   collections : Array[@collections.CollectionDef],
 ) -> Unit raise @fs.IOError {
-  let destination = @path.Path(config.output_dir).resolve().normalize()
+  let destination = absolute_path(config.output_dir)
   let roots = dependency_roots_for_build(config, collections)
   roots.push(config.content_dir)
   roots.push(
@@ -32,7 +32,7 @@ fn validate_fresh_roots(
     roots.push(collection.content_dir)
   }
   for source in roots {
-    let source_path = @path.Path(source).resolve().normalize()
+    let source_path = absolute_path(source)
     if fresh_path_contains(destination, source_path) ||
       fresh_path_contains(source_path, destination) {
       raise @fs.IOError(

@@ -54,7 +54,7 @@ fn PublicProjection::deny_source(
   // explicitly copied asset would otherwise satisfy the same URL. This is a
   // filesystem name, not a URL: authored links are decoded before comparison,
   // so a literal `%` in the filename must not be decoded here.
-  let relative = @path.Path(path).relative(base=@path.Path(config.content_dir)).to_string()
+  let relative = relative_path(path, config.content_dir)
   if relative != ".." && !relative.has_prefix("../") && !@path.Path(relative).is_absolute() {
     let route = "/" + relative.split("/").filter(part => part != "" && part != ".").map(part => part.to_owned()).collect().join("/")
     self.denied_paths.set(public_route_key(route), true)
@@ -133,7 +133,7 @@ fn snapshot_404(
 ) -> Array[SourceFile] {
   let path = config.content_dir + "/404.md"
   if !@fs.path_exists(path) { return [] }
-  let content = @fs.read_file_to_string(path) catch {
+  let content = @files.read_text(path) catch {
     @fs.IOError(message) => {
       diagnostics.push(build_io_error(Some(path), None, None, "cannot read 404.md: " + message))
       return []
@@ -254,5 +254,5 @@ fn public_route_denied(projection : PublicProjection, route : String) -> Bool {
 ///|
 /// Lexical identity only; symlinks and concurrent writers are outside this mode.
 fn public_source_path_key(path : String) -> String {
-  @path.Path(path).resolve().normalize().to_string()
+  absolute_path(path)
 }

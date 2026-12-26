@@ -156,7 +156,7 @@ pub fn load(output_dir : String) -> CacheStore raise CacheError {
   if !@fs.path_exists(path) {
     return empty(output_dir)
   }
-  let source = @fs.read_file_to_string(path) catch {
+  let source = @files.read_text(path) catch {
     @fs.IOError(msg) => raise ReadError(msg)
   }
   let parsed = parse(source) catch {

@@ -1,4 +1,5 @@
 import {
+  "kurisu/lattice/src/files",
   "moonbitlang/x/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/path",
@@ -8,6 +9,10 @@ import {
 import {
   "kurisu/lattice/tests/fixtures" @fixtures,
 } for "test"
+
+import {
+  "kurisu/lattice/tests/fixtures" @fixtures,
+} for "wbtest"
 
 options(
   "native-stub": [ "watch_native.c" ],

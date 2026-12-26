@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/json" @json,
+  "kurisu/lattice/src/files" @files,
   "moonbitlang/x/fs" @fs,
 }
 

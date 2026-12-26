@@ -18,7 +18,10 @@ one content directory. Set the output directory with `-o <dir>`.
 
 Errors in one note do not hide broken links elsewhere: `check` sets that note
 aside and audits the rest. Warning `W003` appears when something could not be
-checked yet; fix the reported errors and run it again.
+checked yet; fix the reported errors and run it again. Notes, templates, data and
+configuration must be UTF-8; an invalid file fails `check` and `build` alike with
+its name and line, and the rest of an invalid note's directory is not checked until
+it is fixed.
 
 `check` reports a local image that would not load, saying whether the file is
 missing, outside `static_dir` or `static_allowlist`, or published at another
