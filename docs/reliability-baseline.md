@@ -10,21 +10,21 @@ Repository bootstrap and CI use the official **native-hosted compiler** on Linux
 x86_64. Compiler host and generated target are separate: this compiler produces
 JavaScript, WASM, WASM-GC and native executables. Node remains pinned to 26.12.1.
 
-- Moon CLI and Moonrun: `0.1.20261126` (`ccd306a`).
-- Compiler: `1.0.0-rc1+3c0520448`.
-- Core: `1.0.0-rc1+3c0520448`, from the exact-version official core archive.
+- Moon CLI and Moonrun: `0.1.20261218` (`6ec65ea`).
+- Compiler: `1.0.0-rc3+59b6157b9`.
+- Core: `1.0.0-rc3+59b6157b9`, from the exact-version official core archive.
 - Dependencies remain `moonbitlang/x 0.5.5` and the vendored `clap 0.2.6` compatibility copy.
 
 | Official input | Verified SHA-256 |
 | --- | --- |
-| Linux SDK, including native compiler and C runtime | `113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0` |
-| Matching official core source archive | `a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751` |
+| Linux SDK, including native compiler and C runtime | `578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74` |
+| Matching official core source archive | `29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8` |
 
-[Official SDK distribution path](https://cli.moonbitlang.com/binaries/1.0.0-rc1%2B3c0520448/moonbit-linux-x86_64.tar.gz)
-and [matching core source archive](https://cli.moonbitlang.com/cores/core-1.0.0-rc1%2B3c0520448.tar.gz).
+[Official SDK distribution path](https://cli.moonbitlang.com/binaries/1.0.0-rc3%2B59b6157b9/moonbit-linux-x86_64.tar.gz)
+and [matching core source archive](https://cli.moonbitlang.com/cores/core-1.0.0-rc3%2B59b6157b9.tar.gz).
 The installer checks the core's declared version as well as its archive checksum;
-it never substitutes a different compiler host or a floating core. The CLI,
-Moonrun and native compiler all report November 26, 2026.
+it never substitutes a different compiler host or a floating core. The CLI and
+Moonrun report December 18, 2026; the native compiler reports December 22, 2026.
 
 The installer verifies archives before extraction, stages the installation, bundles
 JS core, and verifies installed tools before promotion. Cache reuse checks the
@@ -35,7 +35,7 @@ when changing compiler profiles. A local `moon upgrade` does not alter these pin
 ### Reproducibility and download retention
 
 The previous 0.10.20 SDK advertised object deletion on January 5, 2027.
-The checked RC1 endpoints did not advertise an expiration date on November 26;
+The RC1 endpoints, pinned before RC3, did not advertise an expiration date on November 26;
 this does not guarantee permanent downloads. Object retention is separate from
 runtime expiry. Missing downloads or changed hashes fail explicitly; bootstrap
 never substitutes `latest` or the WASM-hosted compiler silently.

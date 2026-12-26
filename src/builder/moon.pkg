@@ -43,6 +43,8 @@ import {
   "kurisu/lattice/tests/fixtures" @fixtures,
 } for "wbtest"
 
+pkgtype(kind: "library")
+
 options(
   "native-stub": ["template_input.c"],
   link: { "wasm-gc": { "export-memory-name": "memory" } },

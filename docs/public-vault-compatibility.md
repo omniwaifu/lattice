@@ -105,7 +105,7 @@ spelling, explicit opt-in, ambiguous links and remaining filesystem limitations.
 
 The final source passes `moon check --deny-warn` on JS, native, Wasm and
 Wasm GC. Unit suites pass 1,738 tests on JS and 1,737 on each other target.
-The pinned compiler is MoonBit `v1.0.0-rc1+3c0520448`, Moon `ccd306a`;
+The compiler pinned at the time was MoonBit `v1.0.0-rc1+3c0520448`, Moon `ccd306a`;
 verification used Node `26.12.1`.
 
 The CLI baseline workflows, native CLI workflows, supplied-text Wasm/JS parity

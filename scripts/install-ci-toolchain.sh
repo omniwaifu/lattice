@@ -15,7 +15,7 @@ fi
 work_dir=$(mktemp -d)
 staging_dir=''
 trap 'rm -rf "$work_dir"; [[ -z "$staging_dir" ]] || rm -rf "$staging_dir"' EXIT
-version='1.0.0-rc1%2B3c0520448'
+version='1.0.0-rc3%2B59b6157b9'
 curl --fail --location --silent --show-error \
   "https://cli.moonbitlang.com/cores/core-$version.tar.gz" \
   -o "$work_dir/core.tar.gz"
@@ -24,15 +24,15 @@ curl --fail --location --silent --show-error \
   "https://cli.moonbitlang.com/binaries/$version/moonbit-linux-x86_64.tar.gz" \
   -o "$work_dir/cli.tar.gz"
 printf '%s  %s\n' \
-  'a3f7d82f1195e28ad9aad7b9b8b4cbca490cbf8146b306a376ea3beba4173751' "$work_dir/core.tar.gz" \
-  '113527a9037fe12e463e6ac1e7698116bf703730243096328e4ac7e2774307c0' "$work_dir/cli.tar.gz" \
+  '29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8' "$work_dir/core.tar.gz" \
+  '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74' "$work_dir/cli.tar.gz" \
   | sha256sum --check --strict
 mkdir -p "$(dirname "$MOON_HOME")"
 staging_dir=$(mktemp -d "$MOON_HOME.install.XXXXXX")
 tar xf "$work_dir/cli.tar.gz" -C "$staging_dir"
 chmod +x "$staging_dir"/bin/* "$staging_dir/bin/internal/tcc"
 tar xf "$work_dir/core.tar.gz" -C "$staging_dir/lib"
-grep -Fxq 'version = "1.0.0-rc1+3c0520448"' "$staging_dir/lib/core/moon.mod" \
+grep -Fxq 'version = "1.0.0-rc3+59b6157b9"' "$staging_dir/lib/core/moon.mod" \
   || { echo 'Unexpected core version' >&2; exit 1; }
 MOON_HOME="$staging_dir" PATH="$staging_dir/bin:$PATH" "$staging_dir/bin/moon" -C "$staging_dir/lib/core" bundle --target js
 MOON_HOME="$staging_dir" bash "$script_dir/verify-ci-toolchain.sh"
