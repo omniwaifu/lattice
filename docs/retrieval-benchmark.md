@@ -145,9 +145,52 @@ node scripts/find-similar-sections.mjs "$export_dir/content-index.json"
 It compares words, giving rare ones more weight, and shows up to three pairs of
 sections for each pair of notes. `--limit N` changes how many pairs it lists (20 by
 default) and `--format json` gives the complete text. Pairs already connected by
-`supersedes`, directly or through other notes, are left out. It writes nothing, and
-its output quotes the notes. **A listed pair is not an error**: the script cannot
-tell whether two notes disagree or which is current.
+`supersedes`, directly or through other notes, are left out. Listing is read-only.
+Keep the output private because it quotes notes. **A match alone cannot tell
+you whether two notes disagree or which is current.**
+
+### Dismiss reviewed pairs
+
+Use one local review file per vault. Keep it outside the vault, exports and
+served directories. Reuse it when you switch to a fresh export. For the
+temporary export above, the following commands put it alongside the export.
+
+```sh
+index="$export_dir/content-index.json"
+reviews="$(dirname "$export_dir")/reviewed-pairs.txt"
+node scripts/find-similar-sections.mjs "$index" --reviews "$reviews"
+```
+
+Each result now includes a copyable `--dismiss ID` option. In JSON, use the
+pair's `id` field. After reviewing both notes, replace `ID` with the full value.
+The number in the list can change between runs.
+
+```sh
+node scripts/find-similar-sections.mjs "$index" --reviews "$reviews" --dismiss ID
+node scripts/find-similar-sections.mjs "$index" --reviews "$reviews"
+```
+
+Dismissals apply before `--limit`, so the next pair moves up without changing
+the relative order of the others. To revisit a decision, list currently
+matching dismissed pairs and copy the `--restore ID` option from the result.
+
+```sh
+node scripts/find-similar-sections.mjs "$index" --reviews "$reviews" --show-dismissed
+node scripts/find-similar-sections.mjs "$index" --reviews "$reviews" --restore ID
+```
+
+The ID covers both URLs, titles and **all** section headings and bodies,
+including text outside the displayed excerpts. Editing any of these creates
+a new ID, so a still-similar pair returns for review. Dates, ranking changes
+and the order of the two notes do not affect the ID. An ID must match a
+current pair to dismiss or restore it.
+
+Only a changed decision creates or appends to the file. Each line contains
+the action and a SHA-256 ID. The notes, export and `supersedes` declarations
+stay untouched. Omit `--reviews` to ignore all decisions. The script refuses
+linked review files and paths inside the content index's directory.
+
+### Synthetic results
 
 The synthetic vault has 14 pairs of notes where one corrects the other. This is how
 many appear in the list when none is declared:

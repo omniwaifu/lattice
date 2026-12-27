@@ -151,7 +151,9 @@ error / **silently wrong**. Only the last category is urgent.
 - [x] [Review similar sections on two public vaults](docs/retrieval-benchmark.md#public-vault-review).
       The 31 pairs included copied passages and recurring navigation. None
       established a replacement. Keep the script separate from `check`.
-- [ ] Let a reviewer dismiss a pair so it stops coming back.
+- [x] [Dismiss reviewed pairs](docs/retrieval-benchmark.md#dismiss-reviewed-pairs)
+      in a local file. A change to either note's URL, title or section text
+      brings the pair back for review if it still matches.
 - [ ] Repeat the retrieval benchmark on a real vault. The synthetic one is small and
       has a single author. Keep the question set and labels local (they describe
       private content). Only aggregate numbers and synthetic reproductions go in
