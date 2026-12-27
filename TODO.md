@@ -148,9 +148,11 @@ error / **silently wrong**. Only the last category is urgent.
 - [x] Find replacements an author forgot to declare: `scripts/find-similar-sections.mjs`
       lists similarly worded notes for a reader to judge. Word overlap did as well as
       QMD's embeddings, so it needs no model. It never decides which note is current.
-- [ ] Before that becomes part of `check`: see how noisy it is on a real vault, and
-      let a reviewed pair be marked as fine so it stops coming back.
-- [ ] Repeat on a real vault before building on this; the synthetic one is small and
+- [x] [Review similar sections on two public vaults](docs/retrieval-benchmark.md#public-vault-review).
+      The 31 pairs included copied passages and recurring navigation. None
+      established a replacement. Keep the script separate from `check`.
+- [ ] Let a reviewer dismiss a pair so it stops coming back.
+- [ ] Repeat the retrieval benchmark on a real vault. The synthetic one is small and
       has a single author. Keep the question set and labels local (they describe
       private content). Only aggregate numbers and synthetic reproductions go in
       the repo.

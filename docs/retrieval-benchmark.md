@@ -168,10 +168,61 @@ many appear in the list when none is declared:
 - **On prose without corrections, the list is mostly noise.** Lattice's own docs and
   a small blog gave a full list of notes that are merely about related things.
 
+### Public vault review
+
+On 2026-12-27, the default lists from two [pinned public vaults](evaluations/nested-public-vaults.json)
+contained **no clear case of one note replacing another**. The lists did turn up
+copied material. Neither vault has labels for outdated notes, so this review
+cannot measure how many replacements the script missed.
+
+| Vault | Markdown files | Indexed notes | Notes with text | Pairs reviewed | Identical file pairs | Other long matches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Jim Briggs | 110 | 110 | 106 | 20 | 3 | 4 |
+| Kepano | 103 | 51 | 11 | 11 | 0 | 0 |
+
+The script compares notes with at least one nonempty section body. The first
+three Jim Briggs pairs were byte-for-byte copies, including one folder index.
+Four other pairs shared at least 50 consecutive whitespace-separated words
+in a rendered section. This cutoff describes long passages after review.
+It plays no part in ranking.
+
+Of the other 13 pairs, nine matched on daily-note navigation, three on folder
+listings and one on a short instruction common to two platform guides.
+At `--limit 50`, 40 pairs involved a daily note or an `index.md`. Removing
+both groups before ranking lost the duplicate index and uncovered no new
+long matches in the top 20.
+
+Kepano's vault is a template. Of the 51 notes outside `Templates/`, 30 had no
+section text left after removing database embeds and ten contained only
+metadata. The 11 remaining notes produced just 11 pairs above the script's
+cutoff. Shared topics and wording gave no evidence that either note was stale.
+Keep this as an optional review tool. A match alone should never fail `check`.
+
+#### Trial setup
+
+The [unchanged vaults](public-vault-compatibility.md#reproduce-without-publication)
+both block inventory. For this trial, use separate disposable copies, one
+recursive collection per vault, optional fields matching each vault's metadata,
+`allow_missing_frontmatter = true`, `title_fallback = filename` and
+`content_index_file = content-index.json`.
+
+- In Jim Briggs's `docs/`, keep the visible text of the three ambiguous
+  wikilinks in `Changelog.md`, link the PDF instead of embedding it and set
+  `static_dir = _assets`.
+- In Kepano's vault, exclude `Templates/` (52 files), omit the 40 unsupported
+  `.base` embeds and remove two blank properties (`topics` and `rating`) and
+  the one non-date `last` value.
+
+Run `check` and `inventory` first. These copies still have unresolved links.
+Ordinary `build --fresh-output` produced local indexes with warnings.
+Running the script above on the JS and native indexes gave identical results.
+No site was deployed. The separate question-answer benchmark still needs a
+labelled real vault.
+
 ## Limits
 
-One author wrote the vault, questions and labels, and one language model wrote the
-keyword queries from the questions alone. The disguised pairs are built to be
+One author wrote the synthetic vault, questions and labels. One language model
+wrote keyword queries from the questions alone. The disguised pairs are built to be
 undecidable from the text, and how often dates mislead was chosen, not observed, so
 they show what a declaration can do, not how often a real vault needs one. Each
 reader ran once. The vault is small: a perfect top 3 means
