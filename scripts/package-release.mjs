@@ -20,14 +20,20 @@ if (revision.status !== 0) throw new Error('Package from a Lattice git checkout'
 const dirty = git('status', '--porcelain', '--untracked-files=no').stdout.trim() !== '';
 const read = (path) => readFile(new URL(path, root));
 
-const [cli, assets, page, navigation, native] = await Promise.all([
+const [cli, assets, page, navigation, native, license, clapLicense, coreNotice] = await Promise.all([
   read('_build/js/debug/build/kurisu/lattice/cmd/main/main.js'),
   prepareWikiAssets(),
   read('examples/wiki_search/page.html'),
   read('examples/wiki_search/wiki-navigation.html'),
   nativePath ? readFile(nativePath) : undefined,
+  read('LICENSE'),
+  read('vendor/clap/LICENSE'),
+  read('vendor/moonbit-core/NOTICE'),
 ]);
 const files = [
+  ['LICENSE', license],
+  ['LICENSE-clap.txt', clapLicense],
+  ['NOTICE', coreNotice],
   ['lattice.mjs', cli],
   ...(native ? [['lattice-linux-x64', native]] : []),
   ...assets.map(([name, bytes]) => [`search/${name}`, bytes]),
@@ -38,12 +44,17 @@ const files = [
 
 lattice.mjs        The Lattice CLI. Run it with Node: node lattice.mjs check
 lattice-linux-x64  The same CLI as a native Linux x86-64 executable (glibc), when included.
+                   It uses the MoonBit runtime and simdutf under Apache 2.0.
 search/            The wiki reader and section-search runtime. Copy this directory to
                    content/static/search in a site that uses the wiki templates.
 templates/         The wiki reader's page and navigation templates.
+LICENSE            Apache 2.0 for Lattice, MoonBit core and moonbitlang/x.
+LICENSE-clap.txt   MIT license for the CLI's TheWaWaR/clap parser.
+NOTICE             MoonBit core and third-party attributions.
 REVISION           The Lattice commit these files were built from.
 SHA256SUMS         Checksums for every other file: sha256sum --check SHA256SUMS
 
+Keep LICENSE.txt and NOTICE.txt with the reader when copying search/.
 The reader's search runtime needs a browser with WebAssembly GC support.
 `],
 ];

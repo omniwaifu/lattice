@@ -42,6 +42,9 @@ private export also requires a configured content index.
 Tagged [releases](https://github.com/omniwaifu/lattice/releases) include the CLI
 as a Node module and a native Linux x86-64 executable, with the wiki reader
 runtime, so building a site does not need the MoonBit toolchain.
+Archives built after `v0.1.0-rc.4` include license files. When copying the
+reader, keep `search/LICENSE.txt` and `search/NOTICE.txt` with its runtime
+files, including in any static allowlist.
 
 See the [main README](https://github.com/omniwaifu/lattice#readme) for setup,
 the full CLI reference and publication guarantees.

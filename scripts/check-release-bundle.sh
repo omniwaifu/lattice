@@ -14,7 +14,20 @@ if [[ -n "$native" ]]; then
 else
   node scripts/package-release.mjs "$work/bundle"
 fi
-(cd "$work/bundle" && sha256sum --check --strict --quiet SHA256SUMS)
+# Check both the listed hashes and the files a manifest might have left out.
+(
+  cd "$work/bundle"
+  sha256sum --check --strict --quiet SHA256SUMS
+  diff -u <(find . -type f ! -path ./SHA256SUMS -printf '%P\n' | sort) \
+    <(cut -d' ' -f3- SHA256SUMS | sort)
+)
+cmp LICENSE "$work/bundle/LICENSE"
+cmp vendor/clap/LICENSE "$work/bundle/LICENSE-clap.txt"
+cmp vendor/moonbit-core/NOTICE "$work/bundle/NOTICE"
+# When the pinned SDK changes, check the vendored notice against it in CI.
+if [[ -n "${MOON_HOME:-}" ]]; then
+  cmp "$MOON_HOME/lib/core/NOTICE" "$work/bundle/NOTICE"
+fi
 # The CLI is one module: Node built-ins only, nothing loaded from the checkout.
 if grep -hoE "^(import|export)\b[^;]*from *\"[^\"]*\"|(require|import)\(['\"][^'\"]*['\"]\)" \
   "$work/bundle/lattice.mjs" | grep -vE "[\"']node:[a-z_/]+[\"']\)?$"; then
@@ -35,6 +48,9 @@ source_cli="$PWD/_build/js/debug/build/kurisu/lattice/cmd/main/main.js"
 (cd "$work/bundle-site" && node "$work/bundle/lattice.mjs" check >/dev/null &&
   node "$work/bundle/lattice.mjs" build --strict-wikilinks --fresh-output -o "$work/out-bundle" >/dev/null)
 diff -r "$work/out-source" "$work/out-bundle"
+# The reader is also distributed on its own, without the CLI archive.
+cmp LICENSE "$work/out-bundle/static/search/LICENSE.txt"
+cmp vendor/moonbit-core/NOTICE "$work/out-bundle/static/search/NOTICE.txt"
 if [[ -n "$native" ]]; then
   (cd "$work/bundle-site" && "$work/bundle/lattice-linux-x64" check >/dev/null &&
     "$work/bundle/lattice-linux-x64" build --strict-wikilinks --fresh-output -o "$work/out-native" >/dev/null)

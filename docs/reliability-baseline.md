@@ -63,12 +63,18 @@ exports, supplied-note workers and real browser reader/search tests remain
 independent required gates. A successful native target check alone is never
 treated as native CLI execution.
 
-`check-release-bundle.sh` packages a release with `package-release.mjs` and
-rebuilds a wiki starter outside the checkout with the bundle's CLI, reader
-runtime and templates; the output must match the source build byte for byte. The release workflow runs it with the
-`--release` native CLI after the native CLI and shared fixtures pass against that
-binary, then publishes the archive for a `v*` tag. A manual run keeps the archive
-as a workflow artifact instead.
+`check-release-bundle.sh` verifies that every packaged file other than
+`SHA256SUMS` has a matching checksum. It rebuilds a wiki starter outside the
+checkout using the bundle's CLI, reader and templates. The output must match
+the source build byte for byte, including the reader's license and notices.
+The reader can ship separately, so its copy of the notices travels with
+`search/`. CI compares `vendor/moonbit-core/NOTICE` with
+`$MOON_HOME/lib/core/NOTICE`. Refresh the copy if a toolchain upgrade changes it.
+
+The release workflow runs this check with the `--release` native CLI after
+the native CLI and shared fixtures pass against that binary. Only a push
+of a `v*` tag can publish a GitHub release. A manual run on a branch or tag
+keeps `lattice-dev-<commit>.tar.gz` and its checksum as workflow artifacts.
 
 Both JS and native file stamps use exact Unix-millisecond modification times
 (persisted as decimal strings in manifest v2 so 64-bit timestamps round-trip

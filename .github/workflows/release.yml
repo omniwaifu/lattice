@@ -1,6 +1,6 @@
 name: Release
-# A v* tag publishes a GitHub release. A manual run builds and checks the same
-# bundle and keeps it as a workflow artifact without publishing anything.
+# Only v* tag pushes publish. A manual run can also target a tag, but always
+# produces a development artifact without publishing anything.
 on:
   push:
     tags: ['v*']
@@ -50,7 +50,7 @@ jobs:
         run: bash scripts/check-release-bundle.sh _build/native/release/build/kurisu/lattice/cmd/main/main.exe
       - name: Package
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.sha) }}
+          VERSION: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.sha) }}
         run: |
           name="lattice-$VERSION"
           mkdir release
@@ -70,7 +70,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   publish:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: bundle
     runs-on: ubuntu-24.04
     permissions:

@@ -114,6 +114,12 @@ the example site itself lives in the repository. An existing wiki site copies
 The archive does not include the wiki starter; create one from a checkout with
 `scripts/create-wiki.mjs`.
 
+Archives built after `v0.1.0-rc.4` include license files. Keep `LICENSE`,
+`LICENSE-clap.txt` and `NOTICE` with the CLI when redistributing it. The reader
+carries its own `search/LICENSE.txt` and `search/NOTICE.txt`. If your site uses a
+[static allowlist](docs/static-allowlist.md), include both files alongside the
+rest of the reader.
+
 ### Build from source
 
 ```bash
@@ -435,7 +441,8 @@ structured output and through `lattice explain`.
 
 ## License
 
-Apache-2.0
+[Apache-2.0](LICENSE). See also the [clap license](vendor/clap/LICENSE) and
+[MoonBit core notices](vendor/moonbit-core/NOTICE).
 
 For nested Markdown vaults, opt in to [recursive collections](docs/recursive-collections.md)
 with `recursive = true`. Folder-qualified wikilinks retain directory identity;

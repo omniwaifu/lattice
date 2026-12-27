@@ -21,6 +21,9 @@ export async function prepareWikiAssets() {
     ['worker.js', '../examples/wiki_search/worker.js'],
     ['host.js', '../examples/prepared_search/host.mjs'],
     ['renderer.wasm', '../_build/wasm-gc/debug/build/kurisu/lattice/examples/prepared_search/prepared_search.wasm'],
+    // Sites copy search/ on its own and publish the compiled reader with it.
+    ['LICENSE.txt', '../LICENSE'],
+    ['NOTICE.txt', '../vendor/moonbit-core/NOTICE'],
   ];
   const files = await Promise.all(sources.map(async ([name, source]) => [name, await readFile(new URL(source, import.meta.url))]));
   const navigation = (await readFile(new URL('../examples/wiki_search/wiki-navigation.html', import.meta.url), 'utf8'))
