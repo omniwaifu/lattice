@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,10 +20,17 @@ const run = (command, cwd) => {
   return result.stdout;
 };
 try {
+  const checkout = join(root, 'checkout');
+  mkdirSync(join(checkout, 'example'), { recursive: true });
+  for (const path of ['site.cfg', 'content', 'templates']) {
+    cpSync(new URL('../example/' + path, import.meta.url), join(checkout, 'example', path), { recursive: true });
+  }
+  run(blocks(section('Check and build the example site'), 'bash')[0], checkout);
+  assert.ok(existsSync(join(checkout, 'dist/posts/rich-content-demo/index.html')));
+  assert.ok(!existsSync(join(checkout, 'example/dist')));
   // Run the documented init/cd commands outside the repository to ensure the
   // absolute CLI path works without a Moon module in the new site.
-  mkdirSync(join(root, 'checkout'));
-  run(blocks(section('Scaffold a new site'), 'bash')[0] + '\ntest "$PWD" = "' + site + '"', join(root, 'checkout'));
+  run(blocks(section('Scaffold a new site'), 'bash')[0] + '\ntest "$PWD" = "' + site + '"', checkout);
   const commands = blocks(section('Create and publish a new post'), 'bash');
   run(commands[0], site);
   const source = blocks(section('Frontmatter'), 'markdown')[0];
@@ -46,7 +53,7 @@ try {
   assert.ifError(rejected.error);
   assert.equal(rejected.status, 1);
   assert.equal(readFileSync(join(site, 'dist/posts/my-first-post/index.html'), 'utf8'), html);
-  console.log('README: copied init/new/frontmatter/check/build, resolved link, search entry and strict publication gate passed');
+  console.log('README: example site, copied init/new/frontmatter/check/build, resolved link, search entry and strict publication gate passed');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

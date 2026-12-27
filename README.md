@@ -134,7 +134,7 @@ Keep this terminal open: the absolute `LATTICE_CLI` path continues to work after
 From the repository root:
 
 ```bash
-node "$LATTICE_CLI" check ./example/content --config ./example/site.cfg &&
+node "$LATTICE_CLI" check ./example/content -o ./dist --config ./example/site.cfg &&
 node "$LATTICE_CLI" build ./example/content -o ./dist --config ./example/site.cfg
 ```
 
@@ -327,16 +327,16 @@ and commands.
 
 ## Example Site
 
-The `example/` directory exercises the full feature set:
+The [example site](example/README.md) demonstrates these features.
 
-- **Two collections**: `posts` (blog with dates, tags, drafts) and `projects` (six domain-constrained types)
-- **Standalone pages**: content outside any collection
-- **Root page**: `index.md` as homepage at URL `/`
+- **Three collections** in [the site config](example/site.cfg) cover posts, pages and projects.
+- **Standalone pages** include the About page at `/about/`.
+- **Root page** uses `content/pages/home.md` at `/`.
 - **Custom 404**: `404.md` → `dist/404.html`
 - **Template composition**: `base.html` → `head.html` + `header.html` + `footer.html` → `page.html`
 - **Wikilinks**: cross-page references validated against the full index
 - **Syntax highlighting**: fenced code blocks with token classification
-- **Data files**: TOML data loaded into templates via `{{data.nav.title}}` slots
+- **Data files** supply the navigation links through `{{#each data.nav.links}}`.
 - **Pagination**: collection index pages with configurable page size
 - **Tags**: automatic tag index at `/tags/` and per-tag pages at `/tags/<tag>/`
 - **Feeds**: Atom feed at `feed.xml`
@@ -344,7 +344,7 @@ The `example/` directory exercises the full feature set:
 - **Sitemap**: `sitemap.xml` with all page URLs
 - **Robots**: `robots.txt` with sitemap reference
 
-Build it:
+From the repository root, build into `example/dist/`.
 
 ```bash
 moon run cmd/main --target js -- build ./example/content --config ./example/site.cfg

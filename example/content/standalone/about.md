@@ -13,7 +13,7 @@ It exists to show that lattice can build:
 - standalone pages (like this one — not in any collection)
 - paginated indexes
 - tag indexes
-- RSS feeds
+- Atom and JSON feeds
 - a sitemap
 - a custom 404 page
 - internal wikilinks

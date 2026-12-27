@@ -13,12 +13,10 @@ related_post: release-checkpoint
 
 # Ametrine
 
-Ametrine was a personal publishing platform built on top of Astro. It handled blog posts, project pages, and tag navigation — the same feature set that Lattice now covers with structural guarantees.
+Ametrine was a personal publishing platform built on Astro. It handled blog posts, project pages and tag navigation.
 
-## Why it was superseded
+## How Lattice records an archived project
 
-Astro's content layer is behavioral: schema validation runs at build time, but errors are runtime exceptions surfaced by Zod, not compile-time type failures. A typo in frontmatter produces a JavaScript error during the build, not a structured diagnostic with file path, line number, and a hint.
+This page sets `status: archived`. The projects collection accepts three values for that field, `active`, `archived` and `planned`. Change it to `retired` in a local copy and run `lattice check` to see the schema diagnostic.
 
-Ametrine worked, but it demonstrated the problem Lattice was built to solve: in a dynamically-typed content pipeline, you discover content errors by running the build, not by declaring a schema. The schema is documentation, not enforcement.
-
-Lattice's type system is the direct response to Ametrine's behavioral validation model. Every structural guarantee in Lattice has a corresponding pain point from Ametrine as its motivation.
+Archived projects still appear in the [projects index](/projects/). Compare this page with [[lattice]], which uses the same template with `status: active`.

@@ -5,20 +5,26 @@ Collections are lattice's typed content groups. Each collection says two things:
 1. where to find a set of Markdown files
 2. which frontmatter fields every file in that set must satisfy
 
-That is the main structural guarantee in the build: a page is not just "some Markdown in a folder." It belongs to a named collection with a declared schema.
+Lattice checks each collection's Markdown files against its schema during
+`check` and `build`. Standalone pages sit outside these collections.
 
 ## Config shape
 
-Collections live in a separate config file. In this repo, the example is `example/collections.cfg`:
+The [example site](../example/site.cfg) declares its collections in
+`[[collections]]` blocks and its data schemas in `[[data]]` blocks. Each
+block has a `name` field.
+
+You can also set `collections_file = ./collections.cfg` in your site config.
+In that separate file, the section header supplies the name.
 
 ```cfg
 [posts]
-schema = title:String, date:String, tags:Optional[Array[String]], draft:Optional[Bool]
-dir = example/content/posts
+schema = title:String, date:Date, tags:Optional[Array[String]], draft:Optional[Bool]
+dir = ./content/posts
 
 [projects]
 schema = title:String, status:String, description:Optional[String]
-dir = example/content/projects
+dir = ./content/projects
 
 [data.nav]
 required = title,subtitle,cta
@@ -27,7 +33,7 @@ required = title,subtitle,cta
 required = owner,footer
 ```
 
-The current parser supports two section kinds:
+The separate file supports two section kinds.
 
 - `[collection_name]` for content collections
 - `[data.file_name]` for required keys in template data files
@@ -54,57 +60,29 @@ Example:
 ```cfg
 [projects]
 schema = title:String, status:String, description:Optional[String]
-dir = example/content/projects
-template = example/templates/project-page.html
+dir = ./content/projects
+template = ./templates/project.html
 ```
 
 If `template` is set, lattice uses that file for pages in the collection instead of the site-wide `page.html`. If `template` is omitted, the collection uses the site-wide page template as before. `output_dir` is still not configurable per collection; output paths are derived from the collection name.
 
 ## Multiple collections
 
-The example site has both `posts` and `projects`:
+The example site builds an index for each of its three collections.
 
-- `posts` reads from `example/content/posts`
-- `projects` reads from `example/content/projects`
-
-They coexist cleanly because each collection has:
-
-- its own schema
-- its own source directory
-- its own output root under `dist/<collection>/`
-
-That gives you separate URLs like:
-
-- `/posts/welcome-lattice/`
-- `/projects/docs-portal/`
-
-and separate collection index pages like:
-
-- `/posts/`
-- `/projects/`
+| Source directory | Index | Example page |
+| --- | --- | --- |
+| `example/content/posts` | `/posts/` | `/posts/typed-content-tour/` |
+| `example/content/pages` | `/pages/` | `/pages/home/` |
+| `example/content/projects` | `/projects/` | `/projects/lattice/` |
 
 ## Schema differences across collections
 
-The two example collections deliberately model different content:
-
-```cfg
-[posts]
-schema = title:String, date:String, tags:Optional[Array[String]], draft:Optional[Bool]
-dir = example/content/posts
-
-[projects]
-schema = title:String, status:String, description:Optional[String]
-dir = example/content/projects
-```
-
-That means:
-
-- posts must have `title` and `date`
-- posts may have `tags` and `draft`
-- projects must have `title` and `status`
-- projects may have `description`
-
-This is why lattice can treat content integrity as a build-time property. A project page cannot accidentally look like a blog post, because the collection schema rejects that mismatch before rendering.
+In the [example config](../example/site.cfg), posts require a title, date,
+description and author. Pages only require a title and description. Projects
+require a title, date, status, priority and homepage. For instance, the
+`priority:Int(min=1,max=5)` field rejects a project with `priority: 6`
+during `check` and `build`.
 
 ## Data schemas in the same file
 
@@ -124,9 +102,10 @@ These sections validate TOML-style files loaded from `data_dir`. They matter bec
 
 Collection output is generated from the collection name, not from a custom `output_dir` setting.
 
-For the example site:
+The example site sets `output_dir = example/dist`. These paths are relative to `example/`.
 
 - `posts` pages render under `dist/posts/<slug>/index.html`
+- the `pages` collection renders under `dist/pages/<slug>/index.html`
 - `projects` pages render under `dist/projects/<slug>/index.html`
 - each collection also gets `dist/<collection>/index.html`
 - each collection gets `dist/<collection>/feed.xml`
@@ -138,7 +117,7 @@ If `page_size` forces pagination, lattice adds:
 
 ## Defaults and fallbacks
 
-If you do not pass a collections file, lattice falls back to a default `posts` collection rooted at the content directory. That is useful for experiments, but real sites should define collections explicitly so the schema is obvious and versioned.
+If you omit both inline collections and a collections file, Lattice falls back to a default `posts` collection rooted at the content directory.
 
 ### Missing titles
 
@@ -192,10 +171,10 @@ text.
 
 ## Example workflow
 
-To build the checked-in example collections:
+Build the checked-in example collections from the repository root.
 
 ```bash
-moon run cmd/main -- ./example/content ./dist --config ./example/site.cfg --collections ./example/collections.cfg
+moon run cmd/main --target js -- build ./example/content --config ./example/site.cfg
 ```
 
 To add another collection, create a new section with a unique name and directory. As long as the source files satisfy the schema, it becomes another first-class content type in the build, navigation, feeds, and search index.

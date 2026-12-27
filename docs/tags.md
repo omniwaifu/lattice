@@ -297,17 +297,13 @@ See the example site for a working tag implementation:
 - `example/content/posts/` — posts with various tags
 - `example/templates/tag.html` — individual tag page template
 - `example/templates/tags.html` — tags index template
-- `example/collections.cfg` — tag field schema definition
+- [`example/site.cfg`](../example/site.cfg) — tag fields in the posts and projects schemas
 
-Build the example site to see generated tag pages:
+Build the example site from the repository root.
 
 ```bash
-cd example
-moon run ../cmd/main/main build
+moon run cmd/main --target js -- build ./example/content --config ./example/site.cfg
 ```
 
-Generated output:
-- `_build/tags/index.html` — tags index
-- `_build/tags/lattice/index.html` — lattice tag page
-- `_build/tags/architecture/index.html` — architecture tag page
-- etc.
+Open `example/dist/tags/index.html` for the tag index or
+`example/dist/tags/moonbit/index.html` for the MoonBit tag.

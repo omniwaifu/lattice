@@ -13,10 +13,8 @@ The builder looks for these files under `templates_dir`:
 - `tag.html` for per-tag pages, if present
 - `tags.html` for the tags index, if present
 
-In the example site, only `page.html` and `index.html` exist:
-
-- `example/templates/page.html`
-- `example/templates/index.html`
+The [example templates](../example/templates/) include all four files.
+They share [`base.html`](../example/templates/base.html) for the page layout.
 
 If `tag.html` or `tags.html` are missing, lattice falls back to `index.html` for tag output.
 
@@ -106,7 +104,8 @@ text in `custom_css`. Place HTML fragments in element content and CSS in
 
 ## Page template example
 
-The example page template is:
+Here is a standalone page template. The [checked-in version](../example/templates/page.html)
+uses a layout and includes `article.html`.
 
 ```html
 <!doctype html>
@@ -148,7 +147,8 @@ This shows the common split:
 
 ## Index template example
 
-The example collection index template is:
+Here is a standalone collection index template. See also the
+[checked-in index template](../example/templates/index.html).
 
 ```html
 <!doctype html>
@@ -225,25 +225,11 @@ This matters because template bugs are otherwise easy to miss. In lattice, they 
 
 ## Template overrides
 
-Collections can optionally override the site-wide page template with a `template` key in `collections.cfg`.
-
-Example:
-
-```cfg
-[posts]
-schema = title:String, date:Date, tags:Optional[Array[String]]
-dir = example/content/posts
-
-[projects]
-schema = title:String, status:String, description:Optional[String]
-dir = example/content/projects
-template = example/templates/project-page.html
-```
-
-In this setup:
-
-- pages in `posts` use the site-level `page.html`
-- pages in `projects` use `example/templates/project-page.html`
+Use the `template` key in an inline collection or a separate collections file
+to override the site-wide page template. In the [example config](../example/site.cfg),
+`posts` and `pages` use [`page.html`](../example/templates/page.html).
+The `projects` collection sets `template = example/templates/project.html`
+to use [a project-specific layout](../example/templates/project.html).
 
 A collection configuration's `template` selects an exact file. A note's
 frontmatter `template` selects a canonical relative path under `templates_dir`

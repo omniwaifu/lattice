@@ -39,11 +39,11 @@ The `image` shortcode produces an `<img>` with typed parameters. The `figure` sh
 
 ### Plain Image
 
-{{< image src="/static/img/lattice-architecture.png" alt="Lattice build pipeline diagram" width=800 >}}
+{{< image src="/static/img/lattice-architecture.png" alt="Lattice indexes notes, checks schemas and renders pages, then writes files after validation passes." width=800 >}}
 
 ### Figure with Caption
 
-{{< figure src="/static/img/schema-validation.png" alt="Schema validation flow" caption="Figure 1: Frontmatter schema validation catches type mismatches at build time." >}}
+{{< figure src="/static/img/schema-validation.png" alt="The project schema accepts priority 3 and rejects 6 because priorities range from 1 to 5." caption="The projects collection checks priority against both bounds before publication." >}}
 
 ## Data File Integration
 
@@ -67,4 +67,4 @@ Lattice escapes HTML in <em>data</em> — schema fields, frontmatter values, use
 
 ## Cross-Collection Linking
 
-The projects collection (see [[lattice]], [[ametrine]]) demonstrates schema-validated frontmatter with `Enum`, `Int(min,max)`, `Url`, and `Date(after)` constraints. Each project page is a separate collection with its own template, but wikilinks work across collections because the page index is built before any rendering begins.
+The projects collection includes [[lattice]] and [[ametrine]]. Both pages use the project template and the same `Enum`, `Int(min,max)`, `Url` and `Date(after)` constraints. This post can link to both projects because Lattice indexes pages across collections before rendering them.

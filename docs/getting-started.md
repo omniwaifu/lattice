@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide walks through the smallest useful lattice site using the same syntax and file layout as the checked-in `example/` site.
+This guide walks through a small Lattice site with a separate collections file.
 
 The core idea is simple: define site metadata, declare at least one collection with a schema, add Markdown files that satisfy that schema, then render everything through HTML templates. If a page violates the schema, lattice reports a build error and leaves existing output unchanged. Run `lattice check` first for validation without output writes.
 
@@ -49,33 +49,16 @@ my-site/
 └── lattice.toml
 ```
 
-The repo's `example/` site uses the same shape:
-
-- site config: `example/site.cfg`
-- collections config: `example/collections.cfg`
-- content: `example/content/`
-- templates: `example/templates/`
-- data files: `example/data/`
+The [checked-in example](../example/README.md) keeps its collections in
+[`example/site.cfg`](../example/site.cfg). It uses `example/templates/` for
+templates and `example/content/` for Markdown, data files (`data/`) and
+static assets (`static/`).
 
 ## 1. Write the site config
 
 The current lattice config format is a simple `key = value` file, not full TOML. You can still name the file `lattice.toml` if you want; the filename is arbitrary, the syntax is not.
 
-The example site uses:
-
-```cfg
-title = Lattice Example Site
-base_url = https://example.lattice.local
-description = Demo site exercising collections, wikilinks, templates, pagination, and static assets
-author = Lattice Team
-page_size = 5
-search_index_file = search-index.json
-templates_dir = example/templates
-static_dir = static
-data_dir = example/data
-```
-
-For a new site outside this repo, point the directories at your own files:
+Save the following in `my-site/lattice.toml`.
 
 ```cfg
 title = My Lattice Site
@@ -97,25 +80,7 @@ a `..` segment is a configuration error.
 
 ## 2. Define a collection and its schema
 
-Collections are declared in a separate config file. The example repo has two collections:
-
-```cfg
-[posts]
-schema = title:String, date:Date, tags:Optional[Array[String]], draft:Optional[Bool]
-dir = example/content/posts
-
-[projects]
-schema = title:String, status:String, description:Optional[String]
-dir = example/content/projects
-
-[data.nav]
-required = title,subtitle,cta
-
-[data.site]
-required = owner,footer
-```
-
-For the minimal walkthrough, one collection is enough:
+Create `my-site/collections.cfg` with one collection and two data schemas.
 
 ```cfg
 [posts]
@@ -133,7 +98,7 @@ This schema is the structural contract for every file in `content/posts`. If `da
 
 ## 3. Add the data files used by the templates
 
-The example templates read from `data.nav.*` and `data.site.*`, so create matching files:
+The templates below read from `data.nav.*` and `data.site.*`. Create matching files.
 
 `data/nav.toml`
 
@@ -181,7 +146,7 @@ instead of becoming additional terms.
 
 ## 5. Add templates
 
-The example site has one page template and one index template.
+Create a page template and an index template in `my-site/templates/`.
 
 `templates/page.html`
 

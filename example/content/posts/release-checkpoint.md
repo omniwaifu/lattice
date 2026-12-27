@@ -1,7 +1,7 @@
 ---
 title: Release Checkpoint
 date: 2026-03-16
-description: Short release-style entry used to populate pagination, tags, RSS, and the sitemap.
+description: A short post for pagination, tags, feeds and the sitemap.
 tags:
   - demo
   - moonbit

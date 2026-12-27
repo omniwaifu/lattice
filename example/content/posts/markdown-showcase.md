@@ -49,8 +49,8 @@ MoonBit
   _pattern matching_, _algebraic data types_, and zero-cost `derive` traits.
 
 Lattice
-: A MoonBit SSG where structural violations are [type errors](https://www.moonbitlang.com/docs),
-  not runtime surprises. Typed frontmatter + wikilink validation + schema-enforced collections.
+: A [MoonBit static site generator](https://github.com/omniwaifu/lattice)
+  that checks frontmatter and links before publication.
 
 ## Rich Link Text
 

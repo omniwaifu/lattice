@@ -1,22 +1,25 @@
-`example/` is the smallest site in-repo that still exercises the main lattice feature set.
+# Lattice example site
 
-Key files:
+The [site config](site.cfg) defines the posts, pages and projects collections.
 
-- `site.cfg`: inline collections, pagination, root page, feed/search/sitemap-related config, and comments on what each setting demonstrates.
-- `content/pages/home.md`: root page, internal links, second collection.
-- `content/pages/about.md`: standalone page in the `pages` collection.
-- `content/posts/typed-content-tour.md`: YAML frontmatter, TOC, footnotes, syntax highlighting, tags, JSON-LD-ready metadata.
-- `content/posts/template-composition.md`: internal links plus the custom layout/partial template story.
-- `content/posts/release-checkpoint.md`: shared tags for tag indexes and RSS content.
-- `content/posts/future-work.md`: draft post, only emitted with `--drafts`.
-- `content/404.md`: custom 404 page.
-- `templates/base.html`, `templates/head.html`, `templates/header.html`, `templates/footer.html`: layout + partial composition.
-- `templates/page.html`: content page template that composes through `base.html`.
-- `templates/index.html`, `templates/tag.html`, `templates/tags.html`: collection and tag pages.
-- `content/static/style.css`: site styling plus space for injected syntax highlight CSS.
-
-Build it with:
+From the repository root, check the example and build it into `example/dist/`.
 
 ```bash
-moon run cmd/main -- build ./example/content --config ./example/site.cfg
+moon run cmd/main --target js -- check ./example/content --config ./example/site.cfg &&
+moon run cmd/main --target js -- build ./example/content --config ./example/site.cfg --strict-wikilinks --strict-local-links
 ```
+
+Add `--drafts` to both commands to preview [Future Work](content/posts/future-work.md).
+Use a separate output directory for previews, for example `-o ./example/preview`.
+
+## What to explore
+
+| Source | What to look for |
+| --- | --- |
+| [Home](content/pages/home.md) | The same page appears at `/` and `/pages/home/`. |
+| [About](content/standalone/about.md) and [404](content/404.md) | A standalone page and a custom error page outside the collections. |
+| [Typed content tour](content/posts/typed-content-tour.md) | YAML frontmatter, table of contents, footnotes, syntax highlighting and tags. |
+| [Rich content demo](content/posts/rich-content-demo.md) | Image and figure shortcodes use [two diagrams](content/static/img/). |
+| [Template composition](content/posts/template-composition.md) | [Page](templates/page.html) and [index](templates/index.html) templates share the [base layout](templates/base.html) and [stylesheet](content/static/style.css). |
+| [Release checkpoint](content/posts/release-checkpoint.md) | Shared tags, pagination and feeds. |
+| [Lattice](content/projects/lattice.md) | A [project template](templates/project.html) and a schema that checks a reference to a post. |

@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 status=0
 for fixture in \
   check-getting-started \
+  check-example-site \
   check-cli-json \
   check-scaffold-publication \
   check-cli-arguments \
