@@ -56,7 +56,7 @@ let tmpl_header : String =
 let tmpl_footer : String =
   #|<footer class="site-footer">
   #|  <div class="site-footer__inner">
-  #|    <p class="site-footer__text">Built with <a href="https://github.com/0x4m4d3u5/lattice">Lattice</a> — typed content models for Markdown sites.</p>
+  #|    <p class="site-footer__text">Built with <a href="https://github.com/omniwaifu/lattice">Lattice</a> — typed content models for Markdown sites.</p>
   #|  </div>
   #|</footer>
   #|

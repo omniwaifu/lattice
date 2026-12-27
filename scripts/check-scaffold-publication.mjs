@@ -19,6 +19,7 @@ try {
   run(site, 'check');
   run(site, 'build');
   assert.match(read('dist/index.html'), /href="\/posts\/welcome\/"/);
+  assert.ok(read('dist/index.html').includes('href="https://github.com/omniwaifu/lattice"'), 'footer links to the current Lattice repository');
   assert.match(read('dist/404.html'), /href="\/"/);
 
   const conf = 'content/lattice.conf';

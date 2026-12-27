@@ -9,7 +9,7 @@ import {
 
 readme = "README.mbt.md"
 
-repository = "https://github.com/0x4m4d3u5/lattice"
+repository = "https://github.com/omniwaifu/lattice"
 
 license = "Apache-2.0"
 
