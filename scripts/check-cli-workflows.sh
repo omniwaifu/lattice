@@ -58,6 +58,7 @@ for fixture in \
   check-passage-retention \
   check-private-coverage \
   check-recursive-collections \
+  check-nested-vault-evaluator \
   check-retrieval-evaluation \
   check-similar-sections \
   check-qmd-evidence \

@@ -84,19 +84,38 @@ preserves existing output.
 
 ### Reproduce without publication
 
-Build the pinned CLI, make disposable checkouts at the revisions above, and run:
+Make disposable checkouts at the revisions above. From the Lattice repository
+root, build the JS CLI and run the evaluator against the copies.
 
 ```sh
+moon build cmd/main --target js --deny-warn
 node scripts/evaluate-nested-vault.mjs /absolute/public-copy/docs /tmp/jimbrig-report
 node scripts/evaluate-nested-vault.mjs /absolute/kepano-copy /tmp/kepano-report
 ```
 
-The evaluator writes configuration and JSON/text reports outside the source tree.
-It invokes only check and inventory, compares note hashes and verifies that no
-output directory was created. Each report includes both flat and recursive
-controls. It does not modify, publish or upload the notes. For successful emitted
-nested pages and privacy/link isolation, run the synthetic
-`scripts/check-recursive-collections.mjs` fixture.
+The evaluator runs only `check` and `inventory`. Give it a dedicated report
+directory outside the corpus. It writes its own `site.cfg` and `collections.cfg`
+there, so it refuses the corpus's parent directory and linked report files.
+It compares Markdown paths and hashes before and after and checks that no site
+output directory was created. Set
+`LATTICE_NATIVE_CLI` to the native executable to run the same evaluation with it.
+
+Each mode in `accounting.json` records how the evaluator counted `discovered` notes.
+
+- With `discoveryBasis: "inventory"`, the distinct page sources in the ready
+  inventory must exactly match the scanned Markdown paths for that mode.
+  `excluded` counts sources with no planned page, such as drafts. A planned page
+  can still have `checkRejected: true` because check applies stricter link rules.
+- With `discoveryBasis: "filesystem"`, a blocked inventory has no entries.
+  The count covers the files in scope on disk, without claiming that the CLI
+  read every file. Notes without their own check errors are blocked by the
+  vault's errors. No pages are counted as planned or excluded.
+
+The text reports are for reading. The evaluator uses the JSON diagnostics for
+accounting. The [historical report](evaluations/nested-public-vaults.json)
+retains its original counts and format. The synthetic
+`scripts/check-nested-vault-evaluator.mjs` fixture covers both modes. For
+publication and link isolation, run `scripts/check-recursive-collections.mjs`.
 
 The [recursive collection contract](recursive-collections.md) documents route
 spelling, explicit opt-in, ambiguous links and remaining filesystem limitations.
